@@ -1,13 +1,12 @@
 import {
-  LEGAL_AND_DOC_LINKS,
+  PRIMARY_SITELINKS,
   SITE_ORIGIN,
 } from "../lib/siteNavigation";
-import { listCategoriesWithProducts } from "../lib/storefrontCategories";
 
-const STATIC_PATHS = [
+const STATIC_PATHS = Array.from(new Set([
   "/",
-  ...LEGAL_AND_DOC_LINKS.map((link) => link.path),
-];
+  ...PRIMARY_SITELINKS.map((link) => link.path),
+]));
 
 function entry(path, lastModified = new Date(), priority = 0.6) {
   return {
@@ -19,18 +18,7 @@ function entry(path, lastModified = new Date(), priority = 0.6) {
 }
 
 export default async function sitemap() {
-  const pages = STATIC_PATHS.map((path) =>
-    entry(path, new Date(), path === "/" ? 1 : path === "/blogs" ? 0.85 : 0.8),
+  return STATIC_PATHS.map((path) =>
+    entry(path, new Date(), path === "/" ? 1 : 0.8),
   );
-
-  try {
-    const categories = await listCategoriesWithProducts();
-    return [
-      ...pages,
-      ...categories.map((category) => entry(category.path, new Date(), 0.8)),
-    ];
-  } catch (error) {
-    console.error("Sitemap storefront lookup failed:", error);
-    return pages;
-  }
 }

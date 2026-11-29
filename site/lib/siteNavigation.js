@@ -4,23 +4,26 @@ export const SITE_ORIGIN = "https://www.deedyte.com";
 export const SITE_VISION = "Making Commerce Safe For Everyone";
 
 /** Legal and informational pages Google should treat as site sections, not products. */
-export const LEGAL_AND_DOC_LINKS = [
-  // { title: "Legal", path: "/legal" },
-  { title: "Contact Us", path: "/contact" },
-  { title: "About", path: "/about" },
-  { title: "How It Works", path: "/how-it-works" },
-  { title: "Privacy Policy", path: "/privacy-policy" },
-  { title: "Terms of Use", path: "/terms-of-use" },
+// export const LEGAL_AND_DOC_LINKS = [
+//   { title: "Contact Us", path: "/contact" },
+//   { title: "About", path: "/about" },
+//   { title: "How It Works", path: "/how-it-works" },
+//   { title: "Privacy Policy", path: "/privacy-policy" },
+//   { title: "Terms of Use", path: "/terms-of-use" },
+// ];
+
+/** Primary pages we want Google to show as sitelinks. */
+export const PRIMARY_SITELINKS = [
+  { title: "Start shopping", path: "/vendors" },
+  { title: "Become a vendor", path: "/entrepreneur" },
+  { title: "Escrow Agreement", path: "/how-it-works" },
+  { title: "Terms Of Use", path: "/terms-of-use" },
+  { title: "Dispute Resolutions", path: "/disputes" },
 ];
 
-/** Pages we want as Google sitelinks: categories plus a compact legal group. */
-export function sitelinkSections(categories = []) {
-  return [
-    ...categories,
-    { title: "How It Works", path: "/how-it-works" },
-    { title: "Contact Us", path: "/contact" },
-    { title: "About", path: "/about" },
-  ];
+/** Pages we want as Google sitelinks. */
+export function sitelinkSections() {
+  return [...PRIMARY_SITELINKS];
 }
 
 export const APP_STORE_URL = "https://apps.apple.com/app/id6792328397";

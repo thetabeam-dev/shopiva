@@ -9,10 +9,16 @@ import { getPaystackProvider } from './src/paystack/paystackNativeGate';
 import NavigationHandler from './src/navigation/index';
 import { setupFcmListeners } from './src/utils/firebaseTokenReqConfig';
 import { checkForUpdate } from './src/api';
+import { checkAndApplyExpoUpdate } from './src/updates/checkExpoUpdates';
 
 function App() {
   useEffect(() => {
     Appearance.setColorScheme('unspecified');
+  }, []);
+
+  // EAS Update: check production channel, download, and reload when a newer OTA exists.
+  useEffect(() => {
+    void checkAndApplyExpoUpdate();
   }, []);
 
   // const handleDeepLink = (url) => {

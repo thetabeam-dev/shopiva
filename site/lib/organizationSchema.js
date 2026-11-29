@@ -1,57 +1,39 @@
-import { query } from "../app/api/lib/database";
 import {
   APP_STORE_URL,
   ORGANIZATION_LOGO,
   PLAY_STORE_URL,
   SITE_ORIGIN,
   SOCIAL_PROFILE_URLS,
-  absoluteUrl,
-  sitelinkSections,
+  absoluteUrl
 } from "./siteNavigation";
-import { listCategoriesWithProducts } from "./storefrontCategories";
-
-async function marketplaceRating() {
-  try {
-    const result = await query(`
-      SELECT
-        ROUND(AVG(rating)::numeric, 1)::float AS rating,
-        COUNT(*)::int AS count
-      FROM (
-        SELECT rating FROM shop_reviews WHERE is_hidden IS NOT TRUE
-        UNION ALL
-        SELECT rating FROM product_reviews
-      ) reviews
-    `);
-    const rating = Number(result.rows[0]?.rating);
-    const count = Number(result.rows[0]?.count);
-    if (!Number.isFinite(rating) || rating <= 0 || !Number.isFinite(count) || count < 1) {
-      return null;
-    }
-    return { rating, count };
-  } catch (error) {
-    console.error("Organization rating lookup failed:", error);
-    return null;
-  }
-}
 
 export async function buildSearchAppearanceSchema() {
-  const [rating, categories] = await Promise.all([
-    marketplaceRating(),
-    listCategoriesWithProducts().catch(() => []),
-  ]);
   const organizationId = `${SITE_ORIGIN}/#organization`;
   const websiteId = `${SITE_ORIGIN}/#website`;
 
   const organization = {
-    "@type": ["Organization", "OnlineStore"],
+    "@type": "OnlineStore",
     "@id": organizationId,
-    name: "DeeDyte Nigeria",
-    alternateName: ["DeeDyte", "DeeDyte NG"],
+    name: "DeeDyte",
+    alternateName: "DeeDyte Nigeria",
     url: `${SITE_ORIGIN}/`,
     logo: {
       "@type": "ImageObject",
       url: ORGANIZATION_LOGO,
     },
+    founder: {
+      "@type": "Person",
+      name: "Akpulu Fabian",
+    },
+    employee: {
+      "@type": "Person",
+      "@id": `${SITE_ORIGIN}/#ceo`,
+      name: "Akpulu Fabian",
+      jobTitle: "Chief Executive Officer",
+    },
+    foundingDate: "2026",
+    legalName: "THETABEAM",
+    telephone: "+2349125636960",
     image: ORGANIZATION_LOGO,
     description:
       "DeeDyte is a Nigerian online marketplace designed to make buying and selling safer, more secure, and more trustworthy for everyone.",
@@ -75,59 +57,41 @@ export async function buildSearchAppearanceSchema() {
     sameAs: SOCIAL_PROFILE_URLS,
   };
 
-  const aggregateRating = rating
-    ? {
-        "@type": "AggregateRating",
-        ratingValue: rating.rating,
-        bestRating: 5,
-        worstRating: 1,
-        ratingCount: rating.count,
-        reviewCount: rating.count,
-      }
-    : null;
-
-  if (aggregateRating) {
-    organization.aggregateRating = aggregateRating;
-  }
-
   // Google SoftwareApplication rich results require offers + aggregateRating|review.
   // Only emit app nodes when we have a real marketplace rating.
-  const softwareApplications = aggregateRating
-    ? [
-        {
-          "@type": "SoftwareApplication",
-          name: "DeeDyte",
-          operatingSystem: "iOS",
-          applicationCategory: "ShoppingApplication",
-          url: APP_STORE_URL,
-          installUrl: APP_STORE_URL,
-          downloadUrl: APP_STORE_URL,
-          publisher: { "@id": organizationId },
-          offers: {
-            "@type": "Offer",
-            price: 0,
-            priceCurrency: "NGN",
-          },
-          aggregateRating,
-        },
-        {
-          "@type": "SoftwareApplication",
-          name: "DeeDyte",
-          operatingSystem: "ANDROID",
-          applicationCategory: "ShoppingApplication",
-          url: PLAY_STORE_URL,
-          installUrl: PLAY_STORE_URL,
-          downloadUrl: PLAY_STORE_URL,
-          publisher: { "@id": organizationId },
-          offers: {
-            "@type": "Offer",
-            price: 0,
-            priceCurrency: "NGN",
-          },
-          aggregateRating,
-        },
-      ]
-    : [];
+  const softwareApplications = 
+    [
+      {
+        "@type": "SoftwareApplication",
+        name: "DeeDyte",
+        operatingSystem: "iOS",
+        applicationCategory: "ShoppingApplication",
+        url: APP_STORE_URL,
+        installUrl: APP_STORE_URL,
+        downloadUrl: APP_STORE_URL,
+        publisher: { "@id": organizationId },
+        offers: {
+          "@type": "Offer",
+          price: 0,
+          priceCurrency: "NGN",
+        }
+      },
+      {
+        "@type": "SoftwareApplication",
+        name: "DeeDyte",
+        operatingSystem: "ANDROID",
+        applicationCategory: "ShoppingApplication",
+        url: PLAY_STORE_URL,
+        installUrl: PLAY_STORE_URL,
+        downloadUrl: PLAY_STORE_URL,
+        publisher: { "@id": organizationId },
+        offers: {
+          "@type": "Offer",
+          price: 0,
+          priceCurrency: "NGN",
+        }
+      },
+    ];
 
   return {
     "@context": "https://schema.org",
@@ -136,24 +100,14 @@ export async function buildSearchAppearanceSchema() {
       {
         "@type": "WebSite",
         "@id": websiteId,
-        name: "DeeDyte Nigeria",
+        name: "DeeDyte",
         url: `${SITE_ORIGIN}/`,
         publisher: { "@id": organizationId },
         inLanguage: "en-NG",
         description:
-          "Shop with buyer's protection from nearby vendors on DeeDyte.",
+          "Making Commerce Safe For Everyone",
       },
       ...softwareApplications,
-      {
-        "@type": "ItemList",
-        name: "DeeDyte sitelinks",
-        itemListElement: sitelinkSections(categories).map((section, index) => ({
-          "@type": "SiteNavigationElement",
-          position: index + 1,
-          name: section.title,
-          url: absoluteUrl(section.path),
-        })),
-      },
-    ],
+    ]
   };
 }
