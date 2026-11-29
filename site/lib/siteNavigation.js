@@ -4,13 +4,13 @@ export const SITE_ORIGIN = "https://www.deedyte.com";
 export const SITE_VISION = "Making Commerce Safe For Everyone";
 
 /** Legal and informational pages Google should treat as site sections, not products. */
-// export const LEGAL_AND_DOC_LINKS = [
-//   { title: "Contact Us", path: "/contact" },
-//   { title: "About", path: "/about" },
-//   { title: "How It Works", path: "/how-it-works" },
-//   { title: "Privacy Policy", path: "/privacy-policy" },
-//   { title: "Terms of Use", path: "/terms-of-use" },
-// ];
+export const LEGAL_AND_DOC_LINKS = [
+  { title: "Contact Us", path: "/contact" },
+  { title: "About", path: "/about" },
+  { title: "How It Works", path: "/how-it-works" },
+  { title: "Privacy Policy", path: "/privacy-policy" },
+  { title: "Terms of Use", path: "/terms-of-use" },
+];
 
 /** Primary pages we want Google to show as sitelinks. */
 export const PRIMARY_SITELINKS = [
