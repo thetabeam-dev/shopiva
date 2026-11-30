@@ -9,6 +9,7 @@ import { ProfileStackScreen } from '../stacks/customer/Profile';
 import { WalletStackScreen } from '../stacks/Wallet';
 import { ActivitiesStackScreen } from '../stacks/customer/Activities';
 import { ChatStackScreen } from '../stacks/customer/Chat';
+import { CustomerInvoiceStackScreen } from '../stacks/customer/Invoice';
 import { ProfileProvider } from '../context/ProfileContext';
 import { useAuth } from '../hooks/useAuth';
 import { useUnreadChatTotal } from '../components/UnreadMessageBadge';
@@ -76,6 +77,8 @@ export default function CustomerTab() {
               iconName = focused ? 'pulse' : 'pulse-outline';
             } else if (route.name === 'Chat') {
               iconName = focused ? 'chatbubbles' : 'chatbubbles-outline';
+            } else if (route.name === 'Invoice') {
+              iconName = focused ? 'document-text' : 'document-text-outline';
             } else if (route.name === 'Wallet') {
               iconName = focused ? 'wallet' : 'wallet-outline';
             } else if (route.name === 'Profile') {
@@ -99,6 +102,9 @@ export default function CustomerTab() {
             component={ChatStackScreen}
             options={{ tabBarBadge: chatBadge }}
           />
+        )}
+        {isGuest ? null : (
+          <Tab.Screen name="Invoice" component={CustomerInvoiceStackScreen} />
         )}
         {isGuest ? null : (
           <Tab.Screen

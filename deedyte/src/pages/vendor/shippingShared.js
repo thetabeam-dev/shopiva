@@ -241,7 +241,7 @@ export const sharedStyles = StyleSheet.create({
   },
   recommendedBadge: {
     backgroundColor: BRAND,
-    borderRadius: 999,
+    borderRadius: 7,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
@@ -259,7 +259,7 @@ export const sharedStyles = StyleSheet.create({
   radioOuter: {
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: 7,
     borderWidth: 2,
     borderColor: '#D1D5DB',
     alignItems: 'center',
@@ -273,7 +273,7 @@ export const sharedStyles = StyleSheet.create({
   radioInner: {
     width: 10,
     height: 10,
-    borderRadius: 5,
+    borderRadius: 7,
     backgroundColor: BRAND,
   },
   previewCard: {
@@ -418,7 +418,7 @@ export const sharedStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#E8F6F1',
-    borderRadius: 999,
+    borderRadius: 7,
     paddingVertical: 6,
     paddingLeft: 12,
     paddingRight: 8,

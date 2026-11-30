@@ -753,8 +753,8 @@ const styles = StyleSheet.create({
   },
   actionSheet: {
     backgroundColor: WHITE,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
     paddingHorizontal: 8,
     paddingTop: 8,
     ...Platform.select({
@@ -771,7 +771,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: 36,
     height: 4,
-    borderRadius: 5,
+    borderRadius: 7,
     backgroundColor: '#D8D8D8',
     marginBottom: 12,
   },
@@ -790,7 +790,7 @@ const styles = StyleSheet.create({
     gap: 14,
     paddingVertical: 14,
     paddingHorizontal: 14,
-    borderRadius: 10,
+    borderRadius: 7,
   },
   actionRowPressed: {
     backgroundColor: '#F5F5F5',
@@ -846,7 +846,7 @@ const styles = StyleSheet.create({
   statusPill: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 5,
+    borderRadius: 7,
   },
   statusPillText: {
     fontSize: 12,
@@ -861,7 +861,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: WHITE,
-    borderRadius: 5,
+    borderRadius: 7,
     padding: 16,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#E8E8E8',
@@ -1026,7 +1026,7 @@ const styles = StyleSheet.create({
   thumbOuter: {
     width: 132,
     height: 100,
-    borderRadius: 5,
+    borderRadius: 7,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: '#111',
@@ -1043,7 +1043,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.72)',
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 5,
+    borderRadius: 7,
   },
   thumbBadgeText: {
     color: WHITE,
@@ -1110,7 +1110,7 @@ const styles = StyleSheet.create({
     gap: 8,
     width: "100%",
     backgroundColor: WHITE,
-    borderRadius: 5,
+    borderRadius: 7,
     paddingVertical: 0,
     paddingHorizontal: 8,
     borderWidth: StyleSheet.hairlineWidth,
@@ -1133,7 +1133,7 @@ const styles = StyleSheet.create({
     backgroundColor: TEAL,
     paddingVertical: 10,
     paddingHorizontal: 14,
-    borderRadius: 5,
+    borderRadius: 7,
     flexGrow: 1,
     flexShrink: 1,
   },
@@ -1150,7 +1150,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F0F0F0',
     paddingVertical: 10,
     paddingHorizontal: 12,
-    borderRadius: 10,
+    borderRadius: 7,
     flexShrink: 0,
   },
   fabSecondaryText: {
@@ -1165,7 +1165,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#000',
     paddingVertical: 10,
     paddingHorizontal: 12,
-    borderRadius: 5,
+    borderRadius: 7,
     flexShrink: 0,
   },
   fabPressed: {
@@ -1186,7 +1186,7 @@ const styles = StyleSheet.create({
   tlDotOuter: {
     width: 16,
     height: 16,
-    borderRadius: 10,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
@@ -1202,7 +1202,7 @@ const styles = StyleSheet.create({
   tlDotInner: {
     width: 5,
     height: 5,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: WHITE,
   },
   tlConnector: {

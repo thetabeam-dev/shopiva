@@ -15,7 +15,7 @@ const styles = StyleSheet.create({
   thumb: {
     width: 52,
     height: 52,
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     backgroundColor: '#F3F4F6',

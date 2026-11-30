@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#00926e',
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 10,
+    borderRadius: 7,
     gap: 6,
     ...Platform.select({
       ios: {
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   backButton: {
     height: 44,
     width: 44,
-    borderRadius: 10,
+    borderRadius: 7,
     justifyContent: 'center',
     alignItems: 'center',
   },

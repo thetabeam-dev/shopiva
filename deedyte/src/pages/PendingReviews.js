@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: CARD,
-    borderRadius: 10,
+    borderRadius: 7,
     padding: 14,
     marginBottom: 12,
     borderWidth: 1,
@@ -190,14 +190,14 @@ const styles = StyleSheet.create({
   productImage: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: 7,
     marginRight: 12,
     backgroundColor: '#E5E7EB',
   },
   iconCircle: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: 7,
     backgroundColor: '#DCFCE7',
     alignItems: 'center',
     justifyContent: 'center',

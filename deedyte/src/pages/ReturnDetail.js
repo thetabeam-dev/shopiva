@@ -1760,7 +1760,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 999,
+    borderRadius: 7,
   },
   pillDot: {
     width: 6,
@@ -1998,7 +1998,7 @@ const styles = StyleSheet.create({
     right: 7,
     width: 7,
     height: 7,
-    borderRadius: 4,
+    borderRadius: 7,
     backgroundColor: '#E5484D',
     borderWidth: 1,
     borderColor: COLOR.NEUTRAL,

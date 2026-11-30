@@ -1000,7 +1000,7 @@ const styles = StyleSheet.create({
     zIndex: 2,
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.9)',
@@ -1012,7 +1012,7 @@ const styles = StyleSheet.create({
     zIndex: 2,
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.9)',
@@ -1024,7 +1024,7 @@ const styles = StyleSheet.create({
     minWidth: 18,
     height: 18,
     paddingHorizontal: 4,
-    borderRadius: 9,
+    borderRadius: 7,
     backgroundColor: '#00926e',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1074,7 +1074,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     borderWidth: 1,
     borderColor: '#D1D5DB',
-    borderRadius: 12,
+    borderRadius: 7,
     paddingHorizontal: 16,
     paddingVertical: 10,
     backgroundColor: '#FFFFFF',
@@ -1264,7 +1264,7 @@ const styles = StyleSheet.create({
   circleBrown: {
     width: 42,
     height: 42,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: 'rgba(255,255,255,0.92)',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(0,0,0,0.1)',
@@ -1277,7 +1277,7 @@ const styles = StyleSheet.create({
   followPill: {
     paddingHorizontal: 18,
     paddingVertical: 10,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: BROWN_SOFT,
   },
   followPillText: {
@@ -1356,7 +1356,7 @@ const styles = StyleSheet.create({
   filterFab: {
     width: 44,
     height: 44,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1370,7 +1370,7 @@ const styles = StyleSheet.create({
     marginBottom: GRID_GAP + 8,
   },
   tileImageWrap: {
-    borderRadius: 10,
+    borderRadius: 7,
     overflow: 'hidden',
     aspectRatio: 1,
     backgroundColor: '#F3F4F6',
@@ -1390,7 +1390,7 @@ const styles = StyleSheet.create({
     right: 8,
     width: 34,
     height: 34,
-    borderRadius: 17,
+    borderRadius: 7,
     backgroundColor: 'rgba(255,255,255,0.92)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1441,7 +1441,7 @@ const styles = StyleSheet.create({
   fallbackBtn: {
     paddingHorizontal: 20,
     paddingVertical: 12,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: 'rgba(255,255,255,0.15)',
   },
   fallbackBtnText: {
@@ -1517,7 +1517,7 @@ const styles = StyleSheet.create({
   filterChip: {
     paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#F2F2F2',
     borderWidth: 1,
     borderColor: 'transparent',
@@ -1543,7 +1543,7 @@ const styles = StyleSheet.create({
   filterResetBtn: {
     flex: 1,
     paddingVertical: 12,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#F2F2F2',
     alignItems: 'center',
   },
@@ -1555,7 +1555,7 @@ const styles = StyleSheet.create({
   filterClearBtn: {
     flex: 1,
     paddingVertical: 12,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#FFF0F0',
     alignItems: 'center',
   },
@@ -1567,7 +1567,7 @@ const styles = StyleSheet.create({
   filterSheetBtn: {
     backgroundColor: '#00926e',
     paddingVertical: 14,
-    borderRadius: 10,
+    borderRadius: 7,
     alignItems: 'center',
   },
   filterSheetBtnText: {
@@ -1600,8 +1600,8 @@ const styles = StyleSheet.create({
   variantSheet: {
     maxHeight: '88%',
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
     paddingHorizontal: 16,
     paddingTop: 8,
   },
@@ -1614,7 +1614,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   variantHead: { flexDirection: 'row', gap: 12, marginBottom: 14 },
-  variantThumb: { width: 40, height: 40, borderRadius: 8, backgroundColor: '#F3F3F3' },
+  variantThumb: { width: 40, height: 40, borderRadius: 7, backgroundColor: '#F3F3F3' },
   variantHeadText: { flex: 1, justifyContent: 'center' },
   variantName: { fontSize: 15, fontWeight: '700', color: '#111111' },
   variantPrice: { marginTop: 6, fontSize: 16, fontWeight: '800', color: '#00926E' },
@@ -1622,7 +1622,7 @@ const styles = StyleSheet.create({
   variantGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingBottom: 8 },
   variantTile: {
     width: '48%',
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#E6E6E6',
     backgroundColor: '#FFFFFF',
@@ -1630,7 +1630,7 @@ const styles = StyleSheet.create({
   },
   variantTileOn: { borderColor: '#00926E', borderWidth: 2 },
   variantTileOff: { opacity: 0.45 },
-  variantTileImage: { width: '100%', aspectRatio: 1, borderRadius: 8, backgroundColor: '#F3F3F3' },
+  variantTileImage: { width: '100%', aspectRatio: 1, borderRadius: 7, backgroundColor: '#F3F3F3' },
   variantFeatures: { marginTop: 12, gap: 4 },
   variantFeature: { fontSize: 12, lineHeight: 16, color: '#222222' },
   variantFeatureName: { fontWeight: '700', textTransform: 'capitalize' },
@@ -1638,7 +1638,7 @@ const styles = StyleSheet.create({
   variantApplyBtn: {
     marginTop: 12,
     height: 50,
-    borderRadius: 12,
+    borderRadius: 7,
     backgroundColor: '#00926E',
     alignItems: 'center',
     justifyContent: 'center',

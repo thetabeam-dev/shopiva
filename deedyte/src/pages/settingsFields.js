@@ -28,7 +28,7 @@ export const settingsFormStyles = StyleSheet.create({
   },
   card: {
     backgroundColor: CARD,
-    borderRadius: 10,
+    borderRadius: 7,
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: BORDER,
@@ -75,7 +75,7 @@ export const settingsFormStyles = StyleSheet.create({
   },
   saveBtn: {
     backgroundColor: BLACK,
-    borderRadius: 10,
+    borderRadius: 7,
     paddingVertical: 15,
     alignItems: 'center',
     justifyContent: 'center',

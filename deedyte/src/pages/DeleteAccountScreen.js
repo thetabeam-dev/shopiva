@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
   },
   warningCard: {
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 12,
+    borderRadius: 7,
     padding: 14,
     marginBottom: 16,
   },
@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
   },
   formCard: {
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 12,
+    borderRadius: 7,
     padding: 14,
     marginBottom: 18,
   },
@@ -426,7 +426,7 @@ const styles = StyleSheet.create({
   checkbox: {
     width: 24,
     height: 24,
-    borderRadius: 6,
+    borderRadius: 7,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -449,7 +449,7 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 7,
     paddingHorizontal: 12,
     paddingVertical: Platform.OS === 'ios' ? 12 : 10,
     fontSize: 16,
@@ -461,7 +461,7 @@ const styles = StyleSheet.create({
   },
   reauthBtn: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 7,
     paddingVertical: 12,
     paddingHorizontal: 12,
   },
@@ -485,7 +485,7 @@ const styles = StyleSheet.create({
   },
   deleteBtn: {
     minHeight: 52,
-    borderRadius: 12,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 18,

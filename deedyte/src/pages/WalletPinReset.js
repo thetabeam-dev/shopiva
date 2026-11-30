@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 24,
   },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 20 },
+  card: { backgroundColor: '#FFFFFF', borderRadius: 7, padding: 20 },
   modalTitle: { fontSize: 20, fontWeight: '800', color: '#111111' },
   codeInput: {
     marginTop: 16,

@@ -109,7 +109,7 @@ export function MessageIconBadge({ count }) {
 const styles = StyleSheet.create({
   pill: {
     alignSelf: 'flex-start',
-    borderRadius: 10,
+    borderRadius: 7,
     paddingHorizontal: 8,
     paddingVertical: 2,
     backgroundColor: '#2563EB',
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     right: -8,
     minWidth: 16,
     height: 16,
-    borderRadius: 8,
+    borderRadius: 7,
     paddingHorizontal: 4,
     backgroundColor: '#DC2626',
     alignItems: 'center',

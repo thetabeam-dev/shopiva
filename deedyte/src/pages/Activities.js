@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 5,
+    borderRadius: 7,
     padding: 16,
     borderWidth: 1,
     borderColor: '#E5E7EB',
@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   optionIcon: {
     width: 44,
     height: 44,
-    borderRadius: 10,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
   countBadge: {
     minWidth: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: 7,
     paddingHorizontal: 6,
     marginRight: 8,
     backgroundColor: '#DC2626',

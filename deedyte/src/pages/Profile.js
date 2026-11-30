@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(33,33,33,0.94)',
     paddingVertical: 12,
     paddingHorizontal: 18,
-    borderRadius: 10,
+    borderRadius: 7,
     ...Platform.select({
       ios: {
         shadowColor: '#000',
@@ -387,7 +387,7 @@ const styles = StyleSheet.create({
     backgroundColor: PRO_YELLOW,
     paddingHorizontal: 14,
     paddingVertical: 4,
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(0,0,0,0.12)',
     ...Platform.select({
@@ -425,7 +425,7 @@ const styles = StyleSheet.create({
   quickBtn: {
     flex: 1,
     backgroundColor: SOFT_YELLOW,
-    borderRadius: 10,
+    borderRadius: 7,
     paddingVertical: 12,
     paddingHorizontal: 6,
     alignItems: 'center',
@@ -447,7 +447,7 @@ const styles = StyleSheet.create({
   },
   menuCard: {
     backgroundColor: CARD_BG,
-    borderRadius: 10,
+    borderRadius: 7,
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#ECECEC',
@@ -497,7 +497,7 @@ const styles = StyleSheet.create({
   countBadge: {
     minWidth: 22,
     height: 22,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: PRO_YELLOW,
     alignItems: 'center',
     justifyContent: 'center',
@@ -511,7 +511,7 @@ const styles = StyleSheet.create({
   aiGlyph: {
     width: 26,
     height: 26,
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 2,
     borderColor: BLACK,
     alignItems: 'center',

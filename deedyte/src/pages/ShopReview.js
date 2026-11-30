@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
 
   heroCard: {
     backgroundColor: CARD,
-    borderRadius: 8,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     paddingVertical: 24,
@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
 
   card: {
     backgroundColor: CARD,
-    borderRadius: 8,
+    borderRadius: 7,
     padding: 18,
     borderWidth: 1,
     borderColor: BORDER,
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 8,
+    borderRadius: 7,
     borderWidth: 1.5,
     borderColor: BORDER,
     backgroundColor: '#FAFAFA',
@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAFAFA',
     borderWidth: 1,
     borderColor: BORDER,
-    borderRadius: 8,
+    borderRadius: 7,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,
@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
 
   submit: {
     backgroundColor: BRAND,
-    borderRadius: 8,
+    borderRadius: 7,
     minHeight: 54,
     alignItems: 'center',
     justifyContent: 'center',
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
 
   busyCard: {
     backgroundColor: CARD,
-    borderRadius: 8,
+    borderRadius: 7,
     paddingHorizontal: 22,
     paddingVertical: 18,
     alignItems: 'center',

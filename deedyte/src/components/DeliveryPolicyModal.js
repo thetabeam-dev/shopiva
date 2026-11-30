@@ -56,7 +56,7 @@ const FAILED_DELIVERY_OPTIONS = [
 
 const dropdownBase = {
   height: 48,
-  borderRadius: 8,
+  borderRadius: 7,
   borderWidth: 1,
   borderColor: BORDER,
   paddingHorizontal: 12,
@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 7,
     maxHeight: '88%',
     overflow: 'hidden',
     alignSelf: 'center',
@@ -297,13 +297,13 @@ const styles = StyleSheet.create({
     height: 48,
     borderWidth: 1,
     borderColor: BORDER,
-    borderRadius: 8,
+    borderRadius: 7,
     paddingHorizontal: 12,
     fontSize: 15,
     color: BLACK,
   },
   unitWrap: { flex: 1, minWidth: 100 },
-  dropdownList: { borderRadius: 8 },
+  dropdownList: { borderRadius: 7 },
   ph: { fontSize: 14, color: MUTED },
   sel: { fontSize: 14, color: BLACK },
   item: { fontSize: 14, color: BLACK },
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
   btnOutline: {
     paddingVertical: 8,
     paddingHorizontal: 14,
-    borderRadius: 6,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BRAND,
     backgroundColor: '#FFFFFF',
@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
   btnGhost: {
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: 6,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     backgroundColor: '#FFFFFF',

@@ -198,8 +198,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
     paddingHorizontal: 20,
     paddingTop: 6,
     maxHeight: Math.round(WINDOW_H * 0.55),
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: 40,
     height: 4,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#D8D8D8',
     marginBottom: 12,
   },
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   avatarOuter: {
     width: 56,
     height: 56,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#E8E8E8',
     overflow: 'hidden',
     alignItems: 'center',
@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
   avatarImg: {
     width: 56,
     height: 56,
-    borderRadius: 10,
+    borderRadius: 7,
   },
   avatarLetter: {
     fontSize: 22,
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
   closeCircle: {
     width: 32,
     height: 32,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#F1F3F4',
     alignItems: 'center',
     justifyContent: 'center',

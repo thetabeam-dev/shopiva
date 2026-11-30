@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     backgroundColor: '#FFF',
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     padding: 12,
@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
   cardImage: {
     width: 88,
     height: 88,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#EEE',
   },
   cardImagePh: {
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
   colorDot: {
     width: 14,
     height: 14,
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#DDD',
   },
@@ -428,7 +428,7 @@ const styles = StyleSheet.create({
   qtyBtn: {
     width: 32,
     height: 32,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#EFEFEF',
     justifyContent: 'center',
     alignItems: 'center',
@@ -451,8 +451,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 14,
     backgroundColor: '#FFF',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: BORDER,
     ...Platform.select({
@@ -482,7 +482,7 @@ const styles = StyleSheet.create({
     backgroundColor: TEAL,
     paddingVertical: 14,
     paddingHorizontal: 20,
-    borderRadius: 10,
+    borderRadius: 7,
   },
   checkoutBtnText: {
     color: '#FFF',

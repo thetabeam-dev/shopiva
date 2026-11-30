@@ -315,7 +315,7 @@ function Field({ label, children }) {
 const styles = StyleSheet.create({
   mapCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#E0E0E0',
     padding: 12,
@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
   },
   mapWrap: {
     alignSelf: 'center',
-    borderRadius: 10,
+    borderRadius: 7,
     overflow: 'hidden',
     backgroundColor: '#ECECEC',
   },
@@ -356,7 +356,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     paddingVertical: 12,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#F3F3F5',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#E0E0E0',

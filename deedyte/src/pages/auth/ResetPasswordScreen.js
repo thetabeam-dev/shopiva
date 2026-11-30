@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   inputWrap: { position: 'relative', justifyContent: 'center' },
   input: {
     height: 52,
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: AUTH.border,
     paddingHorizontal: 18,
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
     marginTop: 28,
     backgroundColor: AUTH.primary,
     paddingVertical: 16,
-    borderRadius: 10,
+    borderRadius: 7,
     alignItems: 'center',
     minHeight: 54,
     justifyContent: 'center',
@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 7,
     padding: 20,
   },
   modalTitle: { fontSize: 20, fontWeight: '800', color: AUTH.text },
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
   pinInput: {
     marginTop: 16,
     height: 52,
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: AUTH.border,
     paddingHorizontal: 18,

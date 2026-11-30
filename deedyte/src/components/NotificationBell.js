@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
     right: Platform.OS === 'ios' ? -8 : 1,
     minWidth: 16,
     height: 16,
-    borderRadius: 8,
+    borderRadius: 7,
     paddingHorizontal: 4,
     backgroundColor: '#DC2626',
     alignItems: 'center',

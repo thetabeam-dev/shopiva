@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#D0D0D0',
     backgroundColor: '#FAFAFA',
@@ -254,8 +254,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
     maxHeight: '88%',
     paddingHorizontal: H_PAD,
     paddingTop: 8,
@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
   scrollContent: { paddingBottom: 8 },
   card: {
     backgroundColor: '#ECECEF',
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#D8D8DC',
     padding: 12,
@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
   tile: {
     width: TILE_W,
     backgroundColor: '#FFFFFF',
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#DDE0E6',
     paddingVertical: 10,

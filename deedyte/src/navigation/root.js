@@ -121,3 +121,46 @@ export function navigateToChatScreen(screen, params) {
   );
   return true;
 }
+
+/**
+ * Open Invoice tab CreateInvoice for a shared request token (vendor).
+ * Retries while the navigation tree mounts (same idea as product deferred open).
+ * @param {string} shareToken
+ * @param {Record<string, unknown>} [request]
+ * @param {number} [attempt]
+ */
+export function navigateToVendorInvoiceFromShare(shareToken, request, attempt = 0) {
+  const token = String(shareToken ?? '').trim();
+  if (!token) return false;
+  if (!navigationRef.isReady()) {
+    if (attempt < 20) {
+      setTimeout(() => navigateToVendorInvoiceFromShare(shareToken, request, attempt + 1), 250);
+    }
+    return false;
+  }
+  const routes = [
+    { name: 'InvoiceHub' },
+    {
+      name: 'CreateInvoice',
+      params: {
+        shareToken: token,
+        request: request || { shareToken: token },
+      },
+    },
+  ];
+  navigationRef.dispatch(
+    CommonActions.navigate({
+      name: 'home',
+      params: {
+        screen: 'Invoice',
+        params: {
+          state: {
+            index: routes.length - 1,
+            routes,
+          },
+        },
+      },
+    }),
+  );
+  return true;
+}

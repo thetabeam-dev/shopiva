@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F4F4F5', padding: 16 },
   menuCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 10,
+    borderRadius: 7,
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#ECECEC',

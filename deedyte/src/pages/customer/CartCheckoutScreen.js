@@ -1638,7 +1638,7 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     backgroundColor: CARD_BG,
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     padding: 20,
@@ -1650,12 +1650,12 @@ const styles = StyleSheet.create({
     backgroundColor: PRIMARY,
     paddingVertical: 12,
     paddingHorizontal: 20,
-    borderRadius: 10,
+    borderRadius: 7,
   },
   primaryBtnText: { color: '#FFF', fontWeight: '700', fontSize: 15 },
   card: {
     backgroundColor: CARD_BG,
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     padding: 16,
@@ -1679,7 +1679,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(0, 146, 110, 0.35)',
     backgroundColor: 'rgba(0, 146, 110, 0.08)',
-    borderRadius: 999,
+    borderRadius: 7,
     paddingVertical: 6,
     paddingHorizontal: 10,
     marginBottom: 8,
@@ -1706,7 +1706,7 @@ const styles = StyleSheet.create({
   orderThumb: {
     width: 56,
     height: 56,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#F5F5F5',
   },
   orderThumbPh: {
@@ -1724,7 +1724,7 @@ const styles = StyleSheet.create({
   qtyBtn: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#D1D5DB',
     alignItems: 'center',
@@ -1736,7 +1736,7 @@ const styles = StyleSheet.create({
   orderLineTotal: { fontSize: 15, fontWeight: '700', color: '#111' },
   formBanner: {
     backgroundColor: ERROR_BG,
-    borderRadius: 10,
+    borderRadius: 7,
     padding: 10,
     marginBottom: 12,
   },
@@ -1753,7 +1753,7 @@ const styles = StyleSheet.create({
   },
   input: {
     backgroundColor: '#F5F5F5',
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     paddingHorizontal: 14,
@@ -1773,7 +1773,7 @@ const styles = StyleSheet.create({
   },
   countryBox: {
     backgroundColor: '#F5F5F5',
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     paddingHorizontal: 14,
@@ -1806,7 +1806,7 @@ const styles = StyleSheet.create({
   deliveryCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: 7,
     borderWidth: 1,
     padding: 14,
     marginBottom: 6,
@@ -1823,7 +1823,7 @@ const styles = StyleSheet.create({
   deliveryIconWrap: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: PALE_GREEN,
@@ -1845,7 +1845,7 @@ const styles = StyleSheet.create({
   },
   payRow: {
     backgroundColor: CARD_BG,
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     paddingVertical: 16,
@@ -1885,7 +1885,7 @@ const styles = StyleSheet.create({
   totalAmount: { fontSize: 18, fontWeight: '800', color: '#111' },
   continueBtn: {
     backgroundColor: PRIMARY,
-    borderRadius: 10,
+    borderRadius: 7,
     paddingVertical: 16,
     alignItems: 'center',
   },
@@ -1901,7 +1901,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
     paddingVertical: 6,
     paddingHorizontal: 8,
-    borderRadius: 8,
+    borderRadius: 7,
   },
   headerOrderBtnPressed: {
     opacity: 0.75,
@@ -1972,8 +1972,8 @@ const styles = StyleSheet.create({
   },
   orderModalSheet: {
     backgroundColor: CARD_BG,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
     paddingHorizontal: 16,
     paddingTop: 8,
     maxHeight: '88%',
@@ -2004,7 +2004,7 @@ const styles = StyleSheet.create({
   },
   orderModalCard: {
     backgroundColor: '#FAFAFA',
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     paddingHorizontal: 12,
@@ -2058,7 +2058,7 @@ const styles = StyleSheet.create({
   },
   orderModalContinueBtn: {
     backgroundColor: PRIMARY,
-    borderRadius: 10,
+    borderRadius: 7,
     paddingVertical: 16,
     alignItems: 'center',
     marginBottom: 6,
@@ -2091,7 +2091,7 @@ const styles = StyleSheet.create({
   toastBox: {
     maxWidth: '100%',
     backgroundColor: 'rgba(17,17,17,0.95)',
-    borderRadius: 10,
+    borderRadius: 7,
     paddingVertical: 12,
     paddingHorizontal: 14,
   },

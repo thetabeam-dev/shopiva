@@ -1,9 +1,5 @@
 import { apiFetch, apiFetchAuth } from './client';
 
-/**
- * @param {Response} res
- * @returns {Promise<Record<string, unknown>>}
- */
 async function readJson(res) {
   const text = await res.text().catch(() => '');
   let data = {};

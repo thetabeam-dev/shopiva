@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 5,
     paddingHorizontal: 8,
-    borderRadius: 8,
+    borderRadius: 7,
     backgroundColor: 'rgba(0,0,0,0.42)',
   },
   photoMetaText: {
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   logoImage: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: 7,
   },
   logoFallback: {
     alignItems: 'center',

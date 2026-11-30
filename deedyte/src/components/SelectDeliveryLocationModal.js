@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
     gap: 8,
     borderWidth: 1,
     borderColor: BORDER,
-    borderRadius: 14,
+    borderRadius: 7,
     paddingHorizontal: 12,
     height: 44,
     marginBottom: 10,
@@ -244,7 +244,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 14,
-    borderRadius: 14,
+    borderRadius: 7,
     marginBottom: 6,
   },
   rowSelected: {
@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
   radio: {
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: 7,
     borderWidth: 2,
     borderColor: '#C5C8CB',
     alignItems: 'center',
@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   radioDot: {
     width: 12,
     height: 12,
-    borderRadius: 6,
+    borderRadius: 7,
     backgroundColor: BRAND,
   },
   footer: {
@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
   selectedIcon: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: 7,
     backgroundColor: PALE_GREEN,
     alignItems: 'center',
     justifyContent: 'center',
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
   },
   continueBtn: {
     backgroundColor: BRAND,
-    borderRadius: 14,
+    borderRadius: 7,
     minHeight: 50,
     alignItems: 'center',
     justifyContent: 'center',

@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: 7,
     backgroundColor: '#F3F4F6',
     marginRight: 8,
   },
@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
   unread: { backgroundColor: '#EFF6FF' },
   read: { backgroundColor: '#FFFFFF' },
   rowTop: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
+  dot: { width: 8, height: 8, borderRadius: 7, marginRight: 8 },
   dotUnread: { backgroundColor: '#2563EB' },
   dotRead: { backgroundColor: '#D1D5DB' },
   badge: { fontSize: 12, fontWeight: '700' },

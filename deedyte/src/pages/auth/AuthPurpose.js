@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
     borderColor: AUTH.border,
-    borderRadius: 10,
+    borderRadius: 7,
     padding: 20,
     marginBottom: 16,
     backgroundColor: AUTH.inputBg,
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   },
   noticeCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 7,
     padding: 20,
   },
   noticeTitle: {
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   noticeButton: {
     marginTop: 18,
     backgroundColor: AUTH.primary,
-    borderRadius: 10,
+    borderRadius: 7,
     paddingVertical: 12,
     alignItems: 'center',
   },

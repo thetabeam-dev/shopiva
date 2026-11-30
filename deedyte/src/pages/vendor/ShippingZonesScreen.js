@@ -251,8 +251,8 @@ export default function ShippingZonesScreen({ navigation, route }) {
           <View
             style={{
               backgroundColor: '#FFFFFF',
-              borderTopLeftRadius: 16,
-              borderTopRightRadius: 16,
+              borderTopLeftRadius: 7,
+              borderTopRightRadius: 7,
               paddingBottom: insets.bottom + 12,
               paddingTop: 8,
             }}

@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, NativeModules, Platform } from 'react-native';
 import { getStorefrontProduct, getStorefrontShop } from '../api/storefront';
-import { navigationRef } from '../navigation/root';
+import { fetchVendorInvoiceByToken } from '../api/invoices';
+import { navigateToVendorInvoiceFromShare, navigationRef } from '../navigation/root';
 
 const KEY_PENDING_LINK = '@deedyte/deferred_link';
 const KEY_PENDING_LINK_AT = '@deedyte/deferred_link_at';
@@ -88,9 +89,31 @@ export function storeFromLink(link) {
   return { slug };
 }
 
+/**
+ * Accepts shared invoice requests: `/invoice/<shareToken>`
+ * @param {string | null | undefined} link
+ * @returns {{ shareToken: string } | null}
+ */
+export function invoiceFromLink(link) {
+  if (!link) return null;
+  try {
+    if (String(link).startsWith('deedyte://invoice/')) {
+      const token = decodeURIComponent(String(link).replace(/^deedyte:\/\/invoice\//i, '').split(/[?#]/)[0] || '').trim();
+      return token ? { shareToken: token } : null;
+    }
+  } catch {
+    // fall through
+  }
+  const segments = pathSegments(link);
+  if (segments.length !== 2 || segments[0] !== 'invoice') return null;
+  const shareToken = String(segments[1] || '').trim();
+  if (!shareToken || shareToken.length < 8) return null;
+  return { shareToken };
+}
+
 /** @param {string | null | undefined} link */
 function isDeferredLink(link) {
-  return Boolean(productFromLink(link) || storeFromLink(link));
+  return Boolean(productFromLink(link) || storeFromLink(link) || invoiceFromLink(link));
 }
 
 /** @returns {Promise<string | null>} */
@@ -102,9 +125,10 @@ async function readAndroidInstallReferrer() {
 }
 
 /**
- * Reads the Play install referrer once per launch and keeps a product/store
- * link in storage until the user is signed in. iOS has no install referrer;
- * installed iOS apps get links through Universal Links (`queueProductLink`).
+ * Reads the Play install referrer once per launch and keeps a product/store/
+ * invoice link in storage until the user is signed in. iOS has no install
+ * referrer; installed iOS apps get links through Universal Links
+ * (`queueProductLink`).
  * @returns {Promise<string | null>}
  */
 export function loadPendingDeferredLink() {
@@ -132,8 +156,9 @@ export function loadPendingDeferredLink() {
 }
 
 /**
- * Saves a product or store link that opened the app (Universal Link / App Link)
- * so it goes through the same sign-in-then-open flow as a deferred link.
+ * Saves a product, store, or invoice link that opened the app
+ * (Universal Link / App Link) so it goes through the same sign-in-then-open
+ * flow as a deferred link.
  * @param {string | null | undefined} url
  * @returns {Promise<boolean>} true when the URL is a supported deferred link
  */
@@ -143,6 +168,9 @@ export async function queueProductLink(url) {
   referrerRead = Promise.resolve(url);
   return true;
 }
+
+/** Alias — same queue used for invoice deferred links. */
+export const queueDeferredLink = queueProductLink;
 
 /**
  * Returns the saved deferred link and forgets it so it only opens once.
@@ -248,6 +276,9 @@ export function setOnboardingInProgress(value) {
 export async function openPendingDeferredProduct() {
   if (onboardingInProgress) return;
   try {
+    const peek = await loadPendingDeferredLink();
+    if (invoiceFromLink(peek)) return;
+
     const link = await takePendingDeferredLink();
     if (!link) return;
 
@@ -262,6 +293,49 @@ export async function openPendingDeferredProduct() {
     if (storeTarget) {
       const params = await storeRouteParams(storeTarget);
       if (params) navigateToVendor(params);
+    }
+  } catch {
+    // A failed deferred link should never block the user.
+  }
+}
+
+/**
+ * Opens a shared invoice request on the vendor Invoice stack (after sign-in).
+ * Same deferred-link pattern as product / shop.
+ * @param {number} [attempt]
+ */
+export async function openPendingDeferredInvoice(attempt = 0) {
+  if (onboardingInProgress) return;
+  try {
+    const peek = await loadPendingDeferredLink();
+    const target = invoiceFromLink(peek);
+    if (!target) return;
+
+    if (!navigationRef.isReady()) {
+      if (attempt < 20) setTimeout(() => void openPendingDeferredInvoice(attempt + 1), 250);
+      return;
+    }
+
+    const link = await takePendingDeferredLink();
+    const opened = invoiceFromLink(link);
+    if (!opened) return;
+
+    try {
+      const invoice = await fetchVendorInvoiceByToken(opened.shareToken);
+      navigateToVendorInvoiceFromShare(opened.shareToken, {
+        id: invoice?.id,
+        shareToken: opened.shareToken,
+        customer: {
+          name: String(invoice?.customer_name ?? ''),
+          phone: String(invoice?.customer_phone ?? ''),
+          email: String(invoice?.customer_email ?? ''),
+        },
+        shippingAddress: invoice?.shipping_address ?? {},
+        invoiceNo: invoice?.invoice_no,
+        shopId: invoice?.shop_id,
+      });
+    } catch {
+      navigateToVendorInvoiceFromShare(opened.shareToken, { shareToken: opened.shareToken });
     }
   } catch {
     // A failed deferred link should never block the user.

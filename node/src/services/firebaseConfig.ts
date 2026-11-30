@@ -87,6 +87,7 @@ function buildNavData(
   put("order_id", m.order_id ?? m.orderId);
   put("dispute_id", m.dispute_id ?? m.disputeId);
   put("return_id", m.return_id ?? m.returnId);
+  put("invoice_id", m.invoice_id ?? m.invoiceId);
   put("room_id", m.room_id ?? m.roomId);
   put("room_name", m.room_name ?? m.roomName ?? m.name);
   put("shop_id", m.shop_id ?? m.shopId);

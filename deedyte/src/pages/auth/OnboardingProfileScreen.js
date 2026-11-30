@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   },
   input: {
     height: 52,
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: AUTH.border,
     paddingHorizontal: 16,
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
   chip: {
     paddingVertical: 10,
     paddingHorizontal: 14,
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: AUTH.border,
     backgroundColor: AUTH.inputBg,
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
     marginTop: 28,
     backgroundColor: AUTH.primary,
     paddingVertical: 16,
-    borderRadius: 10,
+    borderRadius: 7,
     alignItems: 'center',
     minHeight: 54,
     justifyContent: 'center',

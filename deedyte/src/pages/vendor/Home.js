@@ -369,7 +369,7 @@ export default function HomeScreen() {
   }, [navigation, shopLogo, shopName, locationLabel, locating, onSetLocation]);
 
   return (
-    <View style={[styles.root, { paddingTop: 15 }]}>
+    <View style={styles.root}>
       {locationOverlay}
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}
@@ -508,7 +508,7 @@ const styles = StyleSheet.create({
   logoMark: {
     width: 40,
     height: 40,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: BRAND,
     alignItems: 'center',
     justifyContent: 'center',
@@ -530,7 +530,7 @@ const styles = StyleSheet.create({
   avatar: {
     width: 36,
     height: 36,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#E5E7EB',
     alignItems: 'center',
     justifyContent: 'center',
@@ -538,7 +538,7 @@ const styles = StyleSheet.create({
   },
   scroll: {
     paddingHorizontal: 20,
-    paddingTop: 20,
+    paddingTop: 8,
   },
   titleRow: {
     flexDirection: 'row',
@@ -554,7 +554,7 @@ const styles = StyleSheet.create({
   exportBtn: {
     width: 44,
     height: 44,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: CARD,
     alignItems: 'center',
     justifyContent: 'center',
@@ -571,7 +571,7 @@ const styles = StyleSheet.create({
     width: '48%',
     marginBottom: 12,
     backgroundColor: CARD,
-    borderRadius: 10,
+    borderRadius: 7,
     padding: 16,
     paddingTop: 36,
     borderWidth: 1,
@@ -638,7 +638,7 @@ const styles = StyleSheet.create({
   },
   activityCard: {
     backgroundColor: CARD,
-    borderRadius: 10,
+    borderRadius: 7,
     padding: 16,
     borderWidth: 1,
     borderColor: '#F0F0F0',
@@ -654,7 +654,7 @@ const styles = StyleSheet.create({
   activityIconWrap: {
     width: 40,
     height: 40,
-    borderRadius: 10,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,

@@ -19,7 +19,7 @@ const styles = StyleSheet.create({
   },
   summaryCard: {
     backgroundColor: MINT,
-    borderRadius: 12,
+    borderRadius: 7,
     paddingVertical: 18,
     paddingHorizontal: 16,
     alignItems: 'center',
