@@ -16,6 +16,8 @@ import { useUnreadChatTotal } from '../components/UnreadMessageBadge';
 import { listNotifications } from '../api/user';
 import { refreshPendingReviewCount, usePendingReviewCount } from '../hooks/usePendingReviewCount';
 import { set_notifications } from '../../redux/notifications';
+import { hydrateCommerceKind } from '../../redux/commerceKindSlice';
+import { INVOICES_ENABLED } from '../features/featureFlags';
 
 const Tab = createBottomTabNavigator();
 
@@ -47,12 +49,17 @@ function useActivitiesBadge() {
 }
 
 export default function CustomerTab() {
+  const dispatch = useDispatch();
   const { nested_nav } = useSelector(s => s?.nested_nav);
   const { isGuest } = useAuth();
   const activitiesBadge = useActivitiesBadge();
   const chatTotal = useUnreadChatTotal();
   const chatBadge = chatTotal > 0 ? chatTotal : undefined;
   const [tabBarStyle, setTabBarStyle] = React.useState('flex');
+
+  React.useEffect(() => {
+    void dispatch(hydrateCommerceKind());
+  }, [dispatch]);
 
   React.useEffect(() => {
     if (nested_nav?.boolean) {
@@ -103,7 +110,7 @@ export default function CustomerTab() {
             options={{ tabBarBadge: chatBadge }}
           />
         )}
-        {isGuest ? null : (
+        {isGuest || !INVOICES_ENABLED ? null : (
           <Tab.Screen name="Invoice" component={CustomerInvoiceStackScreen} />
         )}
         {isGuest ? null : (

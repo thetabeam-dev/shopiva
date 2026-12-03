@@ -16,6 +16,7 @@ import { VendorChatStackScreen } from '../stacks/vendor/Chat';
 import { VendorProfileStackScreen } from '../stacks/vendor/Profile';
 import { WalletStackScreen } from '../stacks/Wallet';
 import VendorShopLocationGate from '../components/VendorShopLocationGate';
+import { INVOICES_ENABLED } from '../features/featureFlags';
 
 
 

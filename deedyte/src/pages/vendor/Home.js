@@ -10,6 +10,7 @@ import { mapOrderRowToListItem } from '../../utils/buyerUi';
 import { formatNaira } from '../../utils/formatNaira';
 import { reverseGeocodeToPlace } from '../../utils/deviceLocation';
 import { useLocationLookup } from '../../hooks/useLocationLookup';
+import { resolvePrimaryShopId } from '../../utils/vendorShippingGate';
 
 /** Vendor-only dashboard — not shared with customer flows or `HomeStackScreen`. */
 const BRAND = '#00926E';
@@ -288,6 +289,26 @@ export default function HomeScreen() {
     });
   }, [navigation]);
 
+  const onAddProduct = useCallback(async () => {
+    const uid = user?.id;
+    if (!uid) {
+      Alert.alert('Sign in required', 'Sign in as a vendor to create products.');
+      return;
+    }
+    const shopId = await resolvePrimaryShopId(uid);
+    if (!shopId) {
+      Alert.alert('No shop', 'Create a shop in settings before adding products.');
+      return;
+    }
+    // Keep Catalog under AddProduct so the stack header shows a back button.
+    navigation.getParent?.()?.navigate('Products', {
+      state: {
+        routes: [{ name: 'Catalog' }, { name: 'AddProduct' }],
+        index: 1,
+      },
+    });
+  }, [navigation, user?.id]);
+
   const onOpenOrder = useCallback(
     (item) => {
       const parent = navigation.getParent?.();
@@ -372,7 +393,7 @@ export default function HomeScreen() {
     <View style={styles.root}>
       {locationOverlay}
       <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 96 }]}
         showsVerticalScrollIndicator={false}
       >
         {/* <View style={styles.titleRow}>
@@ -443,6 +464,17 @@ export default function HomeScreen() {
           ) : null}
         </View>
       </ScrollView>
+
+      <TouchableOpacity
+        style={[styles.addProductFab, { bottom: Math.max(insets.bottom, 12) + 12 }]}
+        onPress={() => { void onAddProduct(); }}
+        activeOpacity={0.9}
+        accessibilityRole="button"
+        accessibilityLabel="Add Product"
+      >
+        <Icon name="add" size={22} color="#FFFFFF" />
+        <Text style={styles.addProductFabText}>Add Product</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -630,6 +662,27 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: BRAND,
+  },
+  addProductFab: {
+    position: 'absolute',
+    right: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: BRAND,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    borderRadius: 7,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    elevation: 6,
+  },
+  addProductFabText: {
+    marginLeft: 8,
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
   },
   trendRow: {
     flexDirection: 'row',

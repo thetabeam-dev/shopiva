@@ -18,28 +18,29 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { getStorefrontHomeProducts, getStorefrontProduct } from '../../api';
 import { addBuyerCartLine, deleteBuyerCartLine, fetchBuyerCart, fetchRecentlyViewedProducts } from '../../api/buyer';
 import { fetchWallet } from '../../api/user';
 import { connectChatSocket } from '../../socket/chatSocket';
 import { useProfile } from '../../context/ProfileContext';
 import { NotificationBell } from '../../components/NotificationBell';
+import CommerceKindPickerSheet from '../../components/CommerceKindPickerSheet';
 import { selectCategoryRows } from '../../../redux/categoriesSlice';
+import {
+  hydrateCommerceKind,
+  selectCommerceKind,
+  setCommerceKind,
+} from '../../../redux/commerceKindSlice';
 import { formatNaira } from '../../utils/formatNaira';
 import { getProductImageUri } from '../../utils/productImageUtils';
 import { ProductCardMedia } from '../../components/ProductCardMedia';
-
-function categoryKey(value) {
-  return String(value ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/[_-]+/g, ' ')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+import {
+  categoryKey,
+  commerceKindLabel,
+  commerceKindOption,
+  matchesCommerceKind,
+} from '../../utils/commerceKind';
 
 function shopRating(shop) {
   const rating = Number(shop?.ratingAverage ?? shop?.average_rating ?? shop?.averageRating ?? 0);
@@ -139,14 +140,17 @@ function locationLabel(user) {
 export default function HomeScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const dispatch = useDispatch();
   const { user } = useProfile();
   const categoryRows = useSelector(selectCategoryRows);
+  const commerceKind = useSelector(selectCommerceKind);
   const [arrivals, setArrivals] = useState([]);
   const [nextOffset, setNextOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [kindSheetOpen, setKindSheetOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedSubcategory, setSelectedSubcategory] = useState('all');
   const [bannerIndex, setBannerIndex] = useState(0);
@@ -166,6 +170,7 @@ export default function HomeScreen() {
       const label = String(raw ?? '').trim().toLowerCase();
       const key = categoryKey(label);
       if (!key || seen.has(key)) return;
+      if (!matchesCommerceKind(label, commerceKind)) return;
       seen.add(key);
       names.push(label);
     };
@@ -177,7 +182,7 @@ export default function HomeScreen() {
       arrivals.forEach(item => push(item?.category, 1));
     }
     return names;
-  }, [arrivals, categoryRows]);
+  }, [arrivals, categoryRows, commerceKind]);
 
   const activeCategoryParam =
     selectedCategory === 'all' ? '' : categoryKey(selectedCategory);
@@ -265,6 +270,15 @@ export default function HomeScreen() {
   }, [activeCategoryParam, activeSubcategoryParam, hasMore, loadingMore, nextOffset]);
 
   useEffect(() => {
+    void dispatch(hydrateCommerceKind());
+  }, [dispatch]);
+
+  useEffect(() => {
+    setSelectedCategory('all');
+    setSelectedSubcategory('all');
+  }, [commerceKind]);
+
+  useEffect(() => {
     loadArrivals().catch(() => {});
   }, [loadArrivals]);
 
@@ -310,16 +324,20 @@ export default function HomeScreen() {
   const walletBalance = Number.isFinite(walletKobo) ? walletKobo / 100 : 0;
   const walletAddress = String(wallet?.address ?? '').trim();
 
-  // Arrivals are already filtered server-side when category / subcategory chips are selected.
-  const visibleArrivals = arrivals;
+  // Category / subcategory chips are filtered server-side; commerce kind is applied client-side when "All".
+  const visibleArrivals = useMemo(() => {
+    if (selectedCategory !== 'all') return arrivals;
+    return arrivals.filter(item => matchesCommerceKind(item.category, commerceKind));
+  }, [arrivals, commerceKind, selectedCategory]);
   const visibleRecentlyViewed = useMemo(() => {
-    if (selectedCategory === 'all') return recentlyViewed;
     return recentlyViewed.filter(item => {
+      if (!matchesCommerceKind(item.category, commerceKind)) return false;
+      if (selectedCategory === 'all') return true;
       if (categoryKey(item.category) !== categoryKey(selectedCategory)) return false;
       if (selectedSubcategory === 'all') return true;
       return categoryKey(item.subcategory) === categoryKey(selectedSubcategory);
     });
-  }, [recentlyViewed, selectedCategory, selectedSubcategory]);
+  }, [recentlyViewed, commerceKind, selectedCategory, selectedSubcategory]);
 
   const loadCartProducts = useCallback(async () => {
     try {
@@ -485,6 +503,24 @@ export default function HomeScreen() {
         </View>
         <View style={styles.headerActions}>
           <TouchableOpacity
+            style={styles.kindHeaderBtn}
+            onPress={() => setKindSheetOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Marketplace mode ${commerceKindLabel(commerceKind)}. Change.`}
+          >
+            <View style={styles.kindHeaderBtnContent}>
+              <Icon
+                name={commerceKindOption(commerceKind).icon}
+                size={15}
+                color="#00926E"
+              />
+              <Text style={styles.kindHeaderBtnText} numberOfLines={1}>
+                {commerceKindLabel(commerceKind)}
+              </Text>
+              <Icon name="chevron-down" size={14} color="#00926E" />
+            </View>
+          </TouchableOpacity>
+          <TouchableOpacity
             style={styles.bell}
             onPress={() => navigation.navigate('ProductSearch')}
             accessibilityRole="button"
@@ -499,32 +535,43 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      <ScrollView
-        horizontal
-        nestedScrollEnabled
-        showsHorizontalScrollIndicator={false}
-        style={styles.chipRow}
-        contentContainerStyle={styles.chips}
-      >
-        {['all', ...categories].map(item => {
-          const selected = item === selectedCategory;
-          return (
-            <TouchableOpacity
-              key={item}
-              style={styles.chip}
-              onPress={() => {
-                setSelectedCategory(item);
-                setSelectedSubcategory('all');
-              }}
-            >
-              <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                {item === 'all' ? 'All' : formatCategoryLabel(item)}
-              </Text>
-              {selected ? <View style={styles.chipUnderline} /> : <View style={styles.chipUnderlineSpacer} />}
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      <CommerceKindPickerSheet
+        visible={kindSheetOpen}
+        selected={commerceKind}
+        onClose={() => setKindSheetOpen(false)}
+        onSelect={(kind) => {
+          void dispatch(setCommerceKind(kind));
+        }}
+      />
+
+      {categories.length > 0 ? (
+        <ScrollView
+          horizontal
+          nestedScrollEnabled
+          showsHorizontalScrollIndicator={false}
+          style={styles.chipRow}
+          contentContainerStyle={styles.chips}
+        >
+          {['all', ...categories].map(item => {
+            const selected = item === selectedCategory;
+            return (
+              <TouchableOpacity
+                key={item}
+                style={styles.chip}
+                onPress={() => {
+                  setSelectedCategory(item);
+                  setSelectedSubcategory('all');
+                }}
+              >
+                <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                  {item === 'all' ? 'All' : formatCategoryLabel(item)}
+                </Text>
+                {selected ? <View style={styles.chipUnderline} /> : <View style={styles.chipUnderlineSpacer} />}
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      ) : null}
 
       {selectedCategory !== 'all' && subcategories.length > 0 ? (
         <ScrollView
@@ -761,7 +808,9 @@ export default function HomeScreen() {
       {!loading && visibleArrivals.length === 0 ? (
         <Text style={styles.empty}>
           {selectedCategory === 'all'
-            ? 'No products yet. Explore shops to see what is in stock.'
+            ? commerceKind === 'edible'
+              ? 'No edibles yet. Explore shops to see what is in stock.'
+              : 'No non-edible products yet. Explore shops to see what is in stock.'
             : selectedSubcategory !== 'all'
               ? `No products in ${formatCategoryLabel(selectedCategory)} · ${formatCategoryLabel(selectedSubcategory)}.`
               : `No products in ${formatCategoryLabel(selectedCategory)}.`}
@@ -1029,6 +1078,34 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bellActive: { backgroundColor: '#00926E' },
+  kindHeaderBtn: {
+    maxWidth: 148,
+    minHeight: 36,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 7,
+    backgroundColor: '#E8F6F1',
+    borderWidth: 1,
+    borderColor: '#B7E4D4',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kindHeaderBtnContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  kindHeaderBtnText: {
+    flexShrink: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#00926E',
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    includeFontPadding: false,
+    lineHeight: 16,
+  },
   chipRow: { height: 48, flexGrow: 0, backgroundColor: '#FFFFFF' },
   chips: { paddingHorizontal: 16, alignItems: 'flex-end', gap: 18 },
   chip: { alignItems: 'center', paddingBottom: 6 },

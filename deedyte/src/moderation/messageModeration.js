@@ -99,6 +99,8 @@ const RE_PHONE_NG =
 const RE_PHONE_INTL_PLUS = /\+(?:[1-9]\d{0,2})[\s\-]?(?:\d[\s\-]?){8,14}\d\b/;
 const RE_PHONE_GROUPED = /\b(?:\(\d{3}\)|\d{3})[\s.\-]?\d{3}[\s.\-]?\d{4}\b/;
 const RE_DIGIT_RUN_SPACED = /\b\d(?:[\s.\-_/]+\d){5,}\b/;
+/** Bare contact attempts: 10+ digit runs (incl. padded / non-NG shaped numbers). */
+const RE_LONG_DIGIT_RUN = /\b\d{10,}\b/;
 const RE_SOCIAL_WORD =
   /\b(?:whatsapp|whats?\s*app|what[\s.\-_]*sapp|wa\b|telegram|instagram|insta\b|facebook|fb\b|messenger|twitter|x\.com|tiktok|snapchat|discord|signal|viber|linkedin|youtube\.com|youtu\.be)\b/i;
 const RE_AT_HANDLE = /@[a-z0-9_]{2,30}\b/i;
@@ -149,6 +151,32 @@ function looksLikePhone(value) {
       digits.length <= 15 &&
       /(?:234|0)(?:7[0-9]|8[01]|9[01])\d{8}/.test(digits))
   );
+}
+
+/** Prices like 1,000,000 or ₦2.500.000 — not phone contact. */
+function isThousandSeparatedAmount(value) {
+  const t = String(value ?? '').trim();
+  return (
+    /^₦?\s*\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(t) ||
+    /^₦?\s*\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(t)
+  );
+}
+
+/** Long digit blobs used as phone / account / BVN-style contact (10+ digits). */
+function looksLikeLongDigitContact(value) {
+  const raw = String(value ?? '');
+  if (isThousandSeparatedAmount(raw)) return false;
+  const collapsed = collapseDigitSeparators(raw);
+  if (isThousandSeparatedAmount(collapsed)) return false;
+  if (RE_LONG_DIGIT_RUN.test(raw) || RE_LONG_DIGIT_RUN.test(collapsed)) {
+    return true;
+  }
+  const digits = digitBlob(raw);
+  if (digits.length < 10) return false;
+  // Comma-only “money” blobs should not count even after digit collapse.
+  if (/^\s*₦?\s*\d{1,3}(?:,\d{3})+(?:\.\d+)?\s*[.!]?\s*$/.test(raw)) return false;
+  const letters = (raw.match(/[A-Za-z]/g) ?? []).length;
+  return letters <= 2;
 }
 
 /** Start of an NG mobile number sent in pieces, e.g. "070 😍😍 613". */
@@ -258,16 +286,22 @@ export function scanMessage(message) {
 
   const collapsed = collapseDigitSeparators(trimmed);
   const deobfuscated = collapseObfuscation(trimmed);
+  const moneyOnly = isThousandSeparatedAmount(trimmed);
   const hasStructuredPhone =
     looksLikePhone(trimmed) ||
     looksLikePhone(collapsed) ||
-    looksLikePhone(deobfuscated);
+    (!moneyOnly && looksLikePhone(deobfuscated));
 
-  if (hasStructuredPhone) {
+  const hasLongDigitContact =
+    !moneyOnly &&
+    (looksLikeLongDigitContact(trimmed) || looksLikeLongDigitContact(collapsed));
+
+  if (hasStructuredPhone || hasLongDigitContact) {
     addViolation(VIOLATION_TYPES.PHONE_NUMBER, seen, details);
   }
   if (
     !hasStructuredPhone &&
+    !hasLongDigitContact &&
     (looksLikePhoneFragment(trimmed) ||
       looksLikePhoneFragment(collapsed) ||
       looksLikePhoneFragment(deobfuscated) ||
@@ -283,12 +317,13 @@ export function scanMessage(message) {
     const spokenLooksPhone =
       RE_PHONE_NG.test(spokenCollapsed) ||
       RE_PHONE_INTL_PLUS.test(spokenCollapsed) ||
-      RE_PHONE_GROUPED.test(spokenCollapsed);
+      RE_PHONE_GROUPED.test(spokenCollapsed) ||
+      looksLikeLongDigitContact(spokenCollapsed);
     if (spokenLooksPhone) {
       addViolation(VIOLATION_TYPES.PHONE_NUMBER, seen, details);
     } else if (
       looksLikePhoneFragment(spokenCollapsed) ||
-      /\b\d{10,15}\b/.test(spokenCollapsed)
+      RE_LONG_DIGIT_RUN.test(spokenCollapsed)
     ) {
       addViolation(VIOLATION_TYPES.OBFUSCATED_PHONE, seen, details);
     }

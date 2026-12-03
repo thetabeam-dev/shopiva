@@ -305,6 +305,8 @@ export async function openPendingDeferredProduct() {
  * @param {number} [attempt]
  */
 export async function openPendingDeferredInvoice(attempt = 0) {
+  const { INVOICES_ENABLED } = require('../features/featureFlags');
+  if (!INVOICES_ENABLED) return;
   if (onboardingInProgress) return;
   try {
     const peek = await loadPendingDeferredLink();

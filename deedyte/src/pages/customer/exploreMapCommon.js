@@ -8,6 +8,7 @@ import {
   Platform,
   StyleSheet,
 } from 'react-native';
+import { useSelector } from 'react-redux';
 import { getVendorsOnMapByCategory } from '../../api';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useProfile } from '../../context/ProfileContext';
@@ -18,6 +19,8 @@ import {
   storedUserCoordinate,
   vendorCoordinate,
 } from '../../utils/exploreMap';
+import { selectCommerceKind } from '../../../redux/commerceKindSlice';
+import { matchesCommerceKind, shopMatchesCommerceKind } from '../../utils/commerceKind';
 
 export const SCREEN_W = Dimensions.get('window').width;
 export const SCREEN_H = Dimensions.get('window').height;
@@ -181,6 +184,7 @@ export function tomtomLeafletHtml(tileUrl) {
 export function useExploreMapController(navigation, route, mapApiRef) {
   const insets = useSafeAreaInsets();
   const { user, refresh } = useProfile();
+  const commerceKind = useSelector(selectCommerceKind);
   const savedCoord = storedUserCoordinate(user);
   const savedLatitude = savedCoord?.latitude;
   const savedLongitude = savedCoord?.longitude;
@@ -302,11 +306,17 @@ export function useExploreMapController(navigation, route, mapApiRef) {
     };
   }, [query, suggestionsOpen]);
 
+  const kindVendors = useMemo(
+    () => vendors.filter((shop) => shopMatchesCommerceKind(shop, commerceKind)),
+    [vendors, commerceKind],
+  );
+
   const categoryOptions = useMemo(() => {
     /** @type {Map<string, { key: string; label: string; count: number }>} */
     const counts = new Map();
-    for (const shop of vendors) {
+    for (const shop of kindVendors) {
       for (const cat of shopCategories(shop)) {
+        if (!matchesCommerceKind(cat, commerceKind)) continue;
         const key = cat.toLowerCase();
         if (!key) continue;
         const prev = counts.get(key) || { key, label: formatCategory(cat), count: 0 };
@@ -317,10 +327,14 @@ export function useExploreMapController(navigation, route, mapApiRef) {
     return Array.from(counts.values()).sort(
       (a, b) => b.count - a.count || a.label.localeCompare(b.label),
     );
-  }, [vendors]);
+  }, [kindVendors, commerceKind]);
+
+  useEffect(() => {
+    setSelectedCategory(null);
+  }, [commerceKind]);
 
   const mapShops = useMemo(() => (
-    vendors
+    kindVendors
       .map((shop) => ({ shop, coordinate: vendorCoordinate(shop) }))
       .filter((pin) => pin.coordinate)
       .filter(({ shop }) => {
@@ -329,7 +343,7 @@ export function useExploreMapController(navigation, route, mapApiRef) {
           (cat) => cat.toLowerCase() === selectedCategory,
         );
       })
-  ), [vendors, selectedCategory]);
+  ), [kindVendors, selectedCategory]);
 
   const visibleShops = useMemo(() => {
     if (selectedPlace) {

@@ -799,15 +799,15 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
       const inquiry = card?.kind === 'inquiry' || card?.type === 'inquiry' ? card : null;
       const invoiceRequest = card?.kind === 'invoice_request' ? card : null;
       if (invoiceRequest) {
-        return {
-          id: String(row.id ?? `msg-${Date.now()}`),
+      return {
+        id: String(row.id ?? `msg-${Date.now()}`),
           text: 'Checkout invoice requested',
           invoice: null,
           shipping: null,
           inquiry: null,
           invoiceRequest,
-          outgoing,
-          timeLabel,
+        outgoing,
+        timeLabel,
           sentAt: Number.isNaN(d.getTime()) ? Date.now() : d.getTime(),
           isRead: Boolean(row.is_read ?? row.isRead ?? row.read),
         };
@@ -1510,10 +1510,12 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
   }, []);
 
   const onSend = useCallback(() => {
-    const t = input.trim();
-    if (!t || sending) return;
+    const raw = input.trim();
+    if (!raw || sending) return;
     if (!roomId && pendingShopId <= 0) return;
     if (moderationLockUntil != null && Date.now() < moderationLockUntil) return;
+    // 1,000,000,000 → 1B, 2,500,000 → 2.5M, 4000 → 4k (phones / non-exact amounts left alone)
+    const t = abbreviateNumbers(raw);
     if (isGibberishMessage(t)) {
       Alert.alert('Message unclear', 'This message doesn\'t look like readable text. Please type a clear message.');
       return;

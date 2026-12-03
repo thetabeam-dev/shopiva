@@ -202,8 +202,9 @@ app.get("/config/app-version", (req, res) => {
 app.get("/categories", async (req, res) => {
   const pool = await db();
 
-  // Only categories that currently have ≥1 published product in an active shop.
-  // existing_product_count + subcategories are computed live from products.
+  // Return every catalog category for shop setup / product create.
+  // existing_product_count + subcategories are computed live from published products
+  // so customer Home can still hide empty categories client-side.
   const { rows } = await pool.query(
     `WITH product_cats AS (
        SELECT
@@ -238,7 +239,7 @@ app.get("/categories", async (req, res) => {
        c.variants,
        c."product-type",
        c.types,
-       pc.product_count AS existing_product_count,
+       COALESCE(pc.product_count, 0)::int AS existing_product_count,
        COALESCE(
          (
            SELECT json_agg(
@@ -255,9 +256,8 @@ app.get("/categories", async (req, res) => {
          '[]'::json
        ) AS subcategories
      FROM categories c
-     INNER JOIN product_cats pc
+     LEFT JOIN product_cats pc
        ON LOWER(BTRIM(c.category)) = pc.cat_key
-     WHERE pc.product_count > 0
      ORDER BY c.category ASC`,
   );
   res.json(rows);

@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
+import { useSelector } from 'react-redux';
 import ShopPolicyViewerModal from '../../components/ShopPolicyViewerModal';
 import { ShopOverflowMenu } from '../../components/ShopOverflowMenu';
 import {
@@ -25,11 +26,14 @@ import {
   getStorefrontShopDelivery,
 } from '../../api';
 import { fetchRecentlyViewedShops } from '../../api/buyer';
+import { selectCommerceKind } from '../../../redux/commerceKindSlice';
+import { shopMatchesCommerceKind } from '../../utils/commerceKind';
 import { formatNaira } from '../../utils/formatNaira';
 import { getProductImageUri } from '../../utils/productImageUtils';
 import { ProductCardMedia } from '../../components/ProductCardMedia';
 import { extractCustomerPolicySections } from '../../utils/shopPoliciesForCustomer';
 import { normalizeShopDelivery, parseShopId } from '../../utils/vendorDelivery';
+
 const ALL_CATEGORY = '__all__';
 
 const WINDOW_W = Dimensions.get('window').width;
@@ -561,6 +565,7 @@ function VendorLocationSheet({
  */
 export default function VendorScreen({ route, navigation }) {
   const insets = useSafeAreaInsets();
+  const commerceKind = useSelector(selectCommerceKind);
   const category = ALL_CATEGORY;
   const [searchQuery, setSearchQuery] = useState('');
   const [vendors, setVendors] = useState([]);
@@ -975,22 +980,27 @@ export default function VendorScreen({ route, navigation }) {
     return raw.map(id => String(id));
   }, [route.params?.shopIds]);
 
+  const kindVendors = useMemo(
+    () => vendors.filter((v) => shopMatchesCommerceKind(v, commerceKind)),
+    [vendors, commerceKind],
+  );
+
   const displayedVendors = useMemo(() => {
     if (recentlyViewedOnly) {
       const query = searchQuery.trim().toLowerCase();
-      if (!query) return vendors;
-      return vendors.filter(v => {
+      if (!query) return kindVendors;
+      return kindVendors.filter(v => {
         const name = String(v?.name ?? '').toLowerCase();
         const city = String(v?.city ?? '').toLowerCase();
         return name.includes(query) || city.includes(query);
       });
     }
     if (shopIdOrder) {
-      const byId = new Map(vendors.map(v => [String(v.id), v]));
+      const byId = new Map(kindVendors.map(v => [String(v.id), v]));
       return shopIdOrder.map(id => byId.get(id)).filter(Boolean);
     }
     const query = searchQuery.trim().toLowerCase();
-    return vendors.filter(v => {
+    return kindVendors.filter(v => {
       const canon = normalizeVendorState(vendorStateRaw(v));
       if (locationFilter === 'Other') {
         if (canon != null) return false;
@@ -1002,7 +1012,7 @@ export default function VendorScreen({ route, navigation }) {
       const city = String(v?.city ?? v?.location?.city ?? '').toLowerCase();
       return name.includes(query) || city.includes(query);
     });
-  }, [vendors, locationFilter, searchQuery, shopIdOrder, recentlyViewedOnly]);
+  }, [kindVendors, locationFilter, searchQuery, shopIdOrder, recentlyViewedOnly]);
 
   const handleSelectLocation = useCallback(stateName => {
     setLocationFilter(stateName);
@@ -1012,7 +1022,7 @@ export default function VendorScreen({ route, navigation }) {
   const filterSheet = (
     <VendorLocationSheet
       visible={filterVisible}
-      vendors={vendors}
+      vendors={kindVendors}
       locationFilter={locationFilter}
       onSelectLocation={handleSelectLocation}
       onClose={closeFilter}

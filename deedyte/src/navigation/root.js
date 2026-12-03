@@ -1,4 +1,5 @@
 import { CommonActions, createNavigationContainerRef } from '@react-navigation/native';
+import { INVOICES_ENABLED } from '../features/featureFlags';
 
 /** Single ref passed to `NavigationContainer` in `index.js`. */
 export const navigationRef = createNavigationContainerRef();
@@ -130,6 +131,7 @@ export function navigateToChatScreen(screen, params) {
  * @param {number} [attempt]
  */
 export function navigateToVendorInvoiceFromShare(shareToken, request, attempt = 0) {
+  if (!INVOICES_ENABLED) return false;
   const token = String(shareToken ?? '').trim();
   if (!token) return false;
   if (!navigationRef.isReady()) {
