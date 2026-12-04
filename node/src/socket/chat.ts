@@ -3,6 +3,7 @@ import { db } from "../config/database.js";
 import { chatModel, type ParticipantRole } from "../models/chat.js";
 import { createAndEmitNotification, appRoleToNotificationRole } from "../services/notifications.js";
 import { sendFcmForActivities } from "../services/firebaseConfig.js";
+import { hasDeviceTokens } from "../services/userDeviceTokens.js";
 import { MODERATION_CONFIG } from "../utils/moderationConfig.js";
 import {
   getSessionModerationStrikes,
@@ -14,6 +15,11 @@ import {
   scanMessage,
 } from "../utils/messageModeration.js";
 import { chatMessagePreview, normalizeChatContent } from "../utils/chatMessagePreview.js";
+import {
+  chatCardKind,
+  notifyTelegramChatRoomCreated,
+  notifyTelegramInvoiceRequested,
+} from "../utils/telegramNotify.js";
 
 type AckFn = (response: Record<string, unknown>) => void;
 
@@ -177,6 +183,15 @@ export async function handleCreateRoom(
     message: "Room created",
   });
 
+  notifyTelegramChatRoomCreated({
+    roomId: room.id,
+    initiatorId: userId,
+    recipientId: recipient_id,
+    shopId: shop_id,
+    orderId: order_id,
+    source: "socket:create_room",
+  });
+
   nsp.to(`user:${recipient_id}`).emit("room_created", { room, existing: false });
   const recipientAppRole = appRoleToNotificationRole(recipient_role) ?? "vendor";
   void (async () => {
@@ -196,8 +211,8 @@ export async function handleCreateRoom(
       `SELECT devicetoken FROM users WHERE id = $1`,
       [recipient_id],
     );
-    const token = String(rows[0]?.devicetoken ?? "").trim();
-    if (!token) return;
+    const token = rows[0]?.devicetoken;
+    if (!hasDeviceTokens(token)) return;
     await sendFcmForActivities(
       token,
       "New Chat Started",
@@ -329,6 +344,15 @@ export async function handleCreateMessage(
     message: "Message sent",
   });
 
+  if (type === "system" && chatCardKind(content) === "invoice_request") {
+    notifyTelegramInvoiceRequested({
+      roomId: room_id,
+      senderId: userId,
+      messageId: String(message.id ?? ""),
+      preview: chatMessagePreview(content),
+    });
+  }
+
   const others = await chatModel.otherParticipantIds(room_id, userId);
   const room = await chatModel.getRoomById(room_id);
   const orderId = Number(room?.order_id);
@@ -378,8 +402,8 @@ export async function handleCreateMessage(
       `SELECT devicetoken FROM users WHERE id = $1`,
       [uid],
     );
-    const token = String(tokenRows[0]?.devicetoken ?? "").trim();
-    if (token) {
+    const token = tokenRows[0]?.devicetoken;
+    if (hasDeviceTokens(token)) {
       // Unpaid invoice chats have no orders row yet — open the chat room, not Order detail.
       void sendFcmForActivities(token, senderName, `${contextName}: ${preview}`, null, {
         type: paidOrder ? "order" : "message",

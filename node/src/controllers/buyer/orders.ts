@@ -6,6 +6,7 @@ import { orderTransformer } from "../../transformers/buyer/order.js";
 import { paystack } from "../../services/paystack.js";
 import { createAndEmitNotification } from "../../services/notifications.js";
 import { sendFcmForActivities } from "../../services/firebaseConfig.js";
+import { hasDeviceTokens } from "../../services/userDeviceTokens.js";
 import { GetShopOwnerByShopIdService } from "../../services/business/shop.js";
 import { sendNotificationEmail } from "../../services/email.js";
 import { emitBuyerPaymentToVendor } from "../../socket/order.js";
@@ -60,8 +61,8 @@ async function notifyVendorOfBuyerPayment(
       `SELECT devicetoken, email, fname FROM users WHERE id = $1`,
       [vendorId],
     );
-    const token = String(rows[0]?.devicetoken ?? "").trim();
-    if (token) {
+    const token = rows[0]?.devicetoken;
+    if (hasDeviceTokens(token)) {
       await sendFcmForActivities(token, title, message, null, {
         type: "order",
         order_id: orderId,
@@ -93,8 +94,8 @@ async function notifyVendorOfBuyerPayment(
         `SELECT devicetoken, email, fname FROM users WHERE id = $1`,
         [buyerUserId],
       );
-      const buyerToken = String(buyerContact[0]?.devicetoken ?? "").trim();
-      if (buyerToken) {
+      const buyerToken = buyerContact[0]?.devicetoken;
+      if (hasDeviceTokens(buyerToken)) {
         await sendFcmForActivities(buyerToken, buyerTitle, buyerMessage, null, {
           type: "order",
           order_id: orderId,

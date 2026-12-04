@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   pill: {
     alignSelf: 'flex-start',
     marginTop: 4,
-    borderRadius: 10,
+    borderRadius: 7,
     paddingHorizontal: 8,
     paddingVertical: 2,
   },

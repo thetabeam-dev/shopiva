@@ -19,6 +19,8 @@ import StructuredData from "./StructuredData";
 import { ORGANIZATION_LOGO } from "../lib/siteNavigation";
 import { buildSearchAppearanceSchema } from "../lib/organizationSchema";
 
+
+
 export async function generateMetadata() {
   const imageUrl = ORGANIZATION_LOGO;
   const title =

@@ -580,7 +580,7 @@ const styles = StyleSheet.create({
         paddingBottom: 100,
     },
     acceptanceFormInput: {
-        borderRadius: 5,
+        borderRadius: 7,
         borderColor: '#DCDCE0',
     },
     acceptDisclaimerCard: {
@@ -589,7 +589,7 @@ const styles = StyleSheet.create({
     },
     processingCard: {
         backgroundColor: '#FFFFFF',
-        borderRadius: 5,
+        borderRadius: 7,
         padding: 16,
         marginBottom: 14,
         borderWidth: StyleSheet.hairlineWidth,
@@ -611,7 +611,7 @@ const styles = StyleSheet.create({
     },
     processingChecklist: {
         backgroundColor: '#F8F9FA',
-        borderRadius: 5,
+        borderRadius: 7,
         borderWidth: 1,
         borderColor: '#ECECEF',
         overflow: 'hidden',
@@ -651,7 +651,7 @@ const styles = StyleSheet.create({
         alignSelf: 'flex-start',
         paddingVertical: 10,
         paddingHorizontal: 14,
-        borderRadius: 8,
+        borderRadius: 7,
         borderWidth: 1.5,
         borderColor: '#0D8A4A',
         marginBottom: 14,
@@ -674,7 +674,7 @@ const styles = StyleSheet.create({
         minHeight: 50,
         borderColor: '#DCDCE0',
         borderWidth: 1,
-        borderRadius: 5,
+        borderRadius: 7,
         paddingHorizontal: 14,
         backgroundColor: '#FAFAFA',
     },
@@ -695,7 +695,7 @@ const styles = StyleSheet.create({
     evidenceTile: {
         width: 104,
         height: 104,
-        borderRadius: 8,
+        borderRadius: 7,
         overflow: "hidden",
         backgroundColor: "#ECECEF",
         borderWidth: 1,
@@ -711,7 +711,7 @@ const styles = StyleSheet.create({
         right: 4,
         width: 26,
         height: 26,
-        borderRadius: 13,
+        borderRadius: 7,
         backgroundColor: "rgba(0,0,0,0.55)",
         alignItems: "center",
         justifyContent: "center",
@@ -729,7 +729,7 @@ const styles = StyleSheet.create({
     evidenceAddTile: {
         width: 104,
         height: 104,
-        borderRadius: 8,
+        borderRadius: 7,
         borderWidth: 1.5,
         borderStyle: "dashed",
         borderColor: "#0D8A4A",
@@ -777,7 +777,7 @@ const styles = StyleSheet.create({
     btnAccept: {
         flex: 1,
         height: 44,
-        borderRadius: 5,
+        borderRadius: 7,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: '#0D8A4A',
@@ -793,7 +793,7 @@ const styles = StyleSheet.create({
     btnSecondary: {
         flex: 1,
         height: 44,
-        borderRadius: 5,
+        borderRadius: 7,
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: "#F5F5F5",
@@ -811,7 +811,7 @@ const styles = StyleSheet.create({
     btnReject: {
         flex: 1,
         height: 44,
-        borderRadius: 5,
+        borderRadius: 7,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: '#C62828',
@@ -832,13 +832,13 @@ const styles = StyleSheet.create({
         minHeight: 52,
         borderColor: '#E0E0E0',
         borderWidth: 1,
-        borderRadius: 8,
+        borderRadius: 7,
         paddingHorizontal: 14,
         backgroundColor: '#FAFAFA',
         marginTop: 8,
     },
     dropdownContainer: {
-        borderRadius: 8,
+        borderRadius: 7,
         borderColor: '#E0E0E0',
         borderWidth: 1,
     },
@@ -859,7 +859,7 @@ const styles = StyleSheet.create({
     inputSearchStyle: {
         height: 44,
         fontSize: 14,
-        borderRadius: 8,
+        borderRadius: 7,
         borderColor: '#E0E0E0',
         borderWidth: 1,
         paddingHorizontal: 12,
@@ -909,7 +909,7 @@ const styles = StyleSheet.create({
     textInput: {
         borderColor: '#E0E0E0',
         borderWidth: 1,
-        borderRadius: 8,
+        borderRadius: 7,
         paddingHorizontal: 14,
         paddingVertical: 12,
         fontSize: 14,
@@ -932,7 +932,7 @@ const styles = StyleSheet.create({
     checkboxBox: {
         width: 22,
         height: 22,
-        borderRadius: 4,
+        borderRadius: 7,
         borderWidth: 1,
         borderColor: "#E0E0E0",
         backgroundColor: "#FAFAFA",

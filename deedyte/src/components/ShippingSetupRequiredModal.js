@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 7,
     paddingHorizontal: 22,
     paddingVertical: 24,
   },
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   },
   checklist: {
     backgroundColor: '#FFF7ED',
-    borderRadius: 12,
+    borderRadius: 7,
     paddingHorizontal: 14,
     paddingVertical: 12,
     marginBottom: 20,
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     backgroundColor: BRAND,
-    borderRadius: 10,
+    borderRadius: 7,
     paddingVertical: 14,
     alignItems: 'center',
   },
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   },
   secondaryBtn: {
     marginTop: 10,
-    borderRadius: 10,
+    borderRadius: 7,
     paddingVertical: 12,
     alignItems: 'center',
   },

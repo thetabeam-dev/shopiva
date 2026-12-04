@@ -24,7 +24,7 @@ const BRAND = '#00926E';
 const BLACK = '#111111';
 const MUTED = '#757575';
 const BORDER = '#E0E0E0';
-const CARD_RADIUS = 10;
+const CARD_RADIUS = 7;
 
 function citiesForState(stateName) {
   return zones.find((zone) => zone.name === stateName)?.cities ?? [];
@@ -319,8 +319,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
     paddingHorizontal: 16,
     paddingTop: 10,
     maxHeight: '90%',
@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(0, 146, 110, 0.35)',
     backgroundColor: 'rgba(0, 146, 110, 0.08)',
-    borderRadius: 999,
+    borderRadius: 7,
     paddingVertical: 6,
     paddingHorizontal: 10,
   },
@@ -409,8 +409,8 @@ const styles = StyleSheet.create({
   pickerBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.35)' },
   pickerSheet: {
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
     paddingHorizontal: 16,
     paddingTop: 10,
     maxHeight: '70%',

@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: 18,
     paddingVertical: 10,
-    borderRadius: 10,
+    borderRadius: 7,
   },
   chipIdle: {
     backgroundColor: '#E8E8EA',
@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   unpaidBadge: {
-    borderRadius: 10,
+    borderRadius: 7,
     paddingHorizontal: 8,
     paddingVertical: 2,
     backgroundColor: '#DC2626',
@@ -415,14 +415,14 @@ const styles = StyleSheet.create({
   },
   progressTrack: {
     height: 4,
-    borderRadius: 999,
+    borderRadius: 7,
     backgroundColor: '#E5E7EB',
     overflow: 'hidden',
     marginBottom: 14,
   },
   progressFill: {
     height: '100%',
-    borderRadius: 999,
+    borderRadius: 7,
     backgroundColor: COLOR.BRAND_COLOR,
   },
   grid: {
@@ -451,7 +451,7 @@ const styles = StyleSheet.create({
   statusDot: {
     width: 7,
     height: 7,
-    borderRadius: 4,
+    borderRadius: 7,
     marginRight: 6,
   },
   statusPill: {
@@ -459,7 +459,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 20,
+    borderRadius: 7,
     alignSelf: 'flex-start',
   },
   statusPillText: {

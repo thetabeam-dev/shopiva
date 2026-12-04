@@ -227,12 +227,12 @@ const styles = StyleSheet.create({
         flex: 1,
         height: 8,
         backgroundColor: '#E5E7EB',
-        borderRadius: 4,
+        borderRadius: 7,
         overflow: 'hidden',
     },
     ratingBarFill: {
         height: '100%',
-        borderRadius: 4,
+        borderRadius: 7,
     },
     ratingCount: {
         fontSize: 14,
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
     reviewCard: {
         backgroundColor: '#FFF',
         padding: 20,
-        borderRadius: 4,
+        borderRadius: 7,
         shadowColor: '#000',
         shadowOffset: {
             width: 0,

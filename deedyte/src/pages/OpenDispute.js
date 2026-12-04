@@ -961,7 +961,7 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     backgroundColor: '#fff',
-    borderRadius: 5,
+    borderRadius: 7,
     padding: 16,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#E2E2E6',
@@ -985,7 +985,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: '#fff',
-    borderRadius: 5,
+    borderRadius: 7,
     padding: 16,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#E2E2E6',
@@ -1006,12 +1006,12 @@ const styles = StyleSheet.create({
     minHeight: 52,
     borderColor: '#E0E0E0',
     borderWidth: 1,
-    borderRadius: 5,
+    borderRadius: 7,
     paddingHorizontal: 14,
     backgroundColor: '#FAFAFA',
   },
   dropdownContainer: {
-    borderRadius: 5,
+    borderRadius: 7,
     borderColor: '#E0E0E0',
     borderWidth: 1,
   },
@@ -1031,7 +1031,7 @@ const styles = StyleSheet.create({
   textInput: {
     borderColor: '#E0E0E0',
     borderWidth: 1,
-    borderRadius: 5,
+    borderRadius: 7,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 14,
@@ -1064,7 +1064,7 @@ const styles = StyleSheet.create({
   evidenceImage: {
     width: 96,
     height: 96,
-    borderRadius: 5,
+    borderRadius: 7,
     backgroundColor: '#EEE',
   },
   evidenceRemove: {
@@ -1073,7 +1073,7 @@ const styles = StyleSheet.create({
     right: 4,
     width: 22,
     height: 22,
-    borderRadius: 5,
+    borderRadius: 7,
     backgroundColor: 'rgba(0,0,0,0.55)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1087,7 +1087,7 @@ const styles = StyleSheet.create({
   evidenceAdd: {
     width: 96,
     height: 96,
-    borderRadius: 5,
+    borderRadius: 7,
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: '#CCC',
@@ -1123,7 +1123,7 @@ const styles = StyleSheet.create({
   checkboxBox: {
     width: 22,
     height: 22,
-    borderRadius: 4,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#E0E0E0',
     backgroundColor: '#FAFAFA',
@@ -1173,7 +1173,7 @@ const styles = StyleSheet.create({
   itemSelectCheck: {
     width: 22,
     height: 22,
-    borderRadius: 4,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     backgroundColor: '#FAFAFA',
@@ -1204,7 +1204,7 @@ const styles = StyleSheet.create({
   orderThumb: {
     width: 56,
     height: 56,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#F5F5F5',
   },
   orderThumbPh: {
@@ -1233,7 +1233,7 @@ const styles = StyleSheet.create({
   btnPrimary: {
     flex: 1,
     height: 48,
-    borderRadius: 5,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#0D8A4A',
@@ -1252,7 +1252,7 @@ const styles = StyleSheet.create({
   btnSecondary: {
     height: 48,
     paddingHorizontal: 16,
-    borderRadius: 5,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#F5F5F5',
@@ -1277,8 +1277,8 @@ const styles = StyleSheet.create({
   },
   orderModalSheet: {
     backgroundColor: CARD_BG,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
     paddingHorizontal: 16,
     paddingTop: 8,
     maxHeight: '88%',
@@ -1309,7 +1309,7 @@ const styles = StyleSheet.create({
   },
   orderModalCard: {
     backgroundColor: '#FAFAFA',
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     paddingHorizontal: 12,
@@ -1352,7 +1352,7 @@ const styles = StyleSheet.create({
   },
   orderModalContinueBtn: {
     backgroundColor: PRIMARY,
-    borderRadius: 10,
+    borderRadius: 7,
     paddingVertical: 16,
     alignItems: 'center',
     marginBottom: 6,

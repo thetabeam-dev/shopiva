@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
   headerAvatar: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: 7,
     backgroundColor: '#E7F6EF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
   headerAvatarImage: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: 7,
   },
   headerAvatarLetter: {
     fontSize: 15,
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   qtyBtn: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#ddd',
     alignItems: 'center',
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
   browseBtn: {
     borderWidth: 1,
     borderColor: '#111',
-    borderRadius: 999,
+    borderRadius: 7,
     paddingVertical: 13,
     alignItems: 'center',
     marginBottom: 8,
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
   browseText: { fontWeight: '700', color: '#111' },
   startBtn: {
     backgroundColor: '#F3F3F3',
-    borderRadius: 999,
+    borderRadius: 7,
     paddingVertical: 14,
     alignItems: 'center',
     marginBottom: 8,
@@ -345,7 +345,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: 42,
     height: 5,
-    borderRadius: 999,
+    borderRadius: 7,
     backgroundColor: '#D0D0D0',
     marginBottom: 14,
   },

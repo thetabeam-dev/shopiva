@@ -10,6 +10,7 @@ import returnList from './returns';
 import categories from './categoriesSlice';
 import logisticsProviders from './logisticsProvidersSlice';
 import notifications from './notifications';
+import commerceKind from './commerceKindSlice';
 
 const store = configureStore({
   reducer: {
@@ -24,6 +25,7 @@ const store = configureStore({
     categories,
     logisticsProviders,
     notifications,
+    commerceKind,
   },
 });
 

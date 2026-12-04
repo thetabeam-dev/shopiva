@@ -7,6 +7,7 @@ import type { PoolClient } from "pg";
 import { formatPhoneNumber, requireNigerianMobile } from "../utils/phone.js";
 import paystackTools from "../utils/paystack.js";
 import { storePaystackVirtualAccount, updateWalletAddressByUserId } from "../models/wallet.js";
+import { addUserDeviceToken } from "./userDeviceTokens.js";
 
 const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
 const SALT_ROUNDS = 10;
@@ -315,7 +316,6 @@ export async function SigninService(payload: AuthData) {
 
     // Update last login
     await model.updateLastLogin(user.id);
-    const pool = await db();
 
     // Generate JWT token
     const token = jwt.sign(
@@ -323,11 +323,9 @@ export async function SigninService(payload: AuthData) {
         JWT_SECRET,
         { expiresIn: "7d" }
     );
-    await pool.query(
-        `UPDATE users SET devicetoken = $1 WHERE id = $2
-       RETURNING *`,
-        [payload.fcmToken, user.id]
-    );
+    if (payload.fcmToken) {
+        await addUserDeviceToken(user.id, payload.fcmToken);
+    }
 
     // Return user without password
     const { password, ...userWithoutPassword } = user;
@@ -611,7 +609,7 @@ export async function DeleteUserService(id: number, payload: DeleteAccountPayloa
 
         await client.query(
             `UPDATE users
-             SET devicetoken = NULL,
+             SET devicetoken = '[]'::jsonb,
                  updatedat = NOW()
              WHERE id = $1`,
             [userId]

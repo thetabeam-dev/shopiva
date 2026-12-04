@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
+import { useSelector } from 'react-redux';
 import ShopPolicyViewerModal from '../../components/ShopPolicyViewerModal';
 import { ShopOverflowMenu } from '../../components/ShopOverflowMenu';
 import {
@@ -25,11 +26,14 @@ import {
   getStorefrontShopDelivery,
 } from '../../api';
 import { fetchRecentlyViewedShops } from '../../api/buyer';
+import { selectCommerceKind } from '../../../redux/commerceKindSlice';
+import { shopMatchesCommerceKind } from '../../utils/commerceKind';
 import { formatNaira } from '../../utils/formatNaira';
 import { getProductImageUri } from '../../utils/productImageUtils';
 import { ProductCardMedia } from '../../components/ProductCardMedia';
 import { extractCustomerPolicySections } from '../../utils/shopPoliciesForCustomer';
 import { normalizeShopDelivery, parseShopId } from '../../utils/vendorDelivery';
+
 const ALL_CATEGORY = '__all__';
 
 const WINDOW_W = Dimensions.get('window').width;
@@ -561,6 +565,7 @@ function VendorLocationSheet({
  */
 export default function VendorScreen({ route, navigation }) {
   const insets = useSafeAreaInsets();
+  const commerceKind = useSelector(selectCommerceKind);
   const category = ALL_CATEGORY;
   const [searchQuery, setSearchQuery] = useState('');
   const [vendors, setVendors] = useState([]);
@@ -975,22 +980,27 @@ export default function VendorScreen({ route, navigation }) {
     return raw.map(id => String(id));
   }, [route.params?.shopIds]);
 
+  const kindVendors = useMemo(
+    () => vendors.filter((v) => shopMatchesCommerceKind(v, commerceKind)),
+    [vendors, commerceKind],
+  );
+
   const displayedVendors = useMemo(() => {
     if (recentlyViewedOnly) {
       const query = searchQuery.trim().toLowerCase();
-      if (!query) return vendors;
-      return vendors.filter(v => {
+      if (!query) return kindVendors;
+      return kindVendors.filter(v => {
         const name = String(v?.name ?? '').toLowerCase();
         const city = String(v?.city ?? '').toLowerCase();
         return name.includes(query) || city.includes(query);
       });
     }
     if (shopIdOrder) {
-      const byId = new Map(vendors.map(v => [String(v.id), v]));
+      const byId = new Map(kindVendors.map(v => [String(v.id), v]));
       return shopIdOrder.map(id => byId.get(id)).filter(Boolean);
     }
     const query = searchQuery.trim().toLowerCase();
-    return vendors.filter(v => {
+    return kindVendors.filter(v => {
       const canon = normalizeVendorState(vendorStateRaw(v));
       if (locationFilter === 'Other') {
         if (canon != null) return false;
@@ -1002,7 +1012,7 @@ export default function VendorScreen({ route, navigation }) {
       const city = String(v?.city ?? v?.location?.city ?? '').toLowerCase();
       return name.includes(query) || city.includes(query);
     });
-  }, [vendors, locationFilter, searchQuery, shopIdOrder, recentlyViewedOnly]);
+  }, [kindVendors, locationFilter, searchQuery, shopIdOrder, recentlyViewedOnly]);
 
   const handleSelectLocation = useCallback(stateName => {
     setLocationFilter(stateName);
@@ -1012,7 +1022,7 @@ export default function VendorScreen({ route, navigation }) {
   const filterSheet = (
     <VendorLocationSheet
       visible={filterVisible}
-      vendors={vendors}
+      vendors={kindVendors}
       locationFilter={locationFilter}
       onSelectLocation={handleSelectLocation}
       onClose={closeFilter}
@@ -1118,7 +1128,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#E1E3E6',
     paddingHorizontal: 12,
@@ -1149,7 +1159,7 @@ const styles = StyleSheet.create({
   categoryChip: {
     paddingHorizontal: 15,
     paddingVertical: 10,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E1E3E6',
@@ -1199,7 +1209,7 @@ const styles = StyleSheet.create({
   avatar: {
     width: 48,
     height: 48,
-    borderRadius: 10,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -1271,7 +1281,7 @@ const styles = StyleSheet.create({
     paddingTop: Platform.OS === 'ios' ? 1 : 0,
   },
   bone: { backgroundColor: '#ECECEC' },
-  boneLine: { height: 14, borderRadius: 6, backgroundColor: '#E4E4E4' },
+  boneLine: { height: 14, borderRadius: 7, backgroundColor: '#E4E4E4' },
   vendorSkeleton: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#F0F0F0' },
   skeletonAvatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#E4E4E4' },
   carouselSkeleton: { flexDirection: 'row', paddingTop: 12 },
@@ -1312,7 +1322,7 @@ const styles = StyleSheet.create({
     left: 8,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 10,
+    borderRadius: 7,
   },
   priceBadgeText: {
     color: '#FFFFFF',
@@ -1326,7 +1336,7 @@ const styles = StyleSheet.create({
     right: 8,
     width: 36,
     height: 36,
-    borderRadius: 10,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1347,7 +1357,7 @@ const styles = StyleSheet.create({
   arrowCta: {
     width: 38,
     height: 38,
-    borderRadius: 8,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1372,8 +1382,8 @@ const styles = StyleSheet.create({
   },
   filterSheet: {
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
     paddingHorizontal: 20,
     paddingTop: 8,
     paddingBottom: 24,
@@ -1383,7 +1393,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: 40,
     height: 4,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#D8D8D8',
     marginBottom: 12,
   },
@@ -1404,7 +1414,7 @@ const styles = StyleSheet.create({
   locationSearchOuter: {
     borderWidth: 1,
     borderColor: '#1A73E8',
-    borderRadius: 10,
+    borderRadius: 7,
     flexDirection: 'row',
     alignItems: 'center',
     paddingLeft: 12,
@@ -1429,7 +1439,7 @@ const styles = StyleSheet.create({
   locationRow: {
     paddingVertical: 7,
     paddingHorizontal: 0,
-    borderRadius: 10,
+    borderRadius: 7,
   },
   locationRowSelected: {
     backgroundColor: '#E8F0FE',

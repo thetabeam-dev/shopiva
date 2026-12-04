@@ -1,5 +1,6 @@
 import UIKit
 internal import Expo
+internal import EXUpdates
 import React
 import React_RCTAppDelegate
 import ReactAppDependencyProvider
@@ -29,6 +30,11 @@ class AppDelegate: ExpoAppDelegate {
 
     reactNativeDelegate = delegate
     reactNativeFactory = factory
+
+    // Ensure expo-updates reads Expo.plist and is ready before RN starts.
+    if !AppController.isInitialized() {
+      AppController.initializeWithoutStarting()
+    }
 
     window = UIWindow(frame: UIScreen.main.bounds)
 
@@ -89,9 +95,15 @@ class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
 
   override func bundleURL() -> URL? {
 #if DEBUG
-    RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: ".expo/.virtual-metro-entry")
+    return RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: ".expo/.virtual-metro-entry")
 #else
-    Bundle.main.url(forResource: "main", withExtension: "jsbundle")
+    // Prefer the update selected by expo-updates so OTA bundles load after download/reload.
+    if AppController.isInitialized(),
+       AppController.sharedInstance.isStarted,
+       let updatesUrl = AppController.sharedInstance.launchAssetUrl() {
+      return updatesUrl
+    }
+    return Bundle.main.url(forResource: "main", withExtension: "jsbundle")
 #endif
   }
 }

@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#ECEDEE',
     paddingHorizontal: 16,
@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#F04438',
     backgroundColor: '#FFF1F0',
-    borderRadius: 999,
+    borderRadius: 7,
     paddingHorizontal: 12,
     paddingVertical: 4,
   },
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     backgroundColor: '#F58220',
-    borderRadius: 12,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
     height: 52,
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   },
   secondaryBtn: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
     height: 52,

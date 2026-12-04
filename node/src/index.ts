@@ -34,9 +34,21 @@ import { autoReleaseConfirmedOrders, expireUnacceptedOrders, remindVendorsOfUnac
 import { calculateEscrowFee, policy } from "./utils/escrow.js";
 import { sendShopSetupReminders } from "./services/shopSetupReminders.js";
 import { sendAbandonedCartReminders } from "./services/cartAbandonedReminders.js";
+import { sendTelegramDemoMessages } from "./utils/telegramNotify.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Load .env from node project root so it matches Next (same secret regardless of cwd)
 dotenv.config({ path: path.resolve(__dirname, "../.env") });
+
+/**
+ * Send a demo Telegram message to each ops group
+ * (chat room / invoice request / paid order).
+ * Hit GET /ops/telegram-demo while the API is running.
+ */
+async function sendTelegramGroupDemo() {
+  const results = await sendTelegramDemoMessages();
+  console.log("[telegram] demo results:", results);
+  return results;
+}
 
 let io;
 
@@ -95,6 +107,20 @@ app.use(passport.initialize());
 /** Quick check that the RN app can reach this host (same base URL as API + OAuth). */
 app.get("/health", (_req, res) => {
   res.status(200).json({ ok: true, service: "deedyte-api" });
+});
+
+/** Demo: push one test message to each Telegram ops group. */
+app.get("/ops/telegram-demo", async (_req, res) => {
+  try {
+    const results = await sendTelegramGroupDemo();
+    const ok = results.every((r) => r.ok);
+    res.status(ok ? 200 : 502).json({ ok, results });
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
 });
 
 app.get("/config/shipping-tutorial", (_req, res) => {
@@ -176,8 +202,63 @@ app.get("/config/app-version", (req, res) => {
 app.get("/categories", async (req, res) => {
   const pool = await db();
 
+  // Return every catalog category for shop setup / product create.
+  // existing_product_count + subcategories are computed live from published products
+  // so customer Home can still hide empty categories client-side.
   const { rows } = await pool.query(
-    `SELECT * FROM categories ORDER BY category ASC`,
+    `WITH product_cats AS (
+       SELECT
+         LOWER(BTRIM(p.category)) AS cat_key,
+         COUNT(*)::int AS product_count
+       FROM products p
+       INNER JOIN shops s ON s.id = p.shop_id
+       WHERE p.is_published = true
+         AND s.isactive = true
+         AND p.category IS NOT NULL
+         AND BTRIM(p.category) <> ''
+       GROUP BY LOWER(BTRIM(p.category))
+     ),
+     product_subs AS (
+       SELECT
+         LOWER(BTRIM(p.category)) AS cat_key,
+         MIN(TRIM(p.subcategory)) AS subcategory,
+         COUNT(*)::int AS product_count
+       FROM products p
+       INNER JOIN shops s ON s.id = p.shop_id
+       WHERE p.is_published = true
+         AND s.isactive = true
+         AND p.category IS NOT NULL
+         AND BTRIM(p.category) <> ''
+         AND p.subcategory IS NOT NULL
+         AND BTRIM(p.subcategory) <> ''
+       GROUP BY LOWER(BTRIM(p.category)), LOWER(BTRIM(p.subcategory))
+     )
+     SELECT
+       c.id,
+       c.category,
+       c.variants,
+       c."product-type",
+       c.types,
+       COALESCE(pc.product_count, 0)::int AS existing_product_count,
+       COALESCE(
+         (
+           SELECT json_agg(
+             json_build_object(
+               'subcategory', ps.subcategory,
+               'existing_product_count', ps.product_count
+             )
+             ORDER BY ps.subcategory ASC
+           )
+           FROM product_subs ps
+           WHERE ps.cat_key = LOWER(BTRIM(c.category))
+             AND ps.product_count > 0
+         ),
+         '[]'::json
+       ) AS subcategories
+     FROM categories c
+     LEFT JOIN product_cats pc
+       ON LOWER(BTRIM(c.category)) = pc.cat_key
+     ORDER BY c.category ASC`,
   );
   res.json(rows);
 });
@@ -235,17 +316,12 @@ app.post("/update-fcm", async (req, res) => {
   console.log(req.body);
 
   const { fcm, u_id: user_id } = req.body;
-  const pool = await db();
   try {
-    const result = await pool.query(
-      `UPDATE users SET devicetoken = $1 WHERE id = $2
-       RETURNING *`,
-      [fcm, user_id],
-    );
-
-    res.status(201).json(result.rows[0]);
+    const { addUserDeviceToken } = await import("./services/userDeviceTokens.js");
+    const tokens = await addUserDeviceToken(Number(user_id), fcm);
+    res.status(201).json({ ok: true, deviceTokens: tokens });
   } catch (err) {
-    console.error("Error inserting notification:", err);
+    console.error("Error updating FCM tokens:", err);
     res.status(500).json({ error: "Server error" });
   }
 });
@@ -479,3 +555,5 @@ export const getIo = () => {
   if (!io) throw error("Socket is not available now");
   return io;
 };
+
+

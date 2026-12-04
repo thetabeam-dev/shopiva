@@ -7,7 +7,8 @@ export type NotificationSource =
   | "dispute"
   | "return"
   | "chat"
-  | "shop";
+  | "shop"
+  | "invoice";
 
 export type NotificationRow = {
   id: number;

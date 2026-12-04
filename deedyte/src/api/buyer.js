@@ -238,9 +238,11 @@ export async function deleteBuyerCartLine(cartItemId) {
   return readJson(res);
 }
 
-/** @param {number} shopId */
+/** @param {number} [shopId] When omitted, returns all vendor-cart lines for the buyer. */
 export async function fetchVendorOrder(shopId) {
-  const res = await apiFetchAuth(`/buyer/vendor-order?shopId=${encodeURIComponent(String(shopId))}`);
+  const sid = Number(shopId) || 0;
+  const qs = sid > 0 ? `?shopId=${encodeURIComponent(String(sid))}` : '';
+  const res = await apiFetchAuth(`/buyer/vendor-order${qs}`);
   return readJson(res);
 }
 

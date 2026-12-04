@@ -12,6 +12,9 @@ export const MIN_VENDOR_ORDER_AMOUNT = 2000;
 /** Previous on-device cart. Never read; removed so only the database is used. */
 const LEGACY_LOCAL_CART_KEY = 'deedyte.vendorOrderCart.v1';
 
+/** Shop ids that currently have (or recently had) a vendor cart on this device. */
+const VENDOR_CART_SHOP_IDS_KEY = 'deedyte.vendorCartShopIds.v1';
+
 let legacyLocalCartCleared = false;
 
 async function discardLegacyLocalCart() {
@@ -30,6 +33,8 @@ async function discardLegacyLocalCart() {
  *   cartItemId?: number;
  *   shopId: number;
  *   shopName: string;
+ *   shopLogo?: string | null;
+ *   shopSlug?: string | null;
  *   productId: number;
  *   inventoryId?: number;
  *   variantId?: number;
@@ -70,6 +75,69 @@ export function lineKey(line) {
   return `${productId}:${inventoryId}:${variantId}`;
 }
 
+/** @returns {Promise<number[]>} */
+async function readCachedShopIds() {
+  try {
+    const raw = await AsyncStorage.getItem(VENDOR_CART_SHOP_IDS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return [
+      ...new Set(
+        parsed
+          .map((id) => Number(id) || 0)
+          .filter((id) => id > 0),
+      ),
+    ];
+  } catch {
+    return [];
+  }
+}
+
+/** @param {number[]} shopIds */
+async function writeCachedShopIds(shopIds) {
+  const ids = [
+    ...new Set(
+      (Array.isArray(shopIds) ? shopIds : [])
+        .map((id) => Number(id) || 0)
+        .filter((id) => id > 0),
+    ),
+  ];
+  try {
+    await AsyncStorage.setItem(VENDOR_CART_SHOP_IDS_KEY, JSON.stringify(ids));
+  } catch {
+    /* ignore */
+  }
+  return ids;
+}
+
+/** @param {number} shopId */
+async function rememberVendorCartShop(shopId) {
+  const sid = Number(shopId) || 0;
+  if (!(sid > 0)) return;
+  const existing = await readCachedShopIds();
+  if (existing.includes(sid)) return;
+  await writeCachedShopIds([...existing, sid]);
+}
+
+/** @param {number} shopId */
+async function forgetVendorCartShop(shopId) {
+  const sid = Number(shopId) || 0;
+  if (!(sid > 0)) return;
+  const next = (await readCachedShopIds()).filter((id) => id !== sid);
+  await writeCachedShopIds(next);
+}
+
+/** @param {VendorOrderLine[]} lines */
+function shopIdsFromLines(lines) {
+  return [
+    ...new Set(
+      (Array.isArray(lines) ? lines : [])
+        .map((line) => Number(line?.shopId) || 0)
+        .filter((id) => id > 0),
+    ),
+  ];
+}
+
 /**
  * @param {number} shopId
  * @returns {Promise<VendorOrderLine[]>}
@@ -79,7 +147,45 @@ export async function getVendorOrder(shopId) {
   const sid = Number(shopId) || 0;
   if (!(sid > 0)) return [];
   const data = await fetchVendorOrder(sid);
-  return linesFromResponse(data);
+  const lines = linesFromResponse(data);
+  if (lines.length) await rememberVendorCartShop(sid);
+  else await forgetVendorCartShop(sid);
+  return lines;
+}
+
+/**
+ * Load every vendor cart for the buyer.
+ * Prefers GET /buyer/vendor-order (all shops). If that fails (older API),
+ * falls back to per-shop fetches using shop ids remembered on this device.
+ */
+export async function getAllVendorOrders() {
+  await discardLegacyLocalCart();
+
+  try {
+    const data = await fetchVendorOrder();
+    const lines = linesFromResponse(data);
+    await writeCachedShopIds(shopIdsFromLines(lines));
+    return lines;
+  } catch {
+    /* Older backends require shopId — fan out from the local shop-id cache. */
+  }
+
+  const shopIds = await readCachedShopIds();
+  if (!shopIds.length) return [];
+
+  const chunks = await Promise.all(
+    shopIds.map(async (sid) => {
+      try {
+        return await getVendorOrder(sid);
+      } catch {
+        return /** @type {VendorOrderLine[]} */ ([]);
+      }
+    }),
+  );
+
+  const lines = chunks.flat();
+  await writeCachedShopIds(shopIdsFromLines(lines));
+  return lines;
 }
 
 /**
@@ -101,7 +207,10 @@ export async function upsertVendorOrderLine(shopId, line) {
   if (data && data.ok === false) {
     throw new Error(String(data.error || data.message || 'Could not save vendor cart'));
   }
-  return linesFromResponse(data);
+  const lines = linesFromResponse(data);
+  if (lines.length) await rememberVendorCartShop(sid);
+  else await forgetVendorCartShop(sid);
+  return lines;
 }
 
 /**
@@ -117,7 +226,13 @@ export async function setVendorOrderQty(shopId, key, qty) {
   }
   const nextQty = Math.min(99, Math.max(1, Number(qty) || 1));
   const data = await patchVendorOrderLine(id, nextQty);
-  return linesFromResponse(data);
+  const lines = linesFromResponse(data);
+  const sid = Number(shopId) || 0;
+  if (sid > 0) {
+    if (lines.length) await rememberVendorCartShop(sid);
+    else await forgetVendorCartShop(sid);
+  }
+  return lines;
 }
 
 /**
@@ -131,7 +246,13 @@ export async function removeVendorOrderLine(shopId, key) {
     return getVendorOrder(shopId);
   }
   const data = await apiDeleteLine(id);
-  return linesFromResponse(data);
+  const lines = linesFromResponse(data);
+  const sid = Number(shopId) || 0;
+  if (sid > 0) {
+    if (lines.length) await rememberVendorCartShop(sid);
+    else await forgetVendorCartShop(sid);
+  }
+  return lines;
 }
 
 export async function clearVendorOrder(shopId) {
@@ -139,5 +260,6 @@ export async function clearVendorOrder(shopId) {
   const sid = Number(shopId) || 0;
   if (!(sid > 0)) return [];
   const data = await deleteVendorOrderShop(sid);
+  await forgetVendorCartShop(sid);
   return linesFromResponse(data);
 }

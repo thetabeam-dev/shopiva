@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: 18,
     paddingVertical: 10,
-    borderRadius: 10,
+    borderRadius: 7,
   },
   chipIdle: {
     backgroundColor: '#E8E8EA',
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
   statusDot: {
     width: 7,
     height: 7,
-    borderRadius: 4,
+    borderRadius: 7,
     marginRight: 6,
   },
   statusPill: {
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 10,
+    borderRadius: 7,
     alignSelf: 'flex-start',
   },
   statusPillText: {

@@ -34,6 +34,13 @@ import {
 } from "../../controllers/business/shop.js";
 import { GetTagsByCategoryController } from "../../controllers/business/tag.js";
 import {
+  GetVendorInvoiceByIdController,
+  GetVendorInvoiceByTokenController,
+  GetVendorInvoiceRequestsController,
+  PatchVendorIssueInvoiceController,
+  PostVendorClaimInvoiceController,
+} from "../../controllers/business/invoices.js";
+import {
     CreateProductController,
     UpdateProductController,
     DeleteProductController,
@@ -187,5 +194,12 @@ BusinessRouter.delete("/shop/:shopId/shipping/zone/:zoneId/:id", authenticate, D
 BusinessRouter.post("/shop/:shopId/shipping/multi-item-discount/:id", authenticate, SaveShippingMultiItemDiscountController);
 BusinessRouter.get("/shop/:shopId/shipping/multi-item-discount/:id", authenticate, GetShippingMultiItemDiscountController);
 BusinessRouter.get("/shop/:shopId/shipping/config-status/:id", authenticate, CheckShippingConfigStatusController);
+
+BusinessRouter.get("/vendor/invoices", verifyToken, GetVendorInvoiceRequestsController);
+BusinessRouter.get("/vendor/invoices/token/:token", verifyToken, GetVendorInvoiceByTokenController);
+BusinessRouter.post("/vendor/invoices/token/:token/claim", verifyToken, PostVendorClaimInvoiceController);
+BusinessRouter.patch("/vendor/invoices/token/:token/issue", verifyToken, PatchVendorIssueInvoiceController);
+BusinessRouter.get("/vendor/invoices/:invoiceId", verifyToken, GetVendorInvoiceByIdController);
+BusinessRouter.patch("/vendor/invoices/:invoiceId/issue", verifyToken, PatchVendorIssueInvoiceController);
 
 export default BusinessRouter;

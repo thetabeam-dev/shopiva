@@ -41,6 +41,11 @@ import {
   GetBuyerRecentlyViewedShopsController,
   PostBuyerShopViewController,
 } from "../controllers/buyer/shopHistory.js";
+import {
+  GetBuyerInvoiceByIdController,
+  GetBuyerInvoicesController,
+  PostBuyerInvoiceRequestController,
+} from "../controllers/buyer/invoices.js";
 
 const BuyerRouter = express.Router();
 // /buyer/cart/${productId}/shopId
@@ -84,5 +89,9 @@ BuyerRouter.post("/buyer/recently-viewed-shops", verifyToken, PostBuyerShopViewC
 BuyerRouter.get("/buyer/product-pending-reviews", verifyToken, GetBuyerProductPendingReviewsController);
 BuyerRouter.post("/buyer/shop-review", verifyToken, PostBuyerShopReviewController);
 BuyerRouter.post("/buyer/product-review", verifyToken, PostBuyerProductReviewController);
+
+BuyerRouter.post("/buyer/invoices/request", verifyToken, PostBuyerInvoiceRequestController);
+BuyerRouter.get("/buyer/invoices", verifyToken, GetBuyerInvoicesController);
+BuyerRouter.get("/buyer/invoices/:invoiceId", verifyToken, GetBuyerInvoiceByIdController);
 
 export default BuyerRouter;

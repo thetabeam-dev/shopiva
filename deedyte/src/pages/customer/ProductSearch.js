@@ -16,20 +16,11 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { useSelector } from 'react-redux';
 import { getStorefrontProducts, getVendorsOnMapByCategory } from '../../api';
 import { selectCategoryRows } from '../../../redux/categoriesSlice';
+import { selectCommerceKind } from '../../../redux/commerceKindSlice';
 import { formatNaira } from '../../utils/formatNaira';
 import { getProductImageUri } from '../../utils/productImageUtils';
 import { ProductCardMedia } from '../../components/ProductCardMedia';
-
-function categoryKey(value) {
-  return String(value ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/[_-]+/g, ' ')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+import { categoryKey, matchesCommerceKind } from '../../utils/commerceKind';
 
 function formatCategoryLabel(category) {
   return String(category ?? '')
@@ -50,6 +41,7 @@ export default function ProductSearchScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const categoryRows = useSelector(selectCategoryRows);
+  const commerceKind = useSelector(selectCommerceKind);
   const [arrivals, setArrivals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -68,6 +60,7 @@ export default function ProductSearchScreen() {
     const names = [];
     arrivals.forEach(item => {
       const label = String(item?.category ?? '').trim().toLowerCase();
+      if (!matchesCommerceKind(label, commerceKind)) return;
       const key = categoryKey(label);
       if (!key || seen.has(key)) return;
       seen.add(key);
@@ -75,7 +68,12 @@ export default function ProductSearchScreen() {
       names.push(String(row?.category ?? label).trim().toLowerCase());
     });
     return names;
-  }, [arrivals, categoryRows]);
+  }, [arrivals, categoryRows, commerceKind]);
+
+  useEffect(() => {
+    setSelectedCategory('all');
+    setDraftCategory('all');
+  }, [commerceKind]);
 
   useEffect(() => {
     let cancelled = false;
@@ -126,6 +124,7 @@ export default function ProductSearchScreen() {
     const min = minPrice.trim() === '' ? null : Number(minPrice);
     const max = maxPrice.trim() === '' ? null : Number(maxPrice);
     const filtered = arrivals.filter(item => {
+      if (!matchesCommerceKind(item.category, commerceKind)) return false;
       if (selectedCategory !== 'all' && categoryKey(item.category) !== categoryKey(selectedCategory)) {
         return false;
       }
@@ -140,7 +139,7 @@ export default function ProductSearchScreen() {
     else if (sortKey === 'price_asc') sorted.sort((a, b) => a.price - b.price);
     else if (sortKey === 'price_desc') sorted.sort((a, b) => b.price - a.price);
     return sorted;
-  }, [arrivals, query, minPrice, maxPrice, selectedCategory, sortKey]);
+  }, [arrivals, query, minPrice, maxPrice, selectedCategory, sortKey, commerceKind]);
 
   const filtersActive = selectedCategory !== 'all' || minPrice.trim() !== '' || maxPrice.trim() !== '';
 
@@ -367,7 +366,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     backgroundColor: '#F4F4F4',
-    borderRadius: 12,
+    borderRadius: 7,
     paddingHorizontal: 12,
     height: 44,
   },
@@ -450,8 +449,8 @@ const styles = StyleSheet.create({
   sheet: {
     maxHeight: '88%',
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
     paddingHorizontal: 16,
     paddingTop: 8,
   },

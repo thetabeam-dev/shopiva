@@ -188,8 +188,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
     maxHeight: '88%',
     paddingHorizontal: 16,
     paddingTop: 8,
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 14,
     paddingHorizontal: 12,
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#EEEEEE',
     marginBottom: 10,
@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
   confirmBtn: {
     backgroundColor: PURPLE,
     paddingVertical: 16,
-    borderRadius: 10,
+    borderRadius: 7,
     alignItems: 'center',
   },
   confirmBtnDisabled: {

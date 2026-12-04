@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   total: { marginTop: 8, marginBottom: 16, textAlign: 'center', fontSize: 32, fontWeight: '800', color: '#111111' },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     paddingHorizontal: 14,
@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
   balanceBox: {
     marginTop: 16,
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     padding: 14,

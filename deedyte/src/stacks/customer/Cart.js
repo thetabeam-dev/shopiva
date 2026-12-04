@@ -15,6 +15,8 @@ import CartCheckoutScreen from '../../pages/customer/CartCheckoutScreen';
 import CheckoutWalletTopUpScreen from '../../pages/customer/CheckoutWalletTopUp';
 import PaymentSuccessScreen from '../../pages/customer/PaymentSuccessScreen';
 import PaymentFailedScreen from '../../pages/customer/PaymentFailedScreen';
+import VendorOrderScreen from '../../pages/customer/VendorOrderScreen';
+import ChatRoomScreen from '../../pages/ChatRoom';
 
 /** Bundled logo for native stack header (do not use `{ uri: '../assets/...' }` for local files). */
 const DEEDYTE_LOGO = require('../../assets/Deedyte.png');
@@ -53,7 +55,27 @@ export function CartStackScreen() {
 
   return (
     <CartStack.Navigator>
-      <CartStack.Screen name="Cart" component={CartScreen} options={cartOpt}/>
+      <CartStack.Screen name="Cart" component={CartScreen} options={{ ...cartOpt, title: 'Vendor carts' }}/>
+      <CartStack.Screen
+        name="Vendor-order"
+        component={VendorOrderScreen}
+        options={{
+          title: 'Vendor cart',
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: '#FFFFFF' },
+          headerTitleStyle: { fontWeight: '700' },
+        }}
+      />
+      <CartStack.Screen
+        name="Inbox"
+        component={ChatRoomScreen}
+        options={{
+          title: 'Chat',
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: '#FFFFFF' },
+          headerTitleStyle: { fontWeight: '700' },
+        }}
+      />
       <CartStack.Screen name="Cart-checkout" component={CartCheckoutScreen} options={cartCheckoutOpt}/>
       <CartStack.Screen name="Checkout-wallet-topup" component={CheckoutWalletTopUpScreen} options={{ ...cartCheckoutOpt, title: 'Top up to pay' }}/>
       <CartStack.Screen name="Payment-success" component={PaymentSuccessScreen} options={paySuccessOpt}/>
@@ -125,7 +147,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#00926e',
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 10,
+    borderRadius: 7,
     gap: 6,
     ...Platform.select({
       ios: {
@@ -162,7 +184,7 @@ const styles = StyleSheet.create({
   backButton: {
     height: 44,
     width: 44,
-    borderRadius: 10,
+    borderRadius: 7,
     justifyContent: 'center',
     alignItems: 'center',
   },

@@ -16,7 +16,7 @@ function unreadCountForRole(items, activeRole) {
   }).length;
 }
 
-export function NotificationBell({ onPress, style }) {
+export function NotificationBell({ onPress, style, iconSize = 22, iconColor = '#000000' }) {
   const dispatch = useDispatch();
   const { activeRole, isAuthenticated } = useAuth();
   const items = useSelector((state) => state.notifications?.items ?? []);
@@ -47,7 +47,7 @@ export function NotificationBell({ onPress, style }) {
       style={style}
       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
     >
-      <Icon name="notifications-outline" size={22} color="#000000" />
+      <Icon name="notifications-outline" size={iconSize} color={iconColor} />
       {unread > 0 ? (
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{label}</Text>
@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
     right: Platform.OS === 'ios' ? -8 : 1,
     minWidth: 16,
     height: 16,
-    borderRadius: 8,
+    borderRadius: 7,
     paddingHorizontal: 4,
     backgroundColor: '#DC2626',
     alignItems: 'center',

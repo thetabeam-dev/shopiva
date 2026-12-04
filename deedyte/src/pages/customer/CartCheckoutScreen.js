@@ -17,7 +17,7 @@ import {
 import Icon from 'react-native-vector-icons/Ionicons';
 import { parseBulkTiers, unitPriceForBulk } from '../../utils/bulkPricing';
 import { postChatInvoicePaid } from '../../utils/chatInvoicePaid';
-import { CommonActions, StackActions, useFocusEffect, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePaystack } from 'react-native-paystack-webview';
 import { useProfile } from '../../context/ProfileContext';
@@ -236,9 +236,23 @@ export default function CartCheckoutScreen({ navigation }) {
       : null),
     [isChatInvoice, chatRoomIdParam, invoiceMessageIdParam],
   );
-  const invoiceShippingAddress = route.params?.invoiceShippingAddress && typeof route.params.invoiceShippingAddress === 'object'
-    ? route.params.invoiceShippingAddress
-    : null;
+  const invoiceShippingAddress = useMemo(() => {
+    const raw = route.params?.invoiceShippingAddress;
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      return /** @type {Record<string, unknown>} */ (raw);
+    }
+    if (typeof raw === 'string' && raw.trim().startsWith('{')) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return /** @type {Record<string, unknown>} */ (parsed);
+        }
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }, [route.params?.invoiceShippingAddress]);
 
   const [cartLoading, setCartLoading] = useState(true);
   const [checkoutLines, setCheckoutLines] = useState(
@@ -312,31 +326,8 @@ export default function CartCheckoutScreen({ navigation }) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  /** The vendor priced shipping for the invoice address; changes must go through the chat. */
-  const addressLocked = isChatInvoice && Boolean(invoiceShippingAddress);
-  const returnChat = route.params?.returnChat && typeof route.params.returnChat === 'object'
-    ? route.params.returnChat
-    : null;
-  const onEditAddressInChat = useCallback(() => {
-    const params = { openShippingEdit: Date.now() };
-    const state = navigation.getState();
-    const routes = state?.routes ?? [];
-    const chatIndex = returnChat?.routeKey ? routes.findIndex((r) => r.key === returnChat.routeKey) : -1;
-    if (chatIndex >= 0 && chatIndex < (state?.index ?? 0)) {
-      navigation.dispatch({ ...CommonActions.setParams(params), source: routes[chatIndex].key });
-      navigation.dispatch(StackActions.pop(state.index - chatIndex));
-      return;
-    }
-    if (returnChat?.tab && returnChat?.routeName) {
-      navigation.getParent()?.navigate(returnChat.tab, {
-        screen: returnChat.routeName,
-        params: { ...(returnChat.chat ? { chat: returnChat.chat } : {}), ...params },
-        merge: true,
-      });
-      return;
-    }
-    navigation.goBack();
-  }, [navigation, returnChat]);
+  /** Invoice checkout (chat or Invoice tab): address was priced with the invoice and cannot change here. */
+  const addressLocked = isChatInvoice;
   const [street, setStreet] = useState('');
   const [city, setCity] = useState('');
   const [zip, setZip] = useState('');
@@ -479,10 +470,10 @@ export default function CartCheckoutScreen({ navigation }) {
   useEffect(() => {
     if (!isChatInvoice || !invoiceShippingAddress) return;
     const addr = invoiceShippingAddress;
-    const nextStreet = String(addr.street ?? '').trim();
-    const nextArea1 = String(addr.area1 ?? addr.junction ?? '').trim();
-    const nextArea2 = String(addr.area2 ?? '').trim();
-    const nextZip = String(addr.zip ?? '').trim();
+    const nextStreet = String(addr.street ?? addr.street_address ?? '').trim();
+    const nextArea1 = String(addr.area1 ?? addr.area_1 ?? addr.junction ?? '').trim();
+    const nextArea2 = String(addr.area2 ?? addr.area_2 ?? '').trim();
+    const nextZip = String(addr.zip ?? addr.zipcode ?? addr.zip_code ?? '').trim();
     const nextState = matchNgState(addr.state) || matchNgState(addr.label);
     const nextCity = nextState
       ? matchCity(nextState, addr.city) || matchCityLoose(nextState, [addr.city, addr.label])
@@ -1165,17 +1156,7 @@ export default function CartCheckoutScreen({ navigation }) {
                 <View style={styles.cardTitleRow}>
                   <Text style={styles.cardTitle}>Shipping address</Text>
                   {locationOverlay}
-                  {addressLocked ? (
-                    <Pressable
-                      onPress={onEditAddressInChat}
-                      style={styles.locationBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel="Edit shipping address in chat"
-                    >
-                      <Icon name="create-outline" size={14} color={PRIMARY} />
-                      <Text style={styles.locationBtnText}>Edit</Text>
-                    </Pressable>
-                  ) : (
+                  {addressLocked ? null : (
                   <Pressable
                     onPress={onUseCurrentLocation}
                     disabled={isLocating}
@@ -1188,6 +1169,11 @@ export default function CartCheckoutScreen({ navigation }) {
                   </Pressable>
                   )}
                 </View>
+                {addressLocked ? (
+                  <Text style={styles.lockedHint}>
+                    This address came with the invoice and can&apos;t be changed at checkout.
+                  </Text>
+                ) : null}
 
                 <Text style={styles.label}>Street address</Text>
                 <TextInput
@@ -1580,6 +1566,12 @@ export default function CartCheckoutScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   inputLocked: { opacity: 0.6 },
+  lockedHint: {
+    marginBottom: 12,
+    fontSize: 12,
+    lineHeight: 16,
+    color: '#6B7280',
+  },
   flex: { flex: 1 },
   quoteOverlay: {
     flex: 1,
@@ -1638,7 +1630,7 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     backgroundColor: CARD_BG,
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     padding: 20,
@@ -1650,12 +1642,12 @@ const styles = StyleSheet.create({
     backgroundColor: PRIMARY,
     paddingVertical: 12,
     paddingHorizontal: 20,
-    borderRadius: 10,
+    borderRadius: 7,
   },
   primaryBtnText: { color: '#FFF', fontWeight: '700', fontSize: 15 },
   card: {
     backgroundColor: CARD_BG,
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     padding: 16,
@@ -1679,7 +1671,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(0, 146, 110, 0.35)',
     backgroundColor: 'rgba(0, 146, 110, 0.08)',
-    borderRadius: 999,
+    borderRadius: 7,
     paddingVertical: 6,
     paddingHorizontal: 10,
     marginBottom: 8,
@@ -1706,7 +1698,7 @@ const styles = StyleSheet.create({
   orderThumb: {
     width: 56,
     height: 56,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#F5F5F5',
   },
   orderThumbPh: {
@@ -1724,7 +1716,7 @@ const styles = StyleSheet.create({
   qtyBtn: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#D1D5DB',
     alignItems: 'center',
@@ -1736,7 +1728,7 @@ const styles = StyleSheet.create({
   orderLineTotal: { fontSize: 15, fontWeight: '700', color: '#111' },
   formBanner: {
     backgroundColor: ERROR_BG,
-    borderRadius: 10,
+    borderRadius: 7,
     padding: 10,
     marginBottom: 12,
   },
@@ -1753,7 +1745,7 @@ const styles = StyleSheet.create({
   },
   input: {
     backgroundColor: '#F5F5F5',
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     paddingHorizontal: 14,
@@ -1773,7 +1765,7 @@ const styles = StyleSheet.create({
   },
   countryBox: {
     backgroundColor: '#F5F5F5',
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     paddingHorizontal: 14,
@@ -1806,7 +1798,7 @@ const styles = StyleSheet.create({
   deliveryCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: 7,
     borderWidth: 1,
     padding: 14,
     marginBottom: 6,
@@ -1823,7 +1815,7 @@ const styles = StyleSheet.create({
   deliveryIconWrap: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: PALE_GREEN,
@@ -1845,7 +1837,7 @@ const styles = StyleSheet.create({
   },
   payRow: {
     backgroundColor: CARD_BG,
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     paddingVertical: 16,
@@ -1885,7 +1877,7 @@ const styles = StyleSheet.create({
   totalAmount: { fontSize: 18, fontWeight: '800', color: '#111' },
   continueBtn: {
     backgroundColor: PRIMARY,
-    borderRadius: 10,
+    borderRadius: 7,
     paddingVertical: 16,
     alignItems: 'center',
   },
@@ -1901,7 +1893,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
     paddingVertical: 6,
     paddingHorizontal: 8,
-    borderRadius: 8,
+    borderRadius: 7,
   },
   headerOrderBtnPressed: {
     opacity: 0.75,
@@ -1972,8 +1964,8 @@ const styles = StyleSheet.create({
   },
   orderModalSheet: {
     backgroundColor: CARD_BG,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
     paddingHorizontal: 16,
     paddingTop: 8,
     maxHeight: '88%',
@@ -2004,7 +1996,7 @@ const styles = StyleSheet.create({
   },
   orderModalCard: {
     backgroundColor: '#FAFAFA',
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
     paddingHorizontal: 12,
@@ -2058,7 +2050,7 @@ const styles = StyleSheet.create({
   },
   orderModalContinueBtn: {
     backgroundColor: PRIMARY,
-    borderRadius: 10,
+    borderRadius: 7,
     paddingVertical: 16,
     alignItems: 'center',
     marginBottom: 6,
@@ -2091,7 +2083,7 @@ const styles = StyleSheet.create({
   toastBox: {
     maxWidth: '100%',
     backgroundColor: 'rgba(17,17,17,0.95)',
-    borderRadius: 10,
+    borderRadius: 7,
     paddingVertical: 12,
     paddingHorizontal: 14,
   },

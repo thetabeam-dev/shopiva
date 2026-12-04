@@ -18,28 +18,29 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { getStorefrontHomeProducts, getStorefrontProduct } from '../../api';
 import { addBuyerCartLine, deleteBuyerCartLine, fetchBuyerCart, fetchRecentlyViewedProducts } from '../../api/buyer';
 import { fetchWallet } from '../../api/user';
 import { connectChatSocket } from '../../socket/chatSocket';
 import { useProfile } from '../../context/ProfileContext';
 import { NotificationBell } from '../../components/NotificationBell';
+import CommerceKindPickerSheet from '../../components/CommerceKindPickerSheet';
 import { selectCategoryRows } from '../../../redux/categoriesSlice';
+import {
+  hydrateCommerceKind,
+  selectCommerceKind,
+  setCommerceKind,
+} from '../../../redux/commerceKindSlice';
 import { formatNaira } from '../../utils/formatNaira';
 import { getProductImageUri } from '../../utils/productImageUtils';
 import { ProductCardMedia } from '../../components/ProductCardMedia';
-
-function categoryKey(value) {
-  return String(value ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/[_-]+/g, ' ')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+import {
+  categoryKey,
+  commerceKindLabel,
+  commerceKindOption,
+  matchesCommerceKind,
+} from '../../utils/commerceKind';
 
 function shopRating(shop) {
   const rating = Number(shop?.ratingAverage ?? shop?.average_rating ?? shop?.averageRating ?? 0);
@@ -66,7 +67,7 @@ function formatCategoryLabel(category) {
 }
 
 const BANNER_W = Dimensions.get('window').width - 32;
-const PAGE_SIZE = 40;
+const PAGE_SIZE = 20;
 
 function mapHomeProduct(product) {
   const price = Number(product.minPrice ?? product.price) || 0;
@@ -85,6 +86,11 @@ function mapHomeProduct(product) {
     comparePrice: compare > price ? compare : 0,
     sold: Number(product.sold ?? product.soldCount ?? 0) || 0,
     category: String(product?.category ?? '').trim().toLowerCase(),
+    subcategory: String(
+      product?.subcategory ?? product?.subCategory ?? '',
+    )
+      .trim()
+      .toLowerCase(),
     hasVariants: Boolean(product?.hasVariants),
     featured: Boolean(product.is_featured ?? product.isFeatured ?? product.featured),
     shop,
@@ -131,18 +137,40 @@ function locationLabel(user) {
   return 'Nigeria';
 }
 
+/** First name + abbreviated last name, e.g. "Fabian A." */
+function shortHeaderName(user) {
+  const raw = user?.raw && typeof user.raw === 'object' ? user.raw : null;
+  let first = String(raw?.fname ?? '').trim();
+  let last = String(raw?.lname ?? '').trim();
+
+  if (!first) {
+    const full = String(user?.profileName || user?.displayName || '').trim();
+    const parts = full.split(/\s+/).filter(Boolean);
+    first = parts[0] || '';
+    if (!last && parts.length > 1) last = parts[parts.length - 1];
+  }
+
+  if (!first) return 'Guest';
+  if (!last) return first;
+  return `${first} ${last.charAt(0).toUpperCase()}.`;
+}
+
 export default function HomeScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const dispatch = useDispatch();
   const { user } = useProfile();
   const categoryRows = useSelector(selectCategoryRows);
+  const commerceKind = useSelector(selectCommerceKind);
   const [arrivals, setArrivals] = useState([]);
   const [nextOffset, setNextOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [kindSheetOpen, setKindSheetOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedSubcategory, setSelectedSubcategory] = useState('all');
   const [bannerIndex, setBannerIndex] = useState(0);
   const [wallet, setWallet] = useState(null);
   const [walletRefreshing, setWalletRefreshing] = useState(false);
@@ -155,29 +183,61 @@ export default function HomeScreen() {
   const categories = useMemo(() => {
     const seen = new Set();
     const names = [];
-    arrivals.forEach(item => {
-      const label = String(item?.category ?? '').trim().toLowerCase();
+    const push = (raw, productCount = null) => {
+      if (productCount != null && Number(productCount) <= 0) return;
+      const label = String(raw ?? '').trim().toLowerCase();
+      const key = categoryKey(label);
+      if (!key || seen.has(key)) return;
+      if (!matchesCommerceKind(label, commerceKind)) return;
+      seen.add(key);
+      names.push(label);
+    };
+    // Prefer catalog rows that already have published products.
+    categoryRows.forEach(entry =>
+      push(entry?.category, entry?.existingProductCount ?? entry?.existing_product_count),
+    );
+    if (!names.length) {
+      arrivals.forEach(item => push(item?.category, 1));
+    }
+    return names;
+  }, [arrivals, categoryRows, commerceKind]);
+
+  const activeCategoryParam =
+    selectedCategory === 'all' ? '' : categoryKey(selectedCategory);
+  const activeSubcategoryParam =
+    selectedCategory === 'all' || selectedSubcategory === 'all'
+      ? ''
+      : categoryKey(selectedSubcategory);
+
+  const subcategories = useMemo(() => {
+    if (selectedCategory === 'all') return [];
+    const row = categoryRows.find(
+      entry => categoryKey(entry?.category) === categoryKey(selectedCategory),
+    );
+    const fromApi = Array.isArray(row?.subcategories) ? row.subcategories : [];
+    const names = [];
+    const seen = new Set();
+    fromApi.forEach(entry => {
+      if ((entry?.existingProductCount ?? 0) <= 0) return;
+      const label = String(entry?.subcategory ?? '').trim().toLowerCase();
       const key = categoryKey(label);
       if (!key || seen.has(key)) return;
       seen.add(key);
-      const row = categoryRows.find(entry => categoryKey(entry?.category) === key);
-      names.push(String(row?.category ?? label).trim().toLowerCase());
+      names.push(label);
     });
     return names;
-  }, [arrivals, categoryRows]);
-
-  useEffect(() => {
-    if (selectedCategory === 'all') return;
-    const wanted = categoryKey(selectedCategory);
-    const stillListed = categories.some(item => categoryKey(item) === wanted);
-    if (!stillListed) setSelectedCategory('all');
-  }, [categories, selectedCategory]);
+  }, [categoryRows, selectedCategory]);
 
   const loadArrivals = useCallback(async ({ refresh = false } = {}) => {
     if (refresh) setRefreshing(true);
     else setLoading(true);
     try {
-      const data = await getStorefrontHomeProducts({ limit: PAGE_SIZE, offset: 0 });
+      const data = await getStorefrontHomeProducts({
+        limit: PAGE_SIZE,
+        offset: 0,
+        category: activeCategoryParam,
+        subcategory: activeSubcategoryParam,
+      });
       const products = Array.isArray(data?.products) ? data.products : [];
       setArrivals(products.map(mapHomeProduct));
       setHasMore(Boolean(data?.hasMore));
@@ -194,13 +254,18 @@ export default function HomeScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [activeCategoryParam, activeSubcategoryParam]);
 
   const loadMoreArrivals = useCallback(async () => {
     if (loadingMore || !hasMore) return;
     setLoadingMore(true);
     try {
-      const data = await getStorefrontHomeProducts({ limit: PAGE_SIZE, offset: nextOffset });
+      const data = await getStorefrontHomeProducts({
+        limit: PAGE_SIZE,
+        offset: nextOffset,
+        category: activeCategoryParam,
+        subcategory: activeSubcategoryParam,
+      });
       const products = Array.isArray(data?.products) ? data.products : [];
       setArrivals(prev => {
         const seen = new Set(prev.map(item => String(item.id)));
@@ -220,7 +285,16 @@ export default function HomeScreen() {
     } finally {
       setLoadingMore(false);
     }
-  }, [hasMore, loadingMore, nextOffset]);
+  }, [activeCategoryParam, activeSubcategoryParam, hasMore, loadingMore, nextOffset]);
+
+  useEffect(() => {
+    void dispatch(hydrateCommerceKind());
+  }, [dispatch]);
+
+  useEffect(() => {
+    setSelectedCategory('all');
+    setSelectedSubcategory('all');
+  }, [commerceKind]);
 
   useEffect(() => {
     loadArrivals().catch(() => {});
@@ -268,14 +342,20 @@ export default function HomeScreen() {
   const walletBalance = Number.isFinite(walletKobo) ? walletKobo / 100 : 0;
   const walletAddress = String(wallet?.address ?? '').trim();
 
+  // Category / subcategory chips are filtered server-side; commerce kind is applied client-side when "All".
   const visibleArrivals = useMemo(() => {
-    if (selectedCategory === 'all') return arrivals;
-    return arrivals.filter(item => categoryKey(item.category) === categoryKey(selectedCategory));
-  }, [arrivals, selectedCategory]);
+    if (selectedCategory !== 'all') return arrivals;
+    return arrivals.filter(item => matchesCommerceKind(item.category, commerceKind));
+  }, [arrivals, commerceKind, selectedCategory]);
   const visibleRecentlyViewed = useMemo(() => {
-    if (selectedCategory === 'all') return recentlyViewed;
-    return recentlyViewed.filter(item => categoryKey(item.category) === categoryKey(selectedCategory));
-  }, [recentlyViewed, selectedCategory]);
+    return recentlyViewed.filter(item => {
+      if (!matchesCommerceKind(item.category, commerceKind)) return false;
+      if (selectedCategory === 'all') return true;
+      if (categoryKey(item.category) !== categoryKey(selectedCategory)) return false;
+      if (selectedSubcategory === 'all') return true;
+      return categoryKey(item.subcategory) === categoryKey(selectedSubcategory);
+    });
+  }, [recentlyViewed, commerceKind, selectedCategory, selectedSubcategory]);
 
   const loadCartProducts = useCallback(async () => {
     try {
@@ -314,6 +394,11 @@ export default function HomeScreen() {
             price: Number(product.minPrice ?? product.price) || 0,
             comparePrice: Number(product.maxPrice) || 0,
             category: String(product?.category ?? '').trim().toLowerCase(),
+            subcategory: String(
+              product?.subcategory ?? product?.subCategory ?? '',
+            )
+              .trim()
+              .toLowerCase(),
             hasVariants: Boolean(product?.hasVariants),
             shop: {
               id: shop.id,
@@ -426,53 +511,116 @@ export default function HomeScreen() {
             <Image source={{ uri: user.avatarUrl }} style={styles.avatar} />
           ) : (
             <View style={[styles.avatar, styles.avatarFallback]}>
-              <Icon name="person" size={22} color="#00926E" />
+              <Icon name="person" size={18} color="#00926E" />
             </View>
           )}
           <View style={styles.identityText}>
-            <Text style={styles.name} numberOfLines={1}>{user?.displayName || 'Guest'}</Text>
+            <Text style={styles.name} numberOfLines={1}>{shortHeaderName(user)}</Text>
             <Text style={styles.place} numberOfLines={1} ellipsizeMode="tail">{locationLabel(user)}</Text>
           </View>
         </View>
         <View style={styles.headerActions}>
+          <TouchableOpacity
+            style={styles.kindHeaderBtn}
+            onPress={() => setKindSheetOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Marketplace mode ${commerceKindLabel(commerceKind)}. Change.`}
+          >
+            <View style={styles.kindHeaderBtnContent}>
+              <Icon
+                name={commerceKindOption(commerceKind).icon}
+                size={15}
+                color="#00926E"
+              />
+              <Text style={styles.kindHeaderBtnText} numberOfLines={1}>
+                {commerceKindLabel(commerceKind)}
+              </Text>
+              <Icon name="chevron-down" size={14} color="#00926E" />
+            </View>
+          </TouchableOpacity>
           <TouchableOpacity
             style={styles.bell}
             onPress={() => navigation.navigate('ProductSearch')}
             accessibilityRole="button"
             accessibilityLabel="Search products"
           >
-            <Icon name="search-outline" size={22} color="#111111" />
+            <Icon name="search-outline" size={18} color="#111111" />
           </TouchableOpacity>
           <NotificationBell
             onPress={() => navigation.navigate('Notifications')}
             style={styles.bell}
+            iconSize={18}
           />
         </View>
       </View>
 
-      <ScrollView
-        horizontal
-        nestedScrollEnabled
-        showsHorizontalScrollIndicator={false}
-        style={styles.chipRow}
-        contentContainerStyle={styles.chips}
-      >
-        {['all', ...categories].map(item => {
-          const selected = item === selectedCategory;
-          return (
-            <TouchableOpacity
-              key={item}
-              style={styles.chip}
-              onPress={() => setSelectedCategory(item)}
-            >
-              <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                {item === 'all' ? 'All' : formatCategoryLabel(item)}
-              </Text>
-              {selected ? <View style={styles.chipUnderline} /> : <View style={styles.chipUnderlineSpacer} />}
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      <CommerceKindPickerSheet
+        visible={kindSheetOpen}
+        selected={commerceKind}
+        onClose={() => setKindSheetOpen(false)}
+        onSelect={(kind) => {
+          void dispatch(setCommerceKind(kind));
+        }}
+      />
+
+      {categories.length > 0 ? (
+        <ScrollView
+          horizontal
+          nestedScrollEnabled
+          showsHorizontalScrollIndicator={false}
+          style={styles.chipRow}
+          contentContainerStyle={styles.chips}
+        >
+          {['all', ...categories].map(item => {
+            const selected = item === selectedCategory;
+            return (
+              <TouchableOpacity
+                key={item}
+                style={styles.chip}
+                onPress={() => {
+                  setSelectedCategory(item);
+                  setSelectedSubcategory('all');
+                }}
+              >
+                <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                  {item === 'all' ? 'All' : formatCategoryLabel(item)}
+                </Text>
+                {selected ? <View style={styles.chipUnderline} /> : <View style={styles.chipUnderlineSpacer} />}
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+
+      {selectedCategory !== 'all' && subcategories.length > 0 ? (
+        <ScrollView
+          horizontal
+          nestedScrollEnabled
+          showsHorizontalScrollIndicator={false}
+          style={styles.subChipRow}
+          contentContainerStyle={styles.subChips}
+        >
+          {['all', ...subcategories].map(item => {
+            const selected = item === selectedSubcategory;
+            return (
+              <TouchableOpacity
+                key={`sub-${item}`}
+                style={styles.subChip}
+                onPress={() => setSelectedSubcategory(item)}
+              >
+                <Text style={[styles.subChipText, selected && styles.subChipTextSelected]}>
+                  {item === 'all' ? 'All' : formatCategoryLabel(item)}
+                </Text>
+                {selected ? (
+                  <View style={styles.subChipUnderline} />
+                ) : (
+                  <View style={styles.chipUnderlineSpacer} />
+                )}
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      ) : null}
 
       <ScrollView
         style={styles.scroll}
@@ -679,8 +827,12 @@ export default function HomeScreen() {
       {!loading && visibleArrivals.length === 0 ? (
         <Text style={styles.empty}>
           {selectedCategory === 'all'
-            ? 'No products yet. Explore shops to see what is in stock.'
-            : `No products in ${formatCategoryLabel(selectedCategory)}.`}
+            ? commerceKind === 'edible'
+              ? 'No edibles yet. Explore shops to see what is in stock.'
+              : 'No non-edible products yet. Explore shops to see what is in stock.'
+            : selectedSubcategory !== 'all'
+              ? `No products in ${formatCategoryLabel(selectedCategory)} · ${formatCategoryLabel(selectedSubcategory)}.`
+              : `No products in ${formatCategoryLabel(selectedCategory)}.`}
         </Text>
       ) : null}
       {hasMore ? (
@@ -789,19 +941,29 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#F5F5F5' },
   scroll: { flex: 1, backgroundColor: '#F5F5F5' },
   header: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 0,
     backgroundColor: '#FFFFFF',
   },
-  identity: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, marginRight: 16, minWidth: 0 },
-  identityText: { flex: 1, minWidth: 0, maxWidth: '72%' },
-  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#F2F2F2' },
+  identity: {
+    flexGrow: 0,
+    flexShrink: 1,
+    flexBasis: 'auto',
+    maxWidth: '34%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minWidth: 0,
+  },
+  identityText: { flexShrink: 1, minWidth: 0 },
+  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#F2F2F2', flexShrink: 0 },
   avatarFallback: { alignItems: 'center', justifyContent: 'center' },
-  name: { fontSize: 18, fontWeight: '700', color: '#111111' },
-  place: { marginTop: 2, fontSize: 14, color: '#8A8A8A' },
+  name: { fontSize: 14, fontWeight: '700', color: '#111111' },
+  place: { marginTop: 1, fontSize: 11, color: '#8A8A8A' },
   searchRow: {
     marginTop: 12,
     marginHorizontal: 16,
@@ -815,7 +977,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     backgroundColor: '#F4F4F4',
-    borderRadius: 12,
+    borderRadius: 7,
     paddingHorizontal: 12,
     height: 44,
   },
@@ -831,7 +993,7 @@ const styles = StyleSheet.create({
     color: '#111111',
     paddingVertical: 0,
   },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
   sortBtn: {
     width: 36,
     height: 36,
@@ -842,7 +1004,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 6,
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#E6E6E6',
     overflow: 'hidden',
@@ -861,8 +1023,8 @@ const styles = StyleSheet.create({
   sheet: {
     maxHeight: '88%',
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
     paddingHorizontal: 16,
     paddingTop: 8,
   },
@@ -899,14 +1061,14 @@ const styles = StyleSheet.create({
   priceInput: {
     flex: 1,
     height: 46,
-    borderRadius: 12,
+    borderRadius: 7,
     backgroundColor: '#F2F2F2',
     paddingHorizontal: 12,
     fontSize: 15,
     color: '#111111',
   },
   variantHead: { flexDirection: 'row', gap: 12, marginBottom: 14 },
-  variantThumb: { width: 40, height: 40, borderRadius: 8, backgroundColor: '#F3F3F3' },
+  variantThumb: { width: 40, height: 40, borderRadius: 7, backgroundColor: '#F3F3F3' },
   variantHeadText: { flex: 1, justifyContent: 'center' },
   variantName: { fontSize: 15, fontWeight: '700', color: '#111111' },
   variantPrice: { marginTop: 6, fontSize: 16, fontWeight: '800', color: '#00926E' },
@@ -914,7 +1076,7 @@ const styles = StyleSheet.create({
   variantGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingBottom: 8 },
   variantTile: {
     width: '48%',
-    borderRadius: 10,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#E6E6E6',
     backgroundColor: '#FFFFFF',
@@ -922,7 +1084,7 @@ const styles = StyleSheet.create({
   },
   variantTileOn: { borderColor: '#00926E', borderWidth: 2 },
   variantTileOff: { opacity: 0.45 },
-  variantTileImage: { width: '100%', aspectRatio: 1, borderRadius: 8, backgroundColor: '#F3F3F3' },
+  variantTileImage: { width: '100%', aspectRatio: 1, borderRadius: 7, backgroundColor: '#F3F3F3' },
   variantFeatures: { marginTop: 12, gap: 4 },
   variantFeature: { fontSize: 12, lineHeight: 16, color: '#222222' },
   variantFeatureName: { fontWeight: '700', textTransform: 'capitalize' },
@@ -930,21 +1092,49 @@ const styles = StyleSheet.create({
   applyBtn: {
     marginTop: 12,
     height: 50,
-    borderRadius: 12,
+    borderRadius: 7,
     backgroundColor: '#00926E',
     alignItems: 'center',
     justifyContent: 'center',
   },
   applyText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   bell: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#F4F4F4',
     alignItems: 'center',
     justifyContent: 'center',
   },
   bellActive: { backgroundColor: '#00926E' },
+  kindHeaderBtn: {
+    maxWidth: 148,
+    minHeight: 36,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 7,
+    backgroundColor: '#E8F6F1',
+    borderWidth: 1,
+    borderColor: '#B7E4D4',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kindHeaderBtnContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  kindHeaderBtnText: {
+    flexShrink: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#00926E',
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    includeFontPadding: false,
+    lineHeight: 16,
+  },
   chipRow: { height: 48, flexGrow: 0, backgroundColor: '#FFFFFF' },
   chips: { paddingHorizontal: 16, alignItems: 'flex-end', gap: 18 },
   chip: { alignItems: 'center', paddingBottom: 6 },
@@ -958,6 +1148,24 @@ const styles = StyleSheet.create({
     borderRadius: 1,
   },
   chipUnderlineSpacer: { marginTop: 6, height: 2 },
+  subChipRow: {
+    height: 40,
+    flexGrow: 0,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#EFEFEF',
+  },
+  subChips: { paddingHorizontal: 16, alignItems: 'flex-end', gap: 14 },
+  subChip: { alignItems: 'center', paddingBottom: 4 },
+  subChipText: { fontSize: 14, color: '#9A9A9A' },
+  subChipTextSelected: { color: '#00926E', fontWeight: '700' },
+  subChipUnderline: {
+    marginTop: 5,
+    height: 2,
+    width: '100%',
+    backgroundColor: '#00926E',
+    borderRadius: 1,
+  },
   walletCard: {
     marginTop: 12,
     marginHorizontal: 16,
@@ -1119,8 +1327,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   bone: { backgroundColor: '#ECECEC' },
-  boneLine: { height: 14, borderRadius: 6, backgroundColor: '#ECECEC' },
-  boneCart: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#ECECEC' },
+  boneLine: { height: 14, borderRadius: 7, backgroundColor: '#ECECEC' },
+  boneCart: { width: 32, height: 32, borderRadius: 7, backgroundColor: '#ECECEC' },
   list: {
     paddingHorizontal: 12,
     paddingTop: 12,
@@ -1217,7 +1425,7 @@ const styles = StyleSheet.create({
   cartBtn: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#E4E4E4',
     alignItems: 'center',
@@ -1235,7 +1443,7 @@ const styles = StyleSheet.create({
     minWidth: 160,
     height: 44,
     paddingHorizontal: 28,
-    borderRadius: 999,
+    borderRadius: 7,
     borderWidth: 1.5,
     borderColor: '#00926E',
     backgroundColor: '#FFFFFF',

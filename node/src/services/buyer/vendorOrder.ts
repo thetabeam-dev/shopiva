@@ -15,6 +15,8 @@ export type VendorOrderLineRow = {
   id: number;
   shop_id: number;
   shop_name: string;
+  shop_logo?: string | null;
+  shop_slug?: string | null;
   product_id: number;
   inventory_id: number;
   quantity: number;
@@ -45,6 +47,8 @@ export function mapVendorOrderLine(row: VendorOrderLineRow) {
     cartItemId: row.id,
     shopId: row.shop_id,
     shopName: row.shop_name,
+    shopLogo: String(row.shop_logo ?? "").trim() || null,
+    shopSlug: String(row.shop_slug ?? "").trim() || null,
     productId: row.product_id,
     inventoryId: row.inventory_id,
     variantId: row.inventory_id,
@@ -62,6 +66,8 @@ const SELECT_LINES = `
     v.id,
     v.shop_id,
     s.name AS shop_name,
+    s.logo AS shop_logo,
+    s.slug AS shop_slug,
     v.product_id,
     v.inventory_id,
     v.quantity,
@@ -84,6 +90,17 @@ export async function listVendorOrderLines(userId: number, shopId: number): Prom
      WHERE v.user_id = $1 AND v.shop_id = $2
      ORDER BY v.updated_at DESC`,
     [userId, shopId]
+  );
+  return rows;
+}
+
+/** All vendor-cart lines for the buyer across shops. */
+export async function listAllVendorOrderLines(userId: number): Promise<VendorOrderLineRow[]> {
+  const { rows } = await (await db()).query<VendorOrderLineRow>(
+    `${SELECT_LINES}
+     WHERE v.user_id = $1
+     ORDER BY v.updated_at DESC`,
+    [userId]
   );
   return rows;
 }

@@ -799,15 +799,15 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
       const inquiry = card?.kind === 'inquiry' || card?.type === 'inquiry' ? card : null;
       const invoiceRequest = card?.kind === 'invoice_request' ? card : null;
       if (invoiceRequest) {
-        return {
-          id: String(row.id ?? `msg-${Date.now()}`),
+      return {
+        id: String(row.id ?? `msg-${Date.now()}`),
           text: 'Checkout invoice requested',
           invoice: null,
           shipping: null,
           inquiry: null,
           invoiceRequest,
-          outgoing,
-          timeLabel,
+        outgoing,
+        timeLabel,
           sentAt: Number.isNaN(d.getTime()) ? Date.now() : d.getTime(),
           isRead: Boolean(row.is_read ?? row.isRead ?? row.read),
         };
@@ -1510,10 +1510,12 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
   }, []);
 
   const onSend = useCallback(() => {
-    const t = input.trim();
-    if (!t || sending) return;
+    const raw = input.trim();
+    if (!raw || sending) return;
     if (!roomId && pendingShopId <= 0) return;
     if (moderationLockUntil != null && Date.now() < moderationLockUntil) return;
+    // 1,000,000,000 → 1B, 2,500,000 → 2.5M, 4000 → 4k (phones / non-exact amounts left alone)
+    const t = abbreviateNumbers(raw);
     if (isGibberishMessage(t)) {
       Alert.alert('Message unclear', 'This message doesn\'t look like readable text. Please type a clear message.');
       return;
@@ -2168,7 +2170,7 @@ const styles = StyleSheet.create({
     marginTop: 0,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#FEF3C7',
   },
   monitorIcon: { marginRight: 8, marginTop: 1 },
@@ -2183,7 +2185,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(228, 228, 228, 0.92)',
     paddingHorizontal: 14,
     paddingVertical: 5,
-    borderRadius: 10,
+    borderRadius: 7,
   },
   todayText: {
     fontSize: 12,
@@ -2205,7 +2207,7 @@ const styles = StyleSheet.create({
   },
   bubble: {
     maxWidth: '80%',
-    borderRadius: 10,
+    borderRadius: 7,
     paddingHorizontal: 10,
     paddingVertical: 6,
     ...Platform.select({
@@ -2344,7 +2346,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     gap: 4,
     backgroundColor: '#DC2626',
-    borderRadius: 999,
+    borderRadius: 7,
     paddingHorizontal: 8,
     paddingVertical: 2,
     marginBottom: 4,
@@ -2410,7 +2412,7 @@ const styles = StyleSheet.create({
   buyerTipIconWrap: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: 7,
     backgroundColor: BRAND,
     alignItems: 'center',
     justifyContent: 'center',
@@ -2435,7 +2437,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     marginTop: 10,
     backgroundColor: BRAND,
-    borderRadius: 8,
+    borderRadius: 7,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
@@ -2474,7 +2476,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     gap: 4,
     backgroundColor: BRAND,
-    borderRadius: 999,
+    borderRadius: 7,
     paddingHorizontal: 8,
     paddingVertical: 3,
     marginBottom: 8,
@@ -2487,7 +2489,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
     marginBottom: 4,
   },
-  paidProductImage: { width: 52, height: 52, borderRadius: 8 },
+  paidProductImage: { width: 52, height: 52, borderRadius: 7 },
   paidProductCopy: { flex: 1, minWidth: 0 },
   paidProductTitle: { fontSize: 15, fontWeight: '700', color: '#111' },
   paidProductMeta: { marginTop: 2, fontSize: 13, color: '#4B5563' },
@@ -2539,7 +2541,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     marginBottom: 4,
     backgroundColor: '#FFF6D8',
-    borderRadius: 4,
+    borderRadius: 7,
     borderWidth: 1,
     borderColor: '#E8D48A',
     paddingHorizontal: 10,
@@ -2609,7 +2611,7 @@ const styles = StyleSheet.create({
     backgroundColor: BRAND,
     marginHorizontal: 10,
     marginVertical: 8,
-    borderRadius: 10,
+    borderRadius: 7,
   },
   waTplActionText: {
     fontSize: 15,

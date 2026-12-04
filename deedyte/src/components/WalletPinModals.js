@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 7,
     padding: 18,
   },
   title: { fontSize: 18, fontWeight: '800', color: '#111111' },

@@ -1,4 +1,5 @@
 import { CommonActions, createNavigationContainerRef } from '@react-navigation/native';
+import { INVOICES_ENABLED } from '../features/featureFlags';
 
 /** Single ref passed to `NavigationContainer` in `index.js`. */
 export const navigationRef = createNavigationContainerRef();
@@ -110,6 +111,50 @@ export function navigateToChatScreen(screen, params) {
       name: 'home',
       params: {
         screen: 'Chat',
+        params: {
+          state: {
+            index: routes.length - 1,
+            routes,
+          },
+        },
+      },
+    }),
+  );
+  return true;
+}
+
+/**
+ * Open Invoice tab CreateInvoice for a shared request token (vendor).
+ * Retries while the navigation tree mounts (same idea as product deferred open).
+ * @param {string} shareToken
+ * @param {Record<string, unknown>} [request]
+ * @param {number} [attempt]
+ */
+export function navigateToVendorInvoiceFromShare(shareToken, request, attempt = 0) {
+  if (!INVOICES_ENABLED) return false;
+  const token = String(shareToken ?? '').trim();
+  if (!token) return false;
+  if (!navigationRef.isReady()) {
+    if (attempt < 20) {
+      setTimeout(() => navigateToVendorInvoiceFromShare(shareToken, request, attempt + 1), 250);
+    }
+    return false;
+  }
+  const routes = [
+    { name: 'InvoiceHub' },
+    {
+      name: 'CreateInvoice',
+      params: {
+        shareToken: token,
+        request: request || { shareToken: token },
+      },
+    },
+  ];
+  navigationRef.dispatch(
+    CommonActions.navigate({
+      name: 'home',
+      params: {
+        screen: 'Invoice',
         params: {
           state: {
             index: routes.length - 1,

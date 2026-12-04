@@ -52,8 +52,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
     paddingHorizontal: 22,
     paddingTop: 10,
   },
@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
   },
   cta: {
     backgroundColor: HEADER,
-    borderRadius: 10,
+    borderRadius: 7,
     paddingVertical: 14,
     alignItems: 'center',
   },

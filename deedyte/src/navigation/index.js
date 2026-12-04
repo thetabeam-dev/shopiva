@@ -29,7 +29,9 @@ import { getStoredUser } from '../auth/session';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   discardPendingDeferredLink,
+  invoiceFromLink,
   loadPendingDeferredLink,
+  openPendingDeferredInvoice,
   openPendingDeferredProduct,
   queueProductLink,
 } from '../auth/deferredLink';
@@ -46,20 +48,56 @@ function NavigationTree() {
   authRef.current = { status, activeRole, initialAppRoute, isGuest };
   const switchingRole = useRef(false);
 
+  const handlePendingInvoice = useCallback(async () => {
+    const auth = authRef.current;
+    const pending = await loadPendingDeferredLink();
+    const target = invoiceFromLink(pending);
+    if (!target) return;
+
+    if (auth.status === 'signedOut') {
+      const route = navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : 'Splash';
+      if (route === 'Splash' || route === 'Login') return;
+      await setPreAuthChoice('vendor').catch(() => {});
+      navigationRef.navigate('Login', { allowSkip: false, intentRole: 'vendor' });
+      return;
+    }
+    if (auth.status !== 'signedIn') return;
+
+    if (auth.activeRole !== 'vendor') {
+      if (switchingRole.current) return;
+      switchingRole.current = true;
+      try {
+        await setActiveRole('vendor');
+      } catch {
+        void discardPendingDeferredLink();
+      } finally {
+        switchingRole.current = false;
+      }
+      return;
+    }
+
+    void openPendingDeferredInvoice();
+  }, [setActiveRole, setPreAuthChoice]);
+
   const handlePendingProduct = useCallback(async () => {
     const auth = authRef.current;
+    const pending = await loadPendingDeferredLink();
+    if (invoiceFromLink(pending)) {
+      void handlePendingInvoice();
+      return;
+    }
     if (auth.status === 'signedOut') {
       // Splash and Login already take a pending link to customer sign-in.
       const route = navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : 'Splash';
       if (route === 'Splash' || route === 'Login') return;
-      if (!(await loadPendingDeferredLink())) return;
+      if (!pending) return;
       await setPreAuthChoice('customer').catch(() => {});
       navigationRef.navigate('Login', { allowSkip: true, intentRole: 'customer' });
       return;
     }
     if (auth.status !== 'signedIn') return;
     if (auth.activeRole === 'vendor') {
-      if (switchingRole.current || !(await loadPendingDeferredLink())) return;
+      if (switchingRole.current || !pending) return;
       switchingRole.current = true;
       // The role change re-runs the effect below, which opens the product
       // once the customer tabs are mounted.
@@ -75,7 +113,7 @@ function NavigationTree() {
     // New accounts land on "Almost there" first; that screen opens the
     // product itself once the profile is saved.
     if (auth.isGuest || auth.initialAppRoute === 'home') void openPendingDeferredProduct();
-  }, [setActiveRole, setPreAuthChoice]);
+  }, [setActiveRole, setPreAuthChoice, handlePendingInvoice]);
 
   useEffect(() => {
     void handlePendingProduct();
@@ -197,6 +235,8 @@ function NavigationTree() {
             "Explore",
             "Wallet",
             "Products",
+            "Invoice",
+            "InvoiceHub",
             // 'home',
             // 'profile-main',
             // 'chat-list',

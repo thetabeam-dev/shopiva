@@ -17,7 +17,7 @@ export function HomeStackCartFab() {
     <Pressable
       onPress={() => {
         if (loggedIn) {
-          // navigation.navigate('Cart');
+          navigation.navigate('Cart');
         } else {
           void signOut();
         }
@@ -46,7 +46,7 @@ export function HomeStackCartIconButton({
     <Pressable
       onPress={() => {
         if (loggedIn) {
-          // navigation.navigate('Cart');
+          navigation.navigate('Cart');
         } else {
           void signOut();
         }
@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
     zIndex: 3,
     width: 48,
     height: 48,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: 'rgba(255,255,255,0.92)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
   loginBtn: {
     minHeight: 32,
     paddingHorizontal: 12,
-    borderRadius: 10,
+    borderRadius: 7,
     backgroundColor: '#00926e',
   },
   loginText: {

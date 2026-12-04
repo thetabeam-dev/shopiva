@@ -2,7 +2,7 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useCallback, useEffect, useRef } from "react";
 import { AppState, Dimensions, Image, StyleSheet, Text, View } from "react-native";
 import { useAuth } from "../hooks/useAuth";
-import { loadPendingDeferredLink } from "../auth/deferredLink";
+import { invoiceFromLink, loadPendingDeferredLink } from "../auth/deferredLink";
 
 const w = Dimensions.get("screen").width;
 const h = Dimensions.get("screen").height;
@@ -15,12 +15,16 @@ export function SplashScreen() {
     const { setPreAuthChoice } = useAuth();
     const continued = useRef(false);
     const timerDone = useRef(false);
-    /** @type {React.MutableRefObject<null | 'customer' | 'default'>} */
+    /** @type {React.MutableRefObject<null | 'customer' | 'vendor' | 'default'>} */
     const destination = useRef(null);
 
     const replaceToDestination = useCallback(() => {
         if (destination.current === 'customer') {
             navigation.replace("Login", { allowSkip: true, intentRole: 'customer' });
+            return;
+        }
+        if (destination.current === 'vendor') {
+            navigation.replace("Login", { allowSkip: false, intentRole: 'vendor' });
             return;
         }
         navigation.replace("AuthPurpose");
@@ -43,8 +47,13 @@ export function SplashScreen() {
             .then(async (link) => {
                 if (cancelled) return;
                 if (link) {
-                    await setPreAuthChoice('customer').catch(() => {});
-                    destination.current = 'customer';
+                    if (invoiceFromLink(link)) {
+                        await setPreAuthChoice('vendor').catch(() => {});
+                        destination.current = 'vendor';
+                    } else {
+                        await setPreAuthChoice('customer').catch(() => {});
+                        destination.current = 'customer';
+                    }
                 } else {
                     destination.current = 'default';
                 }
