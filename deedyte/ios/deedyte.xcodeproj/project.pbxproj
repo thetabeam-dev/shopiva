@@ -10,12 +10,12 @@
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		2C06A3D92FCF38B50065F505 /* activity.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 2C06A3D82FCF38B50065F505 /* activity.mp3 */; };
 		2C102A92300BE212009BF710 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 2C102A91300BE212009BF710 /* GoogleService-Info.plist */; };
-		A1B2C3D42F00000300EXPLIST /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F00000400EXPLIST /* Expo.plist */; };
 		4A2CBF821872F13FED737BB2 /* Pods_deedyte.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 90F66D6D329667703FA83B31 /* Pods_deedyte.framework */; };
 		5709877CE1AD0C8C4C92B1FC /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA09C846F5E2EE298B7C059 /* ExpoModulesProvider.swift */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		A1B2C3D42F00000100SCENE01 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F00000200SCENE01 /* SceneDelegate.swift */; };
+		A1B2C3D42F00000300EXPLIST /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F00000400EXPLIST /* Expo.plist */; };
 		ECDA29A5770B239B02CCACE2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
@@ -365,7 +365,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.8.9;
+				MARKETING_VERSION = 1.9.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -405,7 +405,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.8.9;
+				MARKETING_VERSION = 1.9.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
