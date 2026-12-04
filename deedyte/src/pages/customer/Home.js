@@ -137,6 +137,24 @@ function locationLabel(user) {
   return 'Nigeria';
 }
 
+/** First name + abbreviated last name, e.g. "Fabian A." */
+function shortHeaderName(user) {
+  const raw = user?.raw && typeof user.raw === 'object' ? user.raw : null;
+  let first = String(raw?.fname ?? '').trim();
+  let last = String(raw?.lname ?? '').trim();
+
+  if (!first) {
+    const full = String(user?.profileName || user?.displayName || '').trim();
+    const parts = full.split(/\s+/).filter(Boolean);
+    first = parts[0] || '';
+    if (!last && parts.length > 1) last = parts[parts.length - 1];
+  }
+
+  if (!first) return 'Guest';
+  if (!last) return first;
+  return `${first} ${last.charAt(0).toUpperCase()}.`;
+}
+
 export default function HomeScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
@@ -493,11 +511,11 @@ export default function HomeScreen() {
             <Image source={{ uri: user.avatarUrl }} style={styles.avatar} />
           ) : (
             <View style={[styles.avatar, styles.avatarFallback]}>
-              <Icon name="person" size={22} color="#00926E" />
+              <Icon name="person" size={18} color="#00926E" />
             </View>
           )}
           <View style={styles.identityText}>
-            <Text style={styles.name} numberOfLines={1}>{user?.displayName || 'Guest'}</Text>
+            <Text style={styles.name} numberOfLines={1}>{shortHeaderName(user)}</Text>
             <Text style={styles.place} numberOfLines={1} ellipsizeMode="tail">{locationLabel(user)}</Text>
           </View>
         </View>
@@ -526,11 +544,12 @@ export default function HomeScreen() {
             accessibilityRole="button"
             accessibilityLabel="Search products"
           >
-            <Icon name="search-outline" size={22} color="#111111" />
+            <Icon name="search-outline" size={18} color="#111111" />
           </TouchableOpacity>
           <NotificationBell
             onPress={() => navigation.navigate('Notifications')}
             style={styles.bell}
+            iconSize={18}
           />
         </View>
       </View>
@@ -922,19 +941,29 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#F5F5F5' },
   scroll: { flex: 1, backgroundColor: '#F5F5F5' },
   header: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 0,
     backgroundColor: '#FFFFFF',
   },
-  identity: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, marginRight: 16, minWidth: 0 },
-  identityText: { flex: 1, minWidth: 0, maxWidth: '72%' },
-  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#F2F2F2' },
+  identity: {
+    flexGrow: 0,
+    flexShrink: 1,
+    flexBasis: 'auto',
+    maxWidth: '34%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minWidth: 0,
+  },
+  identityText: { flexShrink: 1, minWidth: 0 },
+  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#F2F2F2', flexShrink: 0 },
   avatarFallback: { alignItems: 'center', justifyContent: 'center' },
-  name: { fontSize: 18, fontWeight: '700', color: '#111111' },
-  place: { marginTop: 2, fontSize: 14, color: '#8A8A8A' },
+  name: { fontSize: 14, fontWeight: '700', color: '#111111' },
+  place: { marginTop: 1, fontSize: 11, color: '#8A8A8A' },
   searchRow: {
     marginTop: 12,
     marginHorizontal: 16,
@@ -964,7 +993,7 @@ const styles = StyleSheet.create({
     color: '#111111',
     paddingVertical: 0,
   },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
   sortBtn: {
     width: 36,
     height: 36,
@@ -1070,9 +1099,9 @@ const styles = StyleSheet.create({
   },
   applyText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   bell: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#F4F4F4',
     alignItems: 'center',
     justifyContent: 'center',
