@@ -12,7 +12,7 @@ export const COMMERCE_KIND_OPTIONS = Object.freeze([
   {
     key: COMMERCE_KIND_EDIBLE,
     label: 'Edibles',
-    description: 'Food, drinks, groceries, and meals',
+    description: 'Bakery & Confectionary',
     icon: 'restaurant-outline',
   },
   {
@@ -136,7 +136,7 @@ export function commerceKindOption(kind) {
  * @param {CommerceKind} kind
  */
 export function commerceKindLabel(kind) {
-  return commerceKindOption(kind).label;
+  return commerceKindOption(kind)?.label ?? 'Bakery & Confectionary';
 }
 
 /**

@@ -1,4 +1,5 @@
 import { db } from "../../config/database.js";
+import { hasDeviceTokens } from "../userDeviceTokens.js";
 import { chatModel } from "../../models/chat.js";
 import type { ChatRoomRecord } from "../../models/chat.js";
 import { paystack } from "../paystack.js";
@@ -90,8 +91,8 @@ async function notifyVendorOfUnpaidOrder(
       `SELECT devicetoken, email, fname FROM users WHERE id = $1`,
       [vendorId],
     );
-    const token = String(rows[0]?.devicetoken ?? "").trim();
-    if (token) {
+    const token = rows[0]?.devicetoken;
+    if (hasDeviceTokens(token)) {
       await sendFcmForActivities(token, title, message, null, {
         type: "order",
         order_id: sourceId,
@@ -259,8 +260,8 @@ export async function notifyVendorOfPurchase(
         `SELECT devicetoken FROM users WHERE id = $1`,
         [vendorId],
       );
-      const token = String(rows[0]?.devicetoken ?? "").trim();
-      if (token) {
+      const token = rows[0]?.devicetoken;
+      if (hasDeviceTokens(token)) {
         let itemCount = summary?.itemCount;
         let total = summary?.total;
         if (itemCount == null || total == null) {
@@ -311,8 +312,8 @@ async function notifyChatRecipient(
       `SELECT devicetoken FROM users WHERE id = $1`,
       [userId],
     );
-    const token = String(rows[0]?.devicetoken ?? "").trim();
-    if (!token) return;
+    const token = rows[0]?.devicetoken;
+    if (!hasDeviceTokens(token)) return;
     await sendFcmForActivities(
       token,
       "New Chat Started",

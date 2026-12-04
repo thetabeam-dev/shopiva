@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   ActivityIndicator,
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -14,80 +15,117 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatNaira } from '../../utils/formatNaira';
 import { ProductCardMedia } from '../../components/ProductCardMedia';
-import { deleteBuyerCartLine, fetchBuyerCart, fetchBuyerCartProductShopId, patchBuyerCartLine } from '../../api/buyer';
+import {
+  getAllVendorOrders,
+  lineTotal,
+} from '../../utils/vendorOrderCart';
 
 const BG = '#F8F8F8';
 const TEAL = '#00926e';
 const BORDER = '#E0E0E0';
 const SUB = '#757575';
 
-/** @typedef {{ id: string; cartItemId: number; inventoryId?: number; productId?: number; title: string; image: string; size: string; colorHex: string; unitPrice: number; qty: number }} CartLine */
+/**
+ * @typedef {{
+ *   shopId: number;
+ *   shopName: string;
+ *   shopLogo: string;
+ *   itemCount: number;
+ *   subtotal: number;
+ *   previewImages: string[];
+ *   lines: import('../../utils/vendorOrderCart').VendorOrderLine[];
+ * }} VendorCartGroup
+ */
 
-/** Compact total in header bar (e.g. ₦18.2k). */
-function formatNairaTotalBar(n) {
-  if (n >= 1000) {
-    const k = n / 1000;
-    const s = k >= 10 ? k.toFixed(0) : k.toFixed(1);
-    return `₦${s.replace(/\.0$/, '')}k`;
+/**
+ * @param {import('../../utils/vendorOrderCart').VendorOrderLine[]} lines
+ * @returns {VendorCartGroup[]}
+ */
+function groupByShop(lines) {
+  /** @type {Map<number, VendorCartGroup>} */
+  const map = new Map();
+  for (const line of lines) {
+    const shopId = Number(line?.shopId) || 0;
+    if (!(shopId > 0)) continue;
+    const existing = map.get(shopId);
+    const image = String(line?.image ?? '').trim();
+    if (existing) {
+      existing.lines.push(line);
+      existing.itemCount += Math.max(1, Number(line?.qty) || 1);
+      existing.subtotal += lineTotal(line);
+      if (image && existing.previewImages.length < 3) {
+        existing.previewImages.push(image);
+      }
+      if (!existing.shopLogo) {
+        existing.shopLogo = String(line?.shopLogo ?? '').trim();
+      }
+      if (!existing.shopName || existing.shopName === 'Vendor') {
+        existing.shopName = String(line?.shopName ?? 'Vendor').trim() || 'Vendor';
+      }
+    } else {
+      map.set(shopId, {
+        shopId,
+        shopName: String(line?.shopName ?? 'Vendor').trim() || 'Vendor',
+        shopLogo: String(line?.shopLogo ?? '').trim(),
+        itemCount: Math.max(1, Number(line?.qty) || 1),
+        subtotal: lineTotal(line),
+        previewImages: image ? [image] : [],
+        lines: [line],
+      });
+    }
   }
-  return formatNaira(n);
+  return Array.from(map.values()).sort((a, b) => b.subtotal - a.subtotal);
 }
 
-function CartLineCard({
-  item,
-  onInc,
-  onDec,
-  onRemove,
-}) {
-  const lineTotal = item.unitPrice * item.qty;
-
+/**
+ * @param {{
+ *   group: VendorCartGroup;
+ *   onPress: () => void;
+ * }} props
+ */
+function VendorCartCard({ group, onPress }) {
+  const letter = group.shopName.charAt(0).toUpperCase() || 'V';
   return (
-    <View style={styles.card}>
-      <Pressable
-        hitSlop={12}
-        onPress={onRemove}
-        style={styles.cardDelete}
-        accessibilityRole="button"
-        accessibilityLabel="Remove item"
-      >
-        <Icon name="trash-outline" size={20} color="#000000" />
-      </Pressable>
-
-      <ProductCardMedia uri={item.image} style={styles.cardImage} />
-
-      <View style={styles.cardBody}>
-        <Text style={styles.cardTitle} numberOfLines={2}>
-          {item.title}
-        </Text>
-        <View style={styles.attrRow}>
-          <Text style={styles.attrText}>
-            Size {item.size} <Text style={styles.attrSep}>|</Text> Colour{' '}
-          </Text>
-          <View style={[styles.colorDot, { backgroundColor: item.colorHex }]} />
+    <Pressable
+      style={styles.card}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${group.shopName} vendor cart, ${group.itemCount} items`}
+    >
+      <View style={styles.cardTop}>
+        <View style={styles.shopAvatar}>
+          {group.shopLogo ? (
+            <Image source={{ uri: group.shopLogo }} style={styles.shopAvatarImage} />
+          ) : (
+            <Text style={styles.shopAvatarLetter}>{letter}</Text>
+          )}
         </View>
-        <Text style={styles.cardPrice}>{formatNaira(lineTotal)}</Text>
+        <View style={styles.cardMeta}>
+          <Text style={styles.shopName} numberOfLines={1}>
+            {group.shopName}
+          </Text>
+          <Text style={styles.itemCount}>
+            {group.itemCount} item{group.itemCount === 1 ? '' : 's'}
+          </Text>
+        </View>
+        <Icon name="chevron-forward" size={20} color="#9E9E9E" />
       </View>
 
-      <View style={styles.qtyWrap}>
-        <Pressable
-          onPress={onDec}
-          style={styles.qtyBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Decrease quantity"
-        >
-          <Icon name="remove" size={18} color="#000000" />
-        </Pressable>
-        <Text style={styles.qtyVal}>{item.qty}</Text>
-        <Pressable
-          onPress={onInc}
-          style={styles.qtyBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Increase quantity"
-        >
-          <Icon name="add" size={18} color="#000000" />
-        </Pressable>
+      {group.previewImages.length > 0 ? (
+        <View style={styles.previewRow}>
+          {group.previewImages.map((uri, idx) => (
+            <View key={`${group.shopId}-${idx}`} style={styles.previewThumb}>
+              <ProductCardMedia uri={uri} style={styles.previewThumbMedia} />
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      <View style={styles.cardFooter}>
+        <Text style={styles.subtotalLabel}>Subtotal</Text>
+        <Text style={styles.subtotalValue}>{formatNaira(group.subtotal)}</Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -96,42 +134,22 @@ function CartLineCard({
  */
 export default function CartScreen({ navigation }) {
   const insets = useSafeAreaInsets();
-
-  const [lines, setLines] = useState(/** @type {CartLine[]} */ ([]));
-  const [cartLoading, setCartLoading] = useState(true);
-  const [loading, setLoading] = useState(false);
+  const [groups, setGroups] = useState(/** @type {VendorCartGroup[]} */ ([]));
+  const [loading, setLoading] = useState(true);
 
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      setLoading(false);
       (async () => {
-        setCartLoading(true);
+        setLoading(true);
         try {
-          const { lines: raw } = await fetchBuyerCart();
+          const lines = await getAllVendorOrders();
           if (cancelled) return;
-            const mapped = (Array.isArray(raw) ? raw : []).map((l) => {
-            const row = /** @type {Record<string, unknown>} */ (l);
-            const inventoryIdNum = Number(row.inventoryId ?? row.inventory_id);
-            const productIdNum = Number(row.productId ?? row.product_id);
-            return {
-              id: String(row.id ?? ''),
-              cartItemId: Number(row.cartItemId),
-              inventoryId: Number.isFinite(inventoryIdNum) && inventoryIdNum > 0 ? inventoryIdNum : undefined,
-              productId: Number.isFinite(productIdNum) && productIdNum > 0 ? productIdNum : undefined,
-              title: String(row.title ?? 'Item'),
-              image: String(row.image ?? '').trim(),
-              size: row.sku != null && String(row.sku).trim() ? String(row.sku) : '—',
-              colorHex: '#9E9E9E',
-              unitPrice: Number(row.unitPrice) || 0,
-              qty: Number(row.qty) || 1,
-            };
-          });
-          setLines(mapped);
+          setGroups(groupByShop(Array.isArray(lines) ? lines : []));
         } catch {
-          if (!cancelled) setLines([]);
+          if (!cancelled) setGroups([]);
         } finally {
-          if (!cancelled) setCartLoading(false);
+          if (!cancelled) setLoading(false);
         }
       })();
       return () => {
@@ -140,159 +158,67 @@ export default function CartScreen({ navigation }) {
     }, []),
   );
 
-  const total = useMemo(
-    () => lines.reduce((s, l) => s + l.unitPrice * l.qty, 0),
-    [lines],
+  const totalItems = useMemo(
+    () => groups.reduce((sum, g) => sum + g.itemCount, 0),
+    [groups],
   );
 
-  const bump = useCallback(async (id, delta) => {
-    const line = lines.find((l) => l.id === id);
-    if (!line || !Number.isFinite(line.cartItemId)) return;
-    const nextQty = Math.min(99, Math.max(1, line.qty + delta));
-    try {
-      const updated = await patchBuyerCartLine(line.cartItemId, nextQty);
-      const nextUnit = Number(updated?.unit_price);
-      setLines((prev) => prev.map((l) => (
-        l.id !== id
-          ? l
-          : { ...l, qty: nextQty, unitPrice: Number.isFinite(nextUnit) ? nextUnit : l.unitPrice }
-      )));
-    } catch {
-      /* keep server qty on failure */
-    }
-  }, [lines]);
-
-  const remove = useCallback(async (id) => {
-    const line = lines.find((l) => l.id === id);
-    if (line && Number.isFinite(line.cartItemId)) {
-      try {
-        await deleteBuyerCartLine(line.cartItemId);
-      } catch {
-        /* still remove locally */
-      }
-    }
-    setLines((prev) => prev.filter((l) => l.id !== id));
-  }, [lines]);
-
-  const showBack =
-    navigation.canGoBack() ||
-    Boolean(navigation.getParent()?.canGoBack?.());
-
-  const onHeaderBack = useCallback(() => {
-    if (navigation.canGoBack()) {
-      navigation.goBack();
-      return;
-    }
-    const parent = navigation.getParent();
-    if (parent?.canGoBack?.()) {
-      parent.goBack();
-      return;
-    }
-    navigation.navigate('home');
-  }, [navigation]);
+  const openVendorCart = useCallback(
+    (group) => {
+      navigation.navigate('Vendor-order', {
+        shopId: group.shopId,
+        shopName: group.shopName,
+        vendor: {
+          id: group.shopId,
+          name: group.shopName,
+          logo: group.shopLogo || undefined,
+        },
+      });
+    },
+    [navigation],
+  );
 
   return (
-    <View style={[styles.root, { paddingTop: 0 }]}>
+    <View style={styles.root}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-
-      {
-        loading &&  
-        <View style={{
-          height: "100%",
-          width: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center" 
-        }}>
-          <ActivityIndicator size={"large"} color={"green"} />
-        </View>
-      }
-      
-
-      {!loading && 
-        <>
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={[
-              styles.scrollContent,
-              { paddingBottom: insets.bottom + 130 },
-            ]}
-            showsVerticalScrollIndicator={false}
-          >
-            {cartLoading ? (
-              <View style={styles.empty}>
-                <Text style={styles.emptyHint}>Loading your cart…</Text>
-              </View>
-            ) : lines.length === 0 ? (
-              <View style={styles.empty}>
-                <Icon name="cart-outline" size={56} color="#000000" />
-                <Text style={styles.emptyTitle}>Your cart is empty</Text>
-                <Text style={styles.emptyHint}>Browse vendors and add items to continue.</Text>
-              </View>
-            ) : (
-              lines.map((item) => (
-                <CartLineCard
-                  key={item.id}
-                  item={item}
-                  onInc={() => bump(item.id, 1)}
-                  onDec={() => bump(item.id, -1)}
-                  onRemove={() => remove(item.id)}
-                />
-              ))
-            )}
-          </ScrollView>
-
-          {lines.length > 0 ? (
-            <View style={[styles.checkoutBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-              <View>
-                <Text style={styles.totalLabel}>Total Price</Text>
-                <Text style={styles.totalValue}>{formatNairaTotalBar(total)}</Text>
-              </View>
-              <Pressable
-                style={styles.checkoutBtn}
-                onPress={async() => {
-                    setLoading(true);
-                    try {
-                      const list = await Promise.all(lines.map(async (l) => {
-                        let shop_id = null;
-                        try {
-                          const res = await fetchBuyerCartProductShopId(l.productId);
-                          shop_id = res && typeof res === 'object' ? res.shop_id : null;
-                        } catch {
-                          shop_id = null;
-                        }
-                        return {
-                          key: l.id,
-                          cartItemId: l.cartItemId,
-                          inventoryId: l.inventoryId,
-                          productId: l.productId,
-                          title: l.title,
-                          image: l.image,
-                          unitPrice: l.unitPrice,
-                          qty: l.qty,
-                          shop_id,
-                          variantLabel: l.size && l.size !== '—' ? l.size : '',
-                        };
-                      }));
-                      navigation.navigate('Cart-checkout', {
-                        checkoutSource: 'cart',
-                        checkoutLines: list,
-                      });
-                    } finally {
-                      setLoading(false);
-                    }
-                  }
-                }
-                accessibilityRole="button"
-                accessibilityLabel="Go to checkout"
-              >
-                <Text style={styles.checkoutBtnText}>Go To Checkout</Text>
-                <Icon name="arrow-forward" size={20} color="#000000" />
-              </Pressable>
-            </View>
-          ) : null}
-        </>
-      }
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + 24 },
+          !loading && groups.length === 0 ? styles.scrollEmpty : null,
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {loading ? (
+          <View style={styles.empty}>
+            <ActivityIndicator size="large" color={TEAL} />
+            <Text style={styles.emptyHint}>Loading vendor carts…</Text>
+          </View>
+        ) : groups.length === 0 ? (
+          <View style={styles.empty}>
+            <Icon name="cart-outline" size={56} color="#000000" />
+            <Text style={styles.emptyTitle}>No vendor carts yet</Text>
+            <Text style={styles.emptyHint}>
+              Add items from a shop to start a vendor cart. Each shop has its own cart.
+            </Text>
+          </View>
+        ) : (
+          <>
+            <Text style={styles.lead}>
+              {groups.length} vendor cart{groups.length === 1 ? '' : 's'} · {totalItems} item
+              {totalItems === 1 ? '' : 's'}
+            </Text>
+            {groups.map((group) => (
+              <VendorCartCard
+                key={String(group.shopId)}
+                group={group}
+                onPress={() => openVendorCart(group)}
+              />
+            ))}
+          </>
+        )}
+      </ScrollView>
     </View>
   );
 }
@@ -302,55 +228,31 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: BG,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 52,
-    paddingHorizontal: 8,
-    backgroundColor: '#FFF',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: BORDER,
-  },
-  headerSide: {
-    width: 44,
-    justifyContent: 'center',
-  },
-  headerSideRight: {
-    alignItems: 'flex-end',
-  },
-  headerCenter: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#111',
-  },
-  headerIconBtn: {
-    width: 44,
-    height: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 12,
     paddingTop: 16,
+  },
+  scrollEmpty: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
+  lead: {
+    fontSize: 13,
+    color: SUB,
+    marginBottom: 12,
+    paddingHorizontal: 4,
   },
   card: {
     marginBottom: 14,
-    flexDirection: 'row',
-    alignItems: 'stretch',
     backgroundColor: '#FFF',
     borderRadius: 7,
     borderWidth: 1,
     borderColor: BORDER,
-    padding: 12,
-    paddingRight: 10,
+    padding: 14,
+    overflow: 'hidden',
     ...Platform.select({
       ios: {
         shadowColor: '#000',
@@ -361,133 +263,78 @@ const styles = StyleSheet.create({
       android: { elevation: 2 },
     }),
   },
-  cardDelete: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    zIndex: 2,
-    padding: 4,
+  cardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  cardImage: {
-    width: 88,
-    height: 88,
-    borderRadius: 7,
-    backgroundColor: '#EEE',
-  },
-  cardImagePh: {
+  shopAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#E8F5F1',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
-  cardBody: {
+  shopAvatarImage: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+  },
+  shopAvatarLetter: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: TEAL,
+  },
+  cardMeta: {
     flex: 1,
     marginLeft: 12,
-    marginRight: 36,
-    justifyContent: 'center',
-    minHeight: 88,
+    marginRight: 8,
   },
-  cardTitle: {
+  shopName: {
     fontSize: 16,
     fontWeight: '700',
     color: '#111',
-    marginBottom: 6,
   },
-  attrRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    marginBottom: 8,
-  },
-  attrText: {
+  itemCount: {
+    marginTop: 2,
     fontSize: 13,
     color: SUB,
   },
-  attrSep: {
-    color: BORDER,
-    marginHorizontal: 4,
-  },
-  colorDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 1,
-    borderColor: '#DDD',
-  },
-  cardPrice: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#111',
-  },
-  qtyWrap: {
-    position: 'absolute',
-    right: 10,
-    bottom: 10,
+  previewRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    gap: 8,
+    marginTop: 12,
   },
-  qtyBtn: {
-    width: 32,
-    height: 32,
+  previewThumb: {
+    width: 56,
+    height: 56,
     borderRadius: 7,
-    backgroundColor: '#EFEFEF',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: '#EEE',
+    overflow: 'hidden',
   },
-  qtyVal: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#111',
-    minWidth: 22,
-    textAlign: 'center',
+  previewThumbMedia: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 7,
   },
-  checkoutBar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+  cardFooter: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: BORDER,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    backgroundColor: '#FFF',
-    borderTopLeftRadius: 7,
-    borderTopRightRadius: 7,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: BORDER,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: -2 },
-        shadowOpacity: 0.08,
-        shadowRadius: 8,
-      },
-      android: { elevation: 12 },
-    }),
   },
-  totalLabel: {
-    fontSize: 12,
+  subtotalLabel: {
+    fontSize: 13,
     color: SUB,
-    marginBottom: 4,
   },
-  totalValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#111',
-  },
-  checkoutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: TEAL,
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderRadius: 7,
-  },
-  checkoutBtnText: {
-    color: '#FFF',
-    fontSize: 15,
+  subtotalValue: {
+    fontSize: 16,
     fontWeight: '700',
+    color: '#111',
   },
   empty: {
     alignItems: 'center',

@@ -3,6 +3,7 @@ import { db } from "../config/database.js";
 import { chatModel, type ParticipantRole } from "../models/chat.js";
 import { createAndEmitNotification, appRoleToNotificationRole } from "../services/notifications.js";
 import { sendFcmForActivities } from "../services/firebaseConfig.js";
+import { hasDeviceTokens } from "../services/userDeviceTokens.js";
 import { MODERATION_CONFIG } from "../utils/moderationConfig.js";
 import {
   getSessionModerationStrikes,
@@ -210,8 +211,8 @@ export async function handleCreateRoom(
       `SELECT devicetoken FROM users WHERE id = $1`,
       [recipient_id],
     );
-    const token = String(rows[0]?.devicetoken ?? "").trim();
-    if (!token) return;
+    const token = rows[0]?.devicetoken;
+    if (!hasDeviceTokens(token)) return;
     await sendFcmForActivities(
       token,
       "New Chat Started",
@@ -401,8 +402,8 @@ export async function handleCreateMessage(
       `SELECT devicetoken FROM users WHERE id = $1`,
       [uid],
     );
-    const token = String(tokenRows[0]?.devicetoken ?? "").trim();
-    if (token) {
+    const token = tokenRows[0]?.devicetoken;
+    if (hasDeviceTokens(token)) {
       // Unpaid invoice chats have no orders row yet — open the chat room, not Order detail.
       void sendFcmForActivities(token, senderName, `${contextName}: ${preview}`, null, {
         type: paidOrder ? "order" : "message",

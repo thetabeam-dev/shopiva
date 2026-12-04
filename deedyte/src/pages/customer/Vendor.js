@@ -22,6 +22,7 @@ import { useSelector } from 'react-redux';
 import RatingRow from '../../components/RatingRow';
 import { buildMvpCategoryFilters, formatMvpCategoryLabel } from '../../utils/mvpCategory';
 import { selectCategoryTree } from '../../../redux/categoriesSlice';
+import { selectCommerceKind } from '../../../redux/commerceKindSlice';
 import { getStorefrontProduct, getStorefrontProducts, getStorefrontShop } from '../../api/storefront';
 import { recordShopView } from '../../api/buyer';
 import { useAuth } from '../../hooks/useAuth';
@@ -31,6 +32,7 @@ import { ProductCardMedia } from '../../components/ProductCardMedia';
 import { normalizeStorefrontProductDetail } from '../../utils/storefrontProductNormalize';
 import { formatAttributeLabel } from '../../utils/storefrontProductDetail';
 import { parseShopId } from '../../utils/vendorDelivery';
+import { matchesCommerceKind } from '../../utils/commerceKind';
 import {
   getVendorOrder,
   orderSubtotal,
@@ -113,6 +115,7 @@ function mapStorefrontProductToTile(p, index) {
   const minPrice = Number(p.minPrice) || 0;
   const maxPrice = Number(p.maxPrice) || minPrice;
   const gender = String(p.gender ?? 'Male');
+  const category = String(p.category ?? '').trim().toLowerCase();
   const subCategory = String(p.subCategory ?? p.subcategory ?? 'general').toLowerCase();
   const type = String(p.type ?? subCategory).toLowerCase();
   const shop_id = String(p.shop_id ?? "");
@@ -127,6 +130,7 @@ function mapStorefrontProductToTile(p, index) {
     priceUsd: minPrice,
     currency: 'NGN',
     gender,
+    category,
     subCategory,
     type,
   };
@@ -292,6 +296,7 @@ export default function VendorShopScreen({ route, navigation }) {
   );
 
   const categoryTree = useSelector(selectCategoryTree);
+  const commerceKind = useSelector(selectCommerceKind);
 
   const { subCategories, typesBySubCategory, subTypePairs } = useMemo(
     () => buildMvpCategoryFilters(categoryTree, category),
@@ -425,8 +430,14 @@ export default function VendorShopScreen({ route, navigation }) {
     }, []),
   );
 
-  const products = apiProducts;
-  const displayedProducts = useMemo(() => applyProductFilters(products, filters), [products, filters]);
+  const products = useMemo(
+    () => apiProducts.filter((p) => matchesCommerceKind(p.category, commerceKind)),
+    [apiProducts, commerceKind],
+  );
+  const displayedProducts = useMemo(
+    () => applyProductFilters(products, filters),
+    [products, filters],
+  );
   const coverUri = typeof shopMeta.banner === 'string' ? shopMeta.banner.trim() : '';
   const logoUri = typeof shopMeta.logo === 'string' ? shopMeta.logo.trim() : '';
   const about = String(shopMeta.description ?? shopMeta.bio ?? shopMeta.about ?? '').trim();
@@ -699,7 +710,7 @@ export default function VendorShopScreen({ route, navigation }) {
           {about ? <Text style={styles.profileAbout}>{about}</Text> : null}
           {joinedLabel ? <Text style={styles.profileMeta}>Joined {joinedLabel}</Text> : null}
           <Text style={styles.profileCounts}>
-            <Text style={styles.profileCountStrong}>{apiProducts.length} products</Text>
+            <Text style={styles.profileCountStrong}>{products.length} products</Text>
             {'    '}
             {/* <Text style={styles.profileCountStrong}>{followerCount} followers</Text> */}
           </Text>
@@ -771,7 +782,13 @@ export default function VendorShopScreen({ route, navigation }) {
           ) : productsError ? (
             <Text style={styles.emptyFilter}>{productsError}</Text>
           ) : displayedProducts.length === 0 ? (
-            <Text style={styles.emptyFilter}>No products match these filters.</Text>
+            <Text style={styles.emptyFilter}>
+              {products.length === 0
+                ? commerceKind === 'edible'
+                  ? 'No edible products in this shop for your current selection.'
+                  : 'No non-edible products in this shop for your current selection.'
+                : 'No products match these filters.'}
+            </Text>
           ) : (
             <View style={styles.grid}>
               {displayedProducts.map((p) => (

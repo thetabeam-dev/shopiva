@@ -6,6 +6,7 @@ import { returnsTransformer as customerReturnsTransformer } from "../transformer
 import { notifyUser } from "../services/socketBroadcast.js";
 import { createAndEmitNotification, appRoleToNotificationRole } from "../services/notifications.js";
 import { sendFcmForActivities } from "../services/firebaseConfig.js";
+import { hasDeviceTokens } from "../services/userDeviceTokens.js";
 import { creditUserWallet } from "../models/wallet.js";
 import { syncOrderEscrowStatus } from "../models/escrow.js";
 import { nairaLabel, pushWalletFcm } from "../services/walletPush.js";
@@ -152,8 +153,8 @@ function emitReturnUpdateToUser(
             `SELECT devicetoken FROM users WHERE id = $1`,
             [id],
         );
-        const deviceToken = String(tokenRows[0]?.devicetoken ?? "").trim();
-        if (deviceToken) {
+        const deviceToken = tokenRows[0]?.devicetoken;
+        if (hasDeviceTokens(deviceToken)) {
             await sendFcmForActivities(
                 deviceToken,
                 "Return Update",

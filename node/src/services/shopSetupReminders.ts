@@ -1,6 +1,7 @@
 import { db } from "../config/database.js";
 import { sendNotificationEmail } from "./email.js";
 import { sendFcmForActivities } from "./firebaseConfig.js";
+import { hasDeviceTokens } from "./userDeviceTokens.js";
 import { createAndEmitNotification } from "./notifications.js";
 import {
   getShopSetupFaults,
@@ -155,8 +156,8 @@ export async function sendShopSetupReminders(): Promise<ShopSetupReminderResult>
         );
       }
 
-      const deviceToken = String(row.device_token ?? "").trim();
-      if (deviceToken) {
+      const deviceToken = row.device_token;
+      if (hasDeviceTokens(deviceToken)) {
         try {
           const fcmResult = await sendFcmForActivities(
             deviceToken,

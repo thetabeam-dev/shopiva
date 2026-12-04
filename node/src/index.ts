@@ -316,17 +316,12 @@ app.post("/update-fcm", async (req, res) => {
   console.log(req.body);
 
   const { fcm, u_id: user_id } = req.body;
-  const pool = await db();
   try {
-    const result = await pool.query(
-      `UPDATE users SET devicetoken = $1 WHERE id = $2
-       RETURNING *`,
-      [fcm, user_id],
-    );
-
-    res.status(201).json(result.rows[0]);
+    const { addUserDeviceToken } = await import("./services/userDeviceTokens.js");
+    const tokens = await addUserDeviceToken(Number(user_id), fcm);
+    res.status(201).json({ ok: true, deviceTokens: tokens });
   } catch (err) {
-    console.error("Error inserting notification:", err);
+    console.error("Error updating FCM tokens:", err);
     res.status(500).json({ error: "Server error" });
   }
 });
@@ -560,3 +555,5 @@ export const getIo = () => {
   if (!io) throw error("Socket is not available now");
   return io;
 };
+
+

@@ -6,6 +6,7 @@ import { ordersTransformer as customerOrdersTransformer } from "../transformers/
 import { notifyUser } from "../services/socketBroadcast.js";
 import { createAndEmitNotification, appRoleToNotificationRole } from "../services/notifications.js";
 import { sendFcmForActivities } from "../services/firebaseConfig.js";
+import { hasDeviceTokens } from "../services/userDeviceTokens.js";
 import { creditOrderPayoutToWallet, creditUserWallet } from "../models/wallet.js";
 import { GetShopOwnerByShopIdService } from "../services/business/shop.js";
 import { sendNotificationEmail } from "../services/email.js";
@@ -250,8 +251,8 @@ function emitOrderUpdateToUser(
       `SELECT devicetoken, email, fname FROM users WHERE id = $1`,
       [id],
     );
-    const deviceToken = String(tokenRows[0]?.devicetoken ?? "").trim();
-    if (deviceToken) {
+    const deviceToken = tokenRows[0]?.devicetoken;
+    if (hasDeviceTokens(deviceToken)) {
       await sendFcmForActivities(
         deviceToken,
         pushTitle,
@@ -1196,8 +1197,8 @@ async function notifyShopOfPayout(payout: { shop_id: unknown; order_id: unknown;
       `SELECT devicetoken, email, fname FROM users WHERE id = $1`,
       [vendorId],
     );
-    const token = String(rows[0]?.devicetoken ?? "").trim();
-    if (token) {
+    const token = rows[0]?.devicetoken;
+    if (hasDeviceTokens(token)) {
       await sendFcmForActivities(token, title, message, null, {
         type: "order",
         order_id: orderId,
@@ -1727,8 +1728,8 @@ export async function remindVendorsOfUnacceptedOrders(): Promise<void> {
         `SELECT devicetoken FROM users WHERE id = $1`,
         [vendorId],
       );
-      const deviceToken = String(token.rows[0]?.devicetoken ?? "").trim();
-      if (deviceToken) {
+      const deviceToken = token.rows[0]?.devicetoken;
+      if (hasDeviceTokens(deviceToken)) {
         await sendFcmForActivities(deviceToken, "Order waiting", message, null, {
           type: "order",
           order_id: order.id,
@@ -1864,8 +1865,8 @@ export async function expireUnacceptedOrders(): Promise<void> {
           `SELECT devicetoken FROM users WHERE id = $1`,
           [userId],
         );
-        const deviceToken = String(token.rows[0]?.devicetoken ?? "").trim();
-        if (deviceToken) {
+        const deviceToken = token.rows[0]?.devicetoken;
+        if (hasDeviceTokens(deviceToken)) {
           await sendFcmForActivities(deviceToken, "Order Update", message, null, {
             type: "order",
             order_id: order.id,

@@ -2,6 +2,7 @@ import admin from "firebase-admin";
 import dotenv from "dotenv";
 import { existsSync, readFileSync } from "fs";
 import { resolve } from "path";
+import { parseDeviceTokens } from "./userDeviceTokens.js";
 dotenv.config();
 
 function initFirebaseAdmin() {
@@ -137,31 +138,93 @@ function buildDisplayMessage(
   };
 }
 
+async function sendToTokens(
+  tokenOrTokens: unknown,
+  title: string,
+  body: string,
+  data: Record<string, string>,
+) {
+  const tokens = parseDeviceTokens(tokenOrTokens);
+  if (!tokens.length) {
+    return {
+      success: false as const,
+      error: "no device tokens",
+      responses: [] as string[],
+    };
+  }
+
+  const results = await Promise.all(
+    tokens.map(async (token) => {
+      try {
+        const response = await admin.messaging().send(
+          buildDisplayMessage(token, title, body, data),
+        );
+        return { success: true as const, response, token };
+      } catch (error: any) {
+        return {
+          success: false as const,
+          error: error?.message || error,
+          code: error?.code || error?.errorInfo?.code,
+          token,
+        };
+      }
+    }),
+  );
+
+  const successes = results.filter((r) => r.success);
+  const failures = results.filter((r) => !r.success);
+
+  if (successes.length) {
+    console.log(
+      `Successfully sent notification to ${successes.length}/${tokens.length} device(s)`,
+    );
+  }
+  if (failures.length) {
+    console.error(
+      `Failed FCM on ${failures.length}/${tokens.length} device(s):`,
+      failures.map((f) => ({ code: (f as { code?: string }).code, error: f.error })),
+    );
+  }
+
+  if (!successes.length) {
+    const first = failures[0] as { error?: unknown; code?: string };
+    return {
+      success: false as const,
+      error: first?.error ?? "Failed to send notification",
+      code: first?.code,
+      hint:
+        first?.code === "messaging/third-party-auth-error"
+          ? "FCM server auth is fine; this usually means missing/invalid APNs (.p8) for iOS or Web Push certificates in Firebase Console → Project settings → Cloud Messaging. Also confirm the device token belongs to project deedyte-f66b6."
+          : undefined,
+      responses: [] as string[],
+    };
+  }
+
+  return {
+    success: true as const,
+    response: successes.map((s) => s.response),
+    responses: successes.map((s) => s.response),
+    partialFailures: failures.length,
+  };
+}
+
+/** Send to one token or every stored FCM token for the user. */
 export async function sendFcmForActivities(
-  token: string,
+  tokenOrTokens: unknown,
   title: string,
   body: string,
   media: unknown,
   meta: Record<string, any>
 ) {
   try {
-    const message = buildDisplayMessage(
-      token,
+    return await sendToTokens(
+      tokenOrTokens,
       title,
       body,
       buildNavData(title, body, meta, {
         media: JSON.stringify(media ?? null),
-      })
+      }),
     );
-
-    const response = await admin.messaging().send(message);
-
-    console.log("Successfully sent notification:", response);
-
-    return {
-      success: true,
-      response,
-    };
   } catch (error: any) {
     console.error("Failed to send notification:", error);
     return {
@@ -177,7 +240,7 @@ export async function sendFcmForActivities(
 }
 
 export async function sendFcmForNewMssg(
-  token: string,
+  tokenOrTokens: unknown,
   title: string,
   body: string,
   meta: Record<string, any>
@@ -187,21 +250,12 @@ export async function sendFcmForNewMssg(
       type: "message",
       ...(meta && typeof meta === "object" ? meta : {}),
     };
-    const message = buildDisplayMessage(
-      token,
+    return await sendToTokens(
+      tokenOrTokens,
       title,
       body,
-      buildNavData(title, body, messageMeta)
+      buildNavData(title, body, messageMeta),
     );
-
-    const response = await admin.messaging().send(message);
-
-    console.log("Successfully sent notification:", response);
-
-    return {
-      success: true,
-      response,
-    };
   } catch (error: any) {
     console.error("Error sending notification:", error);
 

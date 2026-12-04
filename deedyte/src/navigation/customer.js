@@ -5,7 +5,7 @@ import { useSelector, useDispatch } from 'react-redux';
 import { HomeStackScreen } from '../stacks/customer/Home';
 import { ExploreStackScreen } from '../stacks/customer/Explore';
 import { ProfileStackScreen } from '../stacks/customer/Profile';
-// import { CartStackScreen } from '../stacks/customer/Cart';
+import { CartStackScreen } from '../stacks/customer/Cart';
 import { WalletStackScreen } from '../stacks/Wallet';
 import { ActivitiesStackScreen } from '../stacks/customer/Activities';
 import { ChatStackScreen } from '../stacks/customer/Chat';
@@ -86,6 +86,8 @@ export default function CustomerTab() {
               iconName = focused ? 'chatbubbles' : 'chatbubbles-outline';
             } else if (route.name === 'Invoice') {
               iconName = focused ? 'document-text' : 'document-text-outline';
+            } else if (route.name === 'Cart') {
+              iconName = focused ? 'cart' : 'cart-outline';
             } else if (route.name === 'Wallet') {
               iconName = focused ? 'wallet' : 'wallet-outline';
             } else if (route.name === 'Profile') {
@@ -103,13 +105,7 @@ export default function CustomerTab() {
       >
         <Tab.Screen name="Home" component={HomeStackScreen} />
         <Tab.Screen name="Explore" component={ExploreStackScreen} />
-        {isGuest ? null : (
-          <Tab.Screen
-            name="Chat"
-            component={ChatStackScreen}
-            options={{ tabBarBadge: chatBadge }}
-          />
-        )}
+        {isGuest ? null : <Tab.Screen name="Cart" component={CartStackScreen} />}
         {isGuest || !INVOICES_ENABLED ? null : (
           <Tab.Screen name="Invoice" component={CustomerInvoiceStackScreen} />
         )}
@@ -120,7 +116,13 @@ export default function CustomerTab() {
             options={{ tabBarBadge: activitiesBadge }}
           />
         )}
-        {/* {isGuest ? null : <Tab.Screen name="Cart" component={CartStackScreen} />} */}
+        {isGuest ? null : (
+          <Tab.Screen
+            name="Chat"
+            component={ChatStackScreen}
+            options={{ tabBarBadge: chatBadge }}
+          />
+        )}
         {isGuest ? null : <Tab.Screen name="Wallet" component={WalletStackScreen} />}
         <Tab.Screen name="Profile" component={ProfileStackScreen} />
       </Tab.Navigator>

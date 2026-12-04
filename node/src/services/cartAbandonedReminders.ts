@@ -1,6 +1,7 @@
 import { db } from "../config/database.js";
 import { sendNotificationEmail } from "./email.js";
 import { sendFcmForActivities } from "./firebaseConfig.js";
+import { hasDeviceTokens } from "./userDeviceTokens.js";
 
 const CART_REMINDER_LOCK_ID = 7_502_312;
 
@@ -77,10 +78,10 @@ export async function sendAbandonedCartReminders(): Promise<CartReminderResult> 
       }
 
       const { title, message } = buildCartReminder(Number(row.item_count));
-      const deviceToken = String(row.device_token ?? "").trim();
+      const deviceToken = row.device_token;
       const email = String(row.email ?? "").trim();
 
-      if (deviceToken) {
+      if (hasDeviceTokens(deviceToken)) {
         try {
           const fcmResult = await sendFcmForActivities(
             deviceToken,

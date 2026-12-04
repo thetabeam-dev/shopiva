@@ -1,6 +1,7 @@
 import { db } from "../config/database.js";
 import { createAndEmitNotification } from "./notifications.js";
 import { sendFcmForActivities } from "./firebaseConfig.js";
+import { hasDeviceTokens } from "./userDeviceTokens.js";
 import { sendNotificationEmail } from "./email.js";
 
 export type InvoiceStatus =
@@ -409,8 +410,8 @@ export async function issueInvoiceFromRequest(input: {
       fname: string | null;
     }>(`SELECT devicetoken, email, fname FROM users WHERE id = $1`, [invoice.customer_id]);
 
-    const token = String(userRows[0]?.devicetoken ?? "").trim();
-    if (token) {
+    const token = userRows[0]?.devicetoken;
+    if (hasDeviceTokens(token)) {
       await sendFcmForActivities(token, title, message, null, {
         type: "invoice",
         invoice_id: invoice.id,

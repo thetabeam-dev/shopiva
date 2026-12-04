@@ -3,6 +3,7 @@ import type { AuthRequest } from "../../middleware/auth.js";
 import {
   clearVendorOrder,
   deleteVendorOrderLine,
+  listAllVendorOrderLines,
   listVendorOrderLines,
   mapVendorOrderLine,
   setVendorOrderLineQuantity,
@@ -27,11 +28,10 @@ export async function GetVendorOrderController(req: AuthRequest, res: Response):
       return;
     }
     const shopId = shopIdFrom(req);
-    if (!(shopId > 0)) {
-      res.status(400).json({ error: "shopId is required" });
-      return;
-    }
-    const rows = await listVendorOrderLines(userId, shopId);
+    const rows =
+      shopId > 0
+        ? await listVendorOrderLines(userId, shopId)
+        : await listAllVendorOrderLines(userId);
     res.status(200).json({ lines: rows.map(mapVendorOrderLine) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
