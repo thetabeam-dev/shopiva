@@ -506,7 +506,13 @@ export default function HomeScreen() {
   return (
     <View style={styles.screen}>
       <View style={[styles.header, { paddingTop: Platform.OS === "ios" ? 10 : 40 }]}>
-        <View style={styles.identity}>
+        <TouchableOpacity
+          style={styles.identity}
+          onPress={() => navigation.navigate('Profile')}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel="Open profile"
+        >
           {user?.avatarUrl ? (
             <Image source={{ uri: user.avatarUrl }} style={styles.avatar} />
           ) : (
@@ -518,7 +524,7 @@ export default function HomeScreen() {
             <Text style={styles.name} numberOfLines={1}>{shortHeaderName(user)}</Text>
             <Text style={styles.place} numberOfLines={1} ellipsizeMode="tail">{locationLabel(user)}</Text>
           </View>
-        </View>
+        </TouchableOpacity>
         <View style={styles.headerActions}>
           <TouchableOpacity
             style={styles.kindHeaderBtn}

@@ -64,7 +64,7 @@ export default function ActivitiesScreen({ navigation }) {
   }, [navigation]);
 
   return (
-    <View style={[styles.root, { paddingTop: 15 }]}>
+    <View style={[styles.root, { paddingTop: 10 }]}>
       
       <ScrollView
         contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
