@@ -24,13 +24,13 @@ import { buildSearchAppearanceSchema } from "../lib/organizationSchema";
 export async function generateMetadata() {
   const imageUrl = ORGANIZATION_LOGO;
   const title =
-    "DeeDyte Nigeria | Making Commerce Safe For Everyone";
+    "DeeDyte | Making Commerce Safe For Everyone";
   const description =
     "DeeDyte is revolutionising e-commerce in Nigeria by making buying and selling safe for everyone. Discover products, connect with trusted vendors, and enjoy a more secure shopping experience.";
 
   return {
     metadataBase: new URL("https://www.deedyte.com"),
-    applicationName: "DeeDyte Nigeria",
+    applicationName: "DeeDyte",
     title,
     description,
     robots: { index: true, follow: true },
@@ -45,7 +45,7 @@ export async function generateMetadata() {
       title,
       description,
       url: "https://www.deedyte.com",
-      siteName: "DeeDyte Nigeria",
+      siteName: "DeeDyte",
       locale: "en_NG",
       type: "website",
       images: [{ url: imageUrl, width: 1200, height: 630 }],
