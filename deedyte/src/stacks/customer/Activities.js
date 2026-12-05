@@ -15,6 +15,7 @@ import ShopReviewScreen from '../../pages/ShopReview';
 import PendingReviewsScreen from '../../pages/PendingReviews';
 import ChatRoomScreen from '../../pages/ChatRoom';
 import DisputeActionScreen from '../../pages/DisputeAction';
+import CheckoutWalletTopUpScreen from '../../pages/customer/CheckoutWalletTopUp';
 const ActivitiesStack = createNativeStackNavigator();
 const activityOptions = {
   headerShown: true,
@@ -97,6 +98,11 @@ export function ActivitiesStackScreen() {
       <ActivitiesStack.Screen name="Orders" component={OrderListScreen} options={orderOpt} />
       <ActivitiesStack.Screen name="Order-detail" component={OrderDetailScreen} options={orderDetailOpt}  />
       <ActivitiesStack.Screen name="Order-list" component={OrderDetailScreen} options={orderOpt} />
+      <ActivitiesStack.Screen
+        name="Checkout-wallet-topup"
+        component={CheckoutWalletTopUpScreen}
+        options={{ headerShown: true, title: 'Top up to pay', headerBackVisible: true, headerShadowVisible: false }}
+      />
       <ActivitiesStack.Screen name="Order-action" component={OrderActionScreen} options={orderStatusUpdateOpt} />
       
       <ActivitiesStack.Screen name="Inbox" component={ChatRoomScreen} options={inboxOpt} />

@@ -25,9 +25,9 @@ import { Dropdown } from 'react-native-element-dropdown';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { usePaystack } from 'react-native-paystack-webview';
 import { useProfile } from '../context/ProfileContext';
 import { payAcceptedOrder } from '../api/buyer';
+import { fetchWallet } from '../api/user';
 import { formatNaira } from '../utils/formatNaira';
 import { formatShippingAddress } from '../utils/shippingAddress';
 import { ProductCardMedia } from '../components/ProductCardMedia';
@@ -496,7 +496,6 @@ export default function OrderDetailScreen() {
     orderInfo?.order?.id ?? orderInfo?.order?.order_id ?? orderIdParam,
   );
   const dispatch = useDispatch();
-  const { popup } = usePaystack();
   const { user } = useProfile();
   const awaitingBuyerPayment =
     statusKey === 'order_accepted' &&
@@ -1512,54 +1511,64 @@ export default function OrderDetailScreen() {
     );
   };
 
+  const payOrderFromWallet = useCallback((orderId) => {
+    const reference = `wallet_order_${orderId}_${Date.now()}`;
+    setConfirmingPayment(true);
+    void payAcceptedOrder(orderId, reference)
+      .then((body) => {
+        if (body?.order) dispatch(set_orderInfo(body.order));
+        setConfirmingPayment(false);
+        Alert.alert('Payment successful', 'The seller can now start processing your order.');
+      })
+      .catch((err) => {
+        setConfirmingPayment(false);
+        const msg = err instanceof Error ? err.message : 'We could not complete this payment.';
+        Alert.alert('Payment', msg);
+      });
+  }, [dispatch]);
+
   const onMakePayment = () => {
-    const email = String(user?.email ?? '').trim();
     const total = Number(orderInfo?.order?.total_paid ?? 0);
     const orderId = orderInfo?.order?.id;
-    if (!email) {
-      Alert.alert('Email required', 'Add an email to your profile before paying.');
-      return;
-    }
     if (!Number.isFinite(total) || total <= 0 || orderId == null) {
       Alert.alert('Payment unavailable', 'This order does not have an amount to pay.');
       return;
     }
-    const reference = `deedyte_order_${orderId}_${Date.now()}`;
-    popup.checkout({
-      email,
-      amount: total,
-      reference,
-      metadata: {
-        order_id: String(orderId),
-        customer_id: String(user?.id ?? ''),
-      },
-      onSuccess: (res) => {
-        const refStr =
-          res && typeof res === 'object' && 'reference' in res
-            ? String(res.reference)
-            : reference;
-        setConfirmingPayment(true);
-        void payAcceptedOrder(orderId, refStr)
-          .then((body) => {
-            if (body?.order) dispatch(set_orderInfo(body.order));
-            setConfirmingPayment(false);
-            Alert.alert('Payment successful', 'The seller can now start processing your order.');
-          })
-          .catch((err) => {
-            setConfirmingPayment(false);
-            const msg = err instanceof Error ? err.message : 'We could not confirm this payment yet.';
-            Alert.alert('Payment received', msg);
+    if (confirmingPayment) return;
+    setConfirmingPayment(true);
+    void fetchWallet()
+      .then((row) => {
+        const kobo = Number(row?.balance_kobo);
+        const balance = Number.isFinite(kobo) ? kobo / 100 : 0;
+        if (balance + 0.5 < total) {
+          setConfirmingPayment(false);
+          const shortfall = Math.max(0, total - balance);
+          navigation.navigate('Checkout-wallet-topup', {
+            payOrderId: orderId,
+            orderTotal: total,
+            walletBalance: balance,
+            transferAmount: Math.ceil(shortfall / 10) * 10,
           });
-      },
-      onCancel: () => { },
-      onError: (err) => {
-        const msg =
-          err && typeof err === 'object' && 'message' in err
-            ? String(err.message)
-            : String(err || 'Something went wrong');
-        Alert.alert('Payment error', msg);
-      },
-    });
+          return;
+        }
+        setConfirmingPayment(false);
+        Alert.alert(
+          'Pay from wallet?',
+          `Pay ${formatNaira(total)} from your DeeDyte wallet for this order?`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Pay now',
+              onPress: () => payOrderFromWallet(orderId),
+            },
+          ],
+        );
+      })
+      .catch((err) => {
+        setConfirmingPayment(false);
+        const msg = err instanceof Error ? err.message : 'Could not load your wallet.';
+        Alert.alert('Wallet', msg);
+      });
   };
 
   onMakePaymentRef.current = onMakePayment;
@@ -1569,7 +1578,7 @@ export default function OrderDetailScreen() {
       <Modal visible={confirmingPayment} transparent animationType="fade" onRequestClose={() => { }}>
         <View style={styles.paymentOverlay}>
           <ActivityIndicator size="large" color="#FFFFFF" />
-          <Text style={styles.paymentOverlayText}>Confirming your payment…</Text>
+          <Text style={styles.paymentOverlayText}>Processing payment…</Text>
         </View>
       </Modal>
       <ScrollView

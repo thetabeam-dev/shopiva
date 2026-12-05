@@ -35,7 +35,6 @@
     "react-native-inappbrowser-reborn": "^3.7.1",
     "react-native-maps": "^1.29.11",
     "react-native-notify-kit": "^10.8.0",
-    "react-native-paystack-webview": "^5.0.3",
     "react-native-safe-area-context": "^5.7.0",
     "react-native-screens": "^4.24.0",
     "react-native-sound": "^0.13.0",
