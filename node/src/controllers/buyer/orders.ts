@@ -3,7 +3,6 @@ import type { AuthRequest } from "../../middleware/auth.js";
 import { db } from "../../config/database.js";
 import { ordersTransformer } from "../../transformers/buyer/orders.js";
 import { orderTransformer } from "../../transformers/buyer/order.js";
-import { paystack } from "../../services/paystack.js";
 import { createAndEmitNotification } from "../../services/notifications.js";
 import { sendFcmForActivities } from "../../services/firebaseConfig.js";
 import { hasDeviceTokens } from "../../services/userDeviceTokens.js";
@@ -161,19 +160,17 @@ export async function GetBuyerAwaitingShippingQuoteController(req: AuthRequest, 
 
 export async function PostBuyerPayAcceptedOrderController(req: AuthRequest, res: Response): Promise<void> {
   try {
-    const userId = req.user?.id;
-    if (!userId) {
+    const userId = Number(req.user?.id);
+    if (!Number.isFinite(userId) || userId <= 0) {
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
     const orderId = Number(req.params.orderId);
-    const reference = String((req.body as { reference?: unknown })?.reference ?? "").trim();
+    const reference =
+      String((req.body as { reference?: unknown })?.reference ?? "").trim() ||
+      `wallet_order_${orderId}_${Date.now()}`;
     if (!Number.isFinite(orderId) || orderId <= 0) {
       res.status(400).json({ error: "orderId is required" });
-      return;
-    }
-    if (!reference) {
-      res.status(400).json({ error: "reference is required" });
       return;
     }
 
@@ -184,8 +181,9 @@ export async function PostBuyerPayAcceptedOrderController(req: AuthRequest, res:
       total_paid: string;
       payment_status: string;
       fulfillment_status: string;
+      payment_reference: string | null;
     }>(
-      `SELECT customer_id, shop_id, total_paid, payment_status, fulfillment_status
+      `SELECT customer_id, shop_id, total_paid, payment_status, fulfillment_status, payment_reference
        FROM orders WHERE id = $1`,
       [orderId],
     );
@@ -194,39 +192,70 @@ export async function PostBuyerPayAcceptedOrderController(req: AuthRequest, res:
       res.status(404).json({ error: "Order not found" });
       return;
     }
+    if (String(order.payment_status).toLowerCase() === "success" || String(order.payment_status).toLowerCase() === "paid") {
+      const detail = await orderTransformer(String(orderId));
+      res.status(200).json({ ok: true, order: detail, reference: order.payment_reference || reference });
+      return;
+    }
     if (String(order.payment_status).toLowerCase() !== "unpaid" || String(order.fulfillment_status) !== "order_accepted") {
       res.status(400).json({ error: "This order is not waiting for payment." });
       return;
     }
 
-    const verifyRaw = await paystack.verifyTransaction(reference);
-    if (verifyRaw.status !== true) {
-      res.status(400).json({ error: String(verifyRaw.message ?? "Paystack verification failed") });
-      return;
-    }
-    const data = verifyRaw.data && typeof verifyRaw.data === "object"
-      ? (verifyRaw.data as Record<string, unknown>)
-      : {};
-    if (String(data.status ?? "").toLowerCase() !== "success") {
-      res.status(400).json({ error: "Payment was not successful." });
-      return;
-    }
-    const amountKobo = Number(data.amount);
-    const expectedKobo = Math.round(Number(order.total_paid) * 100);
-    if (!Number.isFinite(amountKobo) || Math.abs(amountKobo - expectedKobo) > 150) {
-      res.status(400).json({ error: "Paid amount does not match the order total." });
+    const amountKobo = Math.round(Number(order.total_paid) * 100);
+    if (!Number.isFinite(amountKobo) || amountKobo <= 0) {
+      res.status(400).json({ error: "This order does not have an amount to pay." });
       return;
     }
 
-    await pool.query(
-      `UPDATE orders
-       SET payment_status = 'success', payment_reference = $2, updated_at = NOW()
-       WHERE id = $1`,
-      [orderId, reference],
-    );
-    await ensurePaidOrderChatRoom(Number(userId), orderId, order.shop_id);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const locked = await client.query<{ id: string; balance_kobo: string }>(
+        `SELECT id, balance_kobo FROM wallets WHERE user_id = $1 FOR UPDATE`,
+        [userId],
+      );
+      const wallet = locked.rows[0];
+      if (!wallet) {
+        throw Object.assign(new Error("Wallet not found."), { status: 404 });
+      }
+      if (Number(wallet.balance_kobo) < amountKobo) {
+        throw Object.assign(new Error("Wallet balance is not enough to pay for this order."), { status: 400 });
+      }
+      await client.query(
+        `UPDATE wallets SET balance_kobo = balance_kobo - $2, updated_at = NOW() WHERE id = $1`,
+        [wallet.id, amountKobo],
+      );
+      await client.query(
+        `INSERT INTO wallet_transactions (wallet_id, type, amount_kobo, reference, status, description)
+         VALUES ($1, 'payment', $2, $3, 'success', $4)`,
+        [wallet.id, amountKobo, reference, `Order #${orderId} payment`],
+      );
+      await client.query(
+        `UPDATE orders
+         SET payment_status = 'success', payment_reference = $2, updated_at = NOW()
+         WHERE id = $1 AND payment_status = 'unpaid'`,
+        [orderId, reference],
+      );
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK");
+      const status = Number((err as { status?: number }).status) || 400;
+      const message = err instanceof Error ? err.message : "Could not debit wallet";
+      if (String(message).toLowerCase().includes("duplicate") || String((err as { code?: string }).code) === "23505") {
+        const detail = await orderTransformer(String(orderId));
+        res.status(200).json({ ok: true, order: detail, reference });
+        return;
+      }
+      res.status(status).json({ error: message });
+      return;
+    } finally {
+      client.release();
+    }
+
+    await ensurePaidOrderChatRoom(userId, orderId, order.shop_id);
     const detail = await orderTransformer(String(orderId));
-    res.status(200).json({ ok: true, order: detail });
+    res.status(200).json({ ok: true, order: detail, reference });
     void notifyVendorOfBuyerPayment(order.shop_id, orderId, order.customer_id, reference);
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : String(err) });

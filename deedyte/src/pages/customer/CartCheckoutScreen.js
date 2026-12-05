@@ -19,14 +19,12 @@ import { parseBulkTiers, unitPriceForBulk } from '../../utils/bulkPricing';
 import { postChatInvoicePaid } from '../../utils/chatInvoicePaid';
 import { useFocusEffect, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { usePaystack } from 'react-native-paystack-webview';
 import { useProfile } from '../../context/ProfileContext';
 import { fetchBuyerCart, fetchBuyerCartProductShopId, createUnpaidCheckoutOrder, completeCheckoutOrder, fetchEscrowFee } from '../../api/buyer';
 import { fetchWallet } from '../../api/user';
 import { getStorefrontProduct, getStorefrontShopDelivery } from '../../api/storefront';
 import { normalizeStorefrontProductDetail } from '../../utils/storefrontProductNormalize';
 import { getProductImageUri } from '../../utils/productImageUtils';
-import { canUsePaystackCheckout } from '../../paystack/paystackNativeGate';
 import { formatNaira } from '../../utils/formatNaira';
 import WalletProcessingOverlay from '../../components/WalletProcessingOverlay';
 import { ProductCardMedia } from '../../components/ProductCardMedia';
@@ -225,7 +223,6 @@ export default function CartCheckoutScreen({ navigation }) {
   const insets = useSafeAreaInsets();
   const { user } = useProfile();
   const route = useRoute();
-  const { popup } = usePaystack();
   const isChatInvoice = String(route.params?.checkoutSource ?? '') === 'chat_invoice';
   const invoiceShippingFee = Number(route.params?.invoiceShipping);
   const chatRoomIdParam = String(route.params?.chatRoomId ?? route.params?.returnChat?.chat?.roomId ?? '');
@@ -801,127 +798,6 @@ export default function CartCheckoutScreen({ navigation }) {
     isChatInvoice, chatRoomIdParam,
   ]);
 
-  const onPaystackCheckout = useCallback(() => {
-    if (isPaying) return;
-    setTouchedSubmit(true);
-    setFormBanner('');
-    if (subtotal <= 0) {
-      setFormBanner('Your cart is empty. Add items before paying.');
-      return;
-    }
-    if (hasBlockingErrors) {
-      setFormBanner('Please complete all fields correctly before paying.');
-      return;
-    }
-    if (!canUsePaystackCheckout()) {
-      Alert.alert(
-        'Paystack unavailable',
-        'Paystack checkout is not available in this build. Rebuild the app after linking react-native-webview, then try again.',
-      );
-      return;
-    }
-    if (!isChatInvoice && checkoutLines.some((l) => !l.inventoryId)) {
-      setFormBanner('Each cart line needs a product variant (inventory). Refresh your cart and try again.');
-      return;
-    }
-    const customerEmail = email.trim();
-    if (!customerEmail) {
-      setFormBanner('A valid email is required for Paystack checkout.');
-      return;
-    }
-    /** Paystack `amount` for NGN is in kobo (smallest unit). */
-    const amountKobo = Math.max(100, Math.round(Number(total) * 100));
-    const reference = `deedyte_cart_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-    const firstLine = checkoutLines[0];
-
-    const uid = Number(user?.id);
-    if (!Number.isFinite(uid) || uid <= 0) {
-      setFormBanner('You must be signed in to pay.');
-      return;
-    }
-    if (!isChatInvoice && deliveryLocations.length > 0 && !selectedDelivery) {
-      setFormBanner('Please select a delivery location before paying.');
-      return;
-    }
-
-    const checkoutPayload = buildCheckoutPayload(reference);
-
-    setIsPaying(true);
-    setFormBanner('');
-    popup.checkout({
-      email: customerEmail,
-      amount: amountKobo / 100,
-      reference,
-      metadata: checkoutPayload,
-      onSuccess: (res) => {
-        setIsPaying(false);
-        setOrderSummaryOpen(false);
-        const refStr =
-          res && typeof res === 'object' && 'reference' in res
-            ? String(/** @type {{ reference?: string }} */(res).reference)
-            : reference;
-        if (chatInvoicePaid) {
-          void postChatInvoicePaid({ ...chatInvoicePaid, reference: refStr, lines: checkoutLines, total });
-        }
-        navigation.replace('Payment-success', {
-          reference: refStr,
-          subtotal,
-          shipping: chargedShipping,
-          total: total,
-          itemCount: totalUnits,
-        });
-      },
-      onCancel: () => {
-        setIsPaying(false);
-        setOrderSummaryOpen(false);
-        navigation.replace('Payment-failed', {
-          reason: 'Payment was cancelled before completion.',
-          subtotal,
-          shipping: chargedShipping,
-          total,
-        });
-      },
-      onError: (err) => {
-        setIsPaying(false);
-        setOrderSummaryOpen(false);
-        const msg =
-          err && typeof err === 'object' && 'message' in err
-            ? String(/** @type {{ message?: string }} */(err).message)
-            : String(err || 'Something went wrong');
-        navigation.replace('payment-failed', {
-          reason: msg,
-          subtotal,
-          shipping: chargedShipping,
-          total,
-        });
-      },
-    });
-  }, [
-    chatInvoicePaid,
-    isPaying,
-    hasBlockingErrors,
-    subtotal,
-    email,
-    total,
-    checkoutLines,
-    selectedDelivery,
-    deliveryLocations.length,
-    chargedShipping,
-    street,
-    city,
-    zip,
-    area1,
-    area2,
-    country,
-    fullName,
-    phone,
-    user?.id,
-    popup,
-    navigation,
-    buildCheckoutPayload,
-    isChatInvoice,
-  ]);
-
   const onContinue = useCallback(() => {
     setTouchedSubmit(true);
     setFormBanner('');
@@ -1305,10 +1181,6 @@ export default function CartCheckoutScreen({ navigation }) {
                 ) : null}
               </View> */}
 
-              {/* <Text style={styles.sectionHeading}>Payment method</Text> */}
-              {/* <View style={styles.payRow}>
-                <Text style={styles.payLabel}>Paystack</Text>
-              </View> */}
             </>
           )}
         </ScrollView>

@@ -3,13 +3,15 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import Clipboard from '@react-native-clipboard/clipboard';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/Ionicons';
+import { useDispatch } from 'react-redux';
 import { fetchWallet } from '../../api/user';
-import { completeCheckoutOrder } from '../../api/buyer';
+import { completeCheckoutOrder, payAcceptedOrder } from '../../api/buyer';
 import { postChatInvoicePaid } from '../../utils/chatInvoicePaid';
 import { connectChatSocket } from '../../socket/chatSocket';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatNaira } from '../../utils/formatNaira';
 import WalletProcessingOverlay from '../../components/WalletProcessingOverlay';
+import { set_orderInfo } from '../../../redux/order';
 
 const TEAL = '#00926e';
 
@@ -24,8 +26,10 @@ export default function CheckoutWalletTopUpScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const route = useRoute();
+  const dispatch = useDispatch();
   const orderTotal = Number(route.params?.orderTotal) || 0;
   const balanceFromCheckout = Number(route.params?.walletBalance) || 0;
+  const payOrderId = route.params?.payOrderId != null ? String(route.params.payOrderId) : '';
   const [wallet, setWallet] = useState(null);
   const [balance, setBalance] = useState(balanceFromCheckout);
   const [completing, setCompleting] = useState(false);
@@ -33,8 +37,37 @@ export default function CheckoutWalletTopUpScreen() {
   const checkout = route.params?.checkout;
 
   const finishCheckout = useCallback(async (balanceNaira) => {
-    if (startedRef.current || !checkout) return false;
+    if (startedRef.current) return false;
     if (!Number.isFinite(balanceNaira) || balanceNaira + 0.5 < orderTotal) return false;
+
+    if (payOrderId) {
+      startedRef.current = true;
+      setCompleting(true);
+      try {
+        const reference = `wallet_order_${payOrderId}_${Date.now()}`;
+        const body = await payAcceptedOrder(payOrderId, reference);
+        if (body?.order) dispatch(set_orderInfo(body.order));
+        setCompleting(false);
+        Alert.alert('Payment successful', 'The seller can now start processing your order.', [
+          {
+            text: 'OK',
+            onPress: () => {
+              if (navigation.canGoBack()) navigation.goBack();
+              else navigation.navigate('Order-detail', { orderId: payOrderId });
+            },
+          },
+        ]);
+        return true;
+      } catch (err) {
+        startedRef.current = false;
+        setCompleting(false);
+        const message = err instanceof Error ? err.message : 'Could not complete payment.';
+        Alert.alert('Payment', message);
+        return false;
+      }
+    }
+
+    if (!checkout) return false;
     startedRef.current = true;
     setCompleting(true);
     try {
@@ -59,7 +92,7 @@ export default function CheckoutWalletTopUpScreen() {
       Alert.alert('Checkout', message);
       return false;
     }
-  }, [checkout, navigation, orderTotal, route.params?.itemCount, route.params?.shipping, route.params?.subtotal, route.params?.chatInvoicePaid]);
+  }, [checkout, dispatch, navigation, orderTotal, payOrderId, route.params?.itemCount, route.params?.shipping, route.params?.subtotal, route.params?.chatInvoicePaid]);
 
   const refreshWallet = useCallback(async () => {
     const row = await fetchWallet();
@@ -153,7 +186,11 @@ export default function CheckoutWalletTopUpScreen() {
   return (
     <>
     <ScrollView style={styles.root} contentContainerStyle={[styles.content, { paddingBottom: 32 + insets.bottom }]}>
-      <Text style={styles.lead}>Transfer this amount to your wallet. The order is placed automatically once the top-up arrives.</Text>
+      <Text style={styles.lead}>
+        {payOrderId
+          ? 'Transfer this amount to your wallet. Payment is completed automatically once the top-up arrives.'
+          : 'Transfer this amount to your wallet. The order is placed automatically once the top-up arrives.'}
+      </Text>
 
       <View style={styles.amountCard}>
         <Text style={styles.amountLabel}>Amount to transfer</Text>

@@ -147,24 +147,8 @@ export async function fetchBuyerCartProductShopId(productId) {
 }
 
 /**
- * Confirm cart Paystack payment and create buyer↔vendor chat room (also clears cart server-side).
- * @param {{ reference: string; shipping_naira?: number }} body
- */
-export async function confirmCheckoutPayment(body) {
-  const res = await apiFetchAuth('/buyer/checkout/confirm-payment', {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-  return readJson(res);
-}
-
-/**
- * Place an unpaid order so the vendor can set a shipping quote.
- * @param {{ shipping_address: string; orders: Array<Record<string, unknown>> }} body
- */
-/**
  * Finish checkout after the wallet can cover the order.
- * Body matches the Paystack metadata shape: customer_id, shipping_address, tax, orders, reference.
+ * Body: customer_id, shipping_address, tax, orders, reference.
  * @param {Record<string, unknown>} body
  */
 export async function fetchOrderIdByReference(reference) {
