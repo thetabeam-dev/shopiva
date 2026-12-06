@@ -973,22 +973,6 @@ export default function VendorCreateProductScreen() {
     }
   }, [productId, resolvedShopId, uploadedMedia.length]);
 
-  const onSave = useCallback(() => {
-    if (canAddVariant) {
-      Alert.alert(
-        'Add the variant',
-        'The variant form is ready, but it has not been added yet. Tap Add variant before you save.',
-      );
-      return;
-    }
-    if (!hasCoreFields || !hasCategoryFields) {
-      setShowFieldErrors(true);
-      setShowValidationModal(true);
-      return;
-    }
-    setShowFinishSheet(true);
-  }, [canAddVariant, hasCategoryFields, hasCoreFields]);
-
   const clearVariantFields = useCallback(() => {
     setVariantColor(null);
     setVariantSize('');
@@ -1012,7 +996,11 @@ export default function VendorCreateProductScreen() {
     setVariantError('');
   }, []);
 
-  const handleSaveVariant = useCallback(() => {
+  /**
+   * Build the in-progress variant into the saved list without requiring a separate tap.
+   * @returns {{ ok: true; variants: typeof savedVariants } | { ok: false; error: string }}
+   */
+  const commitPendingVariant = useCallback(() => {
     const stockStr = variantStock.trim();
     const stockInvalid =
       !stockStr || !/^\d+$/.test(stockStr) || Number(stockStr) <= 0;
@@ -1023,10 +1011,11 @@ export default function VendorCreateProductScreen() {
     const priceInvalid = !priceRaw || Number.isNaN(priceNum) || priceNum <= 0;
 
     if (stockInvalid || priceInvalid) {
-      setVariantError(
-        'Please enter a valid variant quantity and price. Color, size, and material are optional.',
-      );
-      return;
+      return {
+        ok: false,
+        error:
+          'Please enter a valid variant quantity and price. Color, size, and material are optional.',
+      };
     }
 
     const baseDetails = buildVariantSnapshot({
@@ -1071,17 +1060,9 @@ export default function VendorCreateProductScreen() {
       : savedVariants.concat(nextVariant);
     const listIssue = variantListIssue(comparedVariants);
     if (listIssue) {
-      setVariantError(listIssue);
-      return;
+      return { ok: false, error: listIssue };
     }
-    setSavedVariants(prev =>
-      editingVariantId
-        ? prev.map(item => (item.id === editingVariantId ? nextVariant : item))
-        : [...prev, nextVariant],
-    );
-    setEditingVariantId(null);
-    clearVariantFields();
-    setDynamicVariantValues({});
+    return { ok: true, variants: comparedVariants };
   }, [
     variantStock,
     variantColor,
@@ -1092,9 +1073,86 @@ export default function VendorCreateProductScreen() {
     dynamicVariantValues,
     variantCtx.sizeFieldLabel,
     variantCtx.materialFieldLabel,
-    clearVariantFields,
     editingVariantId,
     savedVariants,
+  ]);
+
+  const applyCommittedVariants = useCallback(
+    variants => {
+      setSavedVariants(variants);
+      setEditingVariantId(null);
+      clearVariantFields();
+      setDynamicVariantValues({});
+    },
+    [clearVariantFields],
+  );
+
+  const handleSaveVariant = useCallback(() => {
+    const result = commitPendingVariant();
+    if (!result.ok) {
+      setVariantError(result.error);
+      return;
+    }
+    applyCommittedVariants(result.variants);
+  }, [commitPendingVariant, applyCommittedVariants]);
+
+  const onSave = useCallback(() => {
+    let nextVariants = savedVariants;
+    if (canAddVariant) {
+      const result = commitPendingVariant();
+      if (!result.ok) {
+        setVariantError(result.error);
+        Alert.alert('Variant', result.error);
+        return;
+      }
+      nextVariants = result.variants;
+      applyCommittedVariants(nextVariants);
+    }
+
+    const stockTotal = nextVariants.reduce(
+      (total, variant) => total + Number(variant?.stock || 0),
+      0,
+    );
+    const pricesOk = nextVariants.every(variant => {
+      const priceLine = Array.isArray(variant?.details)
+        ? variant.details.find(
+            detail => String(detail?.label ?? '').toLowerCase() === 'price',
+          )
+        : null;
+      const numeric = Number(
+        String(priceLine?.value ?? '')
+          .replace(/[^\d.]/g, '')
+          .replace(/\.(?=.*\.)/g, ''),
+      );
+      return Number.isFinite(numeric) && numeric > 0;
+    });
+    const listIssue = variantListIssue(nextVariants);
+    const coreOk =
+      title.trim().length > 1 &&
+      category.trim().length > 0 &&
+      nextVariants.length > 0 &&
+      pricesOk &&
+      stockTotal > 0 &&
+      hasFashionGender &&
+      uploadedMedia.length > 0 &&
+      !listIssue;
+
+    if (!coreOk || !hasCategoryFields) {
+      setShowFieldErrors(true);
+      setShowValidationModal(true);
+      return;
+    }
+    setShowFinishSheet(true);
+  }, [
+    canAddVariant,
+    commitPendingVariant,
+    applyCommittedVariants,
+    savedVariants,
+    title,
+    category,
+    hasFashionGender,
+    uploadedMedia.length,
+    hasCategoryFields,
   ]);
 
   const closeVariantEditor = useCallback(() => {

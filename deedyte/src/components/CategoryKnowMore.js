@@ -11,8 +11,18 @@ function splitProductTypes(value) {
     .filter(Boolean);
 }
 
-/** Info icon that opens a readable list of the product types in a category. */
-export default function CategoryKnowMore({ label, productTypes }) {
+/**
+ * Info icon that opens a readable list of the product types in a category.
+ * Pass `onOpen` when already inside a Modal (iOS cannot nest Modals reliably);
+ * the parent should render {@link CategoryKnowMoreSheet} in an overlay.
+ *
+ * @param {{
+ *   label: string;
+ *   productTypes?: string;
+ *   onOpen?: (payload: { label: string; types: string[] }) => void;
+ * }} props
+ */
+export default function CategoryKnowMore({ label, productTypes, onOpen }) {
   const [open, setOpen] = useState(false);
   const types = useMemo(() => splitProductTypes(productTypes), [productTypes]);
   if (!types.length) return null;
@@ -21,35 +31,58 @@ export default function CategoryKnowMore({ label, productTypes }) {
     <>
       <Pressable
         hitSlop={10}
-        onPress={() => setOpen(true)}
+        onPress={() => {
+          if (onOpen) {
+            onOpen({ label: String(label ?? ''), types });
+            return;
+          }
+          setOpen(true);
+        }}
         accessibilityRole="button"
         accessibilityLabel={`Product types in ${label}`}
-      >  
+      >
         <Icon name="information-circle-outline" size={18} color="#6B7280" />
       </Pressable>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={styles.root}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
-          <View style={styles.card}>
-            <Text style={styles.title}>{label}</Text>
-            <Text style={styles.subtitle}>
-              {types.length} product {types.length === 1 ? 'type' : 'types'} in this category
-            </Text>
-            <ScrollView style={styles.list} showsVerticalScrollIndicator>
-              {types.map(type => (
-                <View key={type} style={styles.row}>
-                  <View style={styles.dot} />
-                  <Text style={styles.type}>{type}</Text>
-                </View>
-              ))}
-            </ScrollView>
-            <Pressable style={styles.close} onPress={() => setOpen(false)}>
-              <Text style={styles.closeText}>Got it</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+      {onOpen ? null : (
+        <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+          <CategoryKnowMoreSheet
+            label={label}
+            types={types}
+            onClose={() => setOpen(false)}
+          />
+        </Modal>
+      )}
     </>
+  );
+}
+
+/**
+ * Sheet body for product-type details. Safe to render as an overlay inside another Modal.
+ * @param {{ label: string; types: string[]; onClose: () => void }} props
+ */
+export function CategoryKnowMoreSheet({ label, types, onClose }) {
+  const list = Array.isArray(types) ? types : [];
+  return (
+    <View style={styles.root}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+      <View style={styles.card}>
+        <Text style={styles.title}>{label}</Text>
+        <Text style={styles.subtitle}>
+          {list.length} product {list.length === 1 ? 'type' : 'types'} in this category
+        </Text>
+        <ScrollView style={styles.list} showsVerticalScrollIndicator>
+          {list.map(type => (
+            <View key={type} style={styles.row}>
+              <View style={styles.dot} />
+              <Text style={styles.type}>{type}</Text>
+            </View>
+          ))}
+        </ScrollView>
+        <Pressable style={styles.close} onPress={onClose}>
+          <Text style={styles.closeText}>Got it</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 

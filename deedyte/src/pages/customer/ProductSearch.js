@@ -20,7 +20,12 @@ import { selectCommerceKind } from '../../../redux/commerceKindSlice';
 import { formatNaira } from '../../utils/formatNaira';
 import { getProductImageUri } from '../../utils/productImageUtils';
 import { ProductCardMedia } from '../../components/ProductCardMedia';
-import { categoryKey, matchesCommerceKind } from '../../utils/commerceKind';
+import {
+  categoryKey,
+  COMMERCE_KIND_EDIBLE,
+  edibleSubcategoryLabels,
+  matchesCommerceKind,
+} from '../../utils/commerceKind';
 
 function formatCategoryLabel(category) {
   return String(category ?? '')
@@ -55,7 +60,24 @@ export default function ProductSearchScreen() {
   const [draftMin, setDraftMin] = useState('');
   const [draftMax, setDraftMax] = useState('');
 
+  const isEdibleMode = commerceKind === COMMERCE_KIND_EDIBLE;
+
   const categories = useMemo(() => {
+    if (isEdibleMode) {
+      const fromCatalog = edibleSubcategoryLabels(categoryRows);
+      if (fromCatalog.length) return fromCatalog;
+      const seen = new Set();
+      const names = [];
+      arrivals.forEach(item => {
+        if (!matchesCommerceKind(item.category, commerceKind)) return;
+        const label = String(item?.subcategory ?? '').trim().toLowerCase();
+        const key = categoryKey(label);
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        names.push(label);
+      });
+      return names;
+    }
     const seen = new Set();
     const names = [];
     arrivals.forEach(item => {
@@ -68,7 +90,7 @@ export default function ProductSearchScreen() {
       names.push(String(row?.category ?? label).trim().toLowerCase());
     });
     return names;
-  }, [arrivals, categoryRows, commerceKind]);
+  }, [arrivals, categoryRows, commerceKind, isEdibleMode]);
 
   useEffect(() => {
     setSelectedCategory('all');
@@ -98,6 +120,11 @@ export default function ProductSearchScreen() {
                   price: Number(product.minPrice ?? product.price) || 0,
                   comparePrice: Number(product.maxPrice) || 0,
                   category: String(product?.category ?? '').trim().toLowerCase(),
+                  subcategory: String(
+                    product?.subcategory ?? product?.subCategory ?? '',
+                  )
+                    .trim()
+                    .toLowerCase(),
                   shop,
                 }));
               } catch {
@@ -125,8 +152,12 @@ export default function ProductSearchScreen() {
     const max = maxPrice.trim() === '' ? null : Number(maxPrice);
     const filtered = arrivals.filter(item => {
       if (!matchesCommerceKind(item.category, commerceKind)) return false;
-      if (selectedCategory !== 'all' && categoryKey(item.category) !== categoryKey(selectedCategory)) {
-        return false;
+      if (selectedCategory !== 'all') {
+        if (isEdibleMode) {
+          if (categoryKey(item.subcategory) !== categoryKey(selectedCategory)) return false;
+        } else if (categoryKey(item.category) !== categoryKey(selectedCategory)) {
+          return false;
+        }
       }
       if (q && !String(item.title ?? '').toLowerCase().includes(q)) return false;
       if (min != null && Number.isFinite(min) && item.price < min) return false;
@@ -139,7 +170,7 @@ export default function ProductSearchScreen() {
     else if (sortKey === 'price_asc') sorted.sort((a, b) => a.price - b.price);
     else if (sortKey === 'price_desc') sorted.sort((a, b) => b.price - a.price);
     return sorted;
-  }, [arrivals, query, minPrice, maxPrice, selectedCategory, sortKey, commerceKind]);
+  }, [arrivals, query, minPrice, maxPrice, selectedCategory, sortKey, commerceKind, isEdibleMode]);
 
   const filtersActive = selectedCategory !== 'all' || minPrice.trim() !== '' || maxPrice.trim() !== '';
 

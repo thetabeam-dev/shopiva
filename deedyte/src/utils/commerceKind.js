@@ -1,6 +1,6 @@
 /**
  * Customer marketplace mode: edibles vs non-edibles.
- * Shared helpers so Home, Explore, search, etc. stay in sync.
+ * Edibles = Bakery & Confectionery only (and that category's sub-types).
  */
 
 export const COMMERCE_KIND_EDIBLE = 'edible';
@@ -23,32 +23,15 @@ export const COMMERCE_KIND_OPTIONS = Object.freeze([
   },
 ]);
 
+/** Canonical edible parent category keys after {@link categoryKey}. */
 const EDIBLE_CATEGORY_KEYS = new Set([
-  'fast food',
-  'food',
-  'foods',
-  'groceries',
-  'grocery',
-  'beverages',
-  'beverage',
-  'drinks',
-  'drink',
-  'snacks',
-  'snack',
+  'bakery and confectionery',
+  'bakery and confectionary',
+  'bakery confectionery',
+  'bakery confectionary',
   'bakery',
-  'restaurant',
-  'restaurants',
-  'meat',
-  'fruits',
-  'fruit',
-  'vegetables',
-  'vegetable',
-  'produce',
-  'dairy',
   'confectionery',
-  'meals',
-  'meal',
-  'catering',
+  'confectionary',
 ]);
 
 export function categoryKey(value) {
@@ -62,18 +45,18 @@ export function categoryKey(value) {
     .trim();
 }
 
+/**
+ * True when the label is the Bakery & Confectionery parent category
+ * (or a close spelling variant). Subcategory labels alone are not edible parents.
+ * @param {unknown} value
+ */
 export function isEdibleCategory(value) {
   const key = categoryKey(value);
   if (!key) return false;
   if (EDIBLE_CATEGORY_KEYS.has(key)) return true;
-  return (
-    key.includes('food') ||
-    key.includes('grocery') ||
-    key.includes('beverage') ||
-    key.includes('drink') ||
-    key.includes('snack') ||
-    key.includes('meal')
-  );
+  const hasBakery = key.includes('bakery');
+  const hasConfection = key.includes('confection');
+  return hasBakery && hasConfection;
 }
 
 /**
@@ -83,6 +66,47 @@ export function isEdibleCategory(value) {
 export function matchesCommerceKind(category, kind) {
   const edible = isEdibleCategory(category);
   return kind === COMMERCE_KIND_EDIBLE ? edible : !edible;
+}
+
+/**
+ * Catalog row for the edible parent category, if present.
+ * @param {Array<Record<string, unknown>> | null | undefined} categoryRows
+ * @returns {Record<string, unknown> | null}
+ */
+export function findEdibleCategoryRow(categoryRows) {
+  const rows = Array.isArray(categoryRows) ? categoryRows : [];
+  return rows.find((entry) => isEdibleCategory(entry?.category)) ?? null;
+}
+
+/**
+ * Normalized category query value for edible product fetches.
+ * @param {Array<Record<string, unknown>> | null | undefined} categoryRows
+ */
+export function edibleCategoryFilterKey(categoryRows) {
+  const row = findEdibleCategoryRow(categoryRows);
+  const fromRow = categoryKey(row?.category);
+  return fromRow || 'bakery and confectionery';
+}
+
+/**
+ * Subcategory chip labels for the edible Home categories section.
+ * @param {Array<Record<string, unknown>> | null | undefined} categoryRows
+ * @returns {string[]}
+ */
+export function edibleSubcategoryLabels(categoryRows) {
+  const row = findEdibleCategoryRow(categoryRows);
+  const fromApi = Array.isArray(row?.subcategories) ? row.subcategories : [];
+  const names = [];
+  const seen = new Set();
+  for (const entry of fromApi) {
+    if ((entry?.existingProductCount ?? entry?.existing_product_count ?? 0) <= 0) continue;
+    const label = String(entry?.subcategory ?? '').trim().toLowerCase();
+    const key = categoryKey(label);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    names.push(label);
+  }
+  return names;
 }
 
 /**

@@ -14,8 +14,8 @@ import {
   View,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
-import CategoryKnowMore from '../components/CategoryKnowMore';
-import NigerianStatePickerModal, { matchNigerianState } from '../components/NigerianStatePickerModal';
+import CategoryKnowMore, { CategoryKnowMoreSheet } from '../components/CategoryKnowMore';
+import { matchNigerianState, NigerianStatePickerSheet } from '../components/NigerianStatePickerModal';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
@@ -67,6 +67,9 @@ export default function ProfileSettings() {
   const categoriesError = useSelector(selectCategoriesError);
   const [categories, setCategories] = useState(/** @type {string[]} */ ([]));
   const [categoryPickerVisible, setCategoryPickerVisible] = useState(false);
+  const [categoryKnowMore, setCategoryKnowMore] = useState(
+    /** @type {{ label: string; types: string[] } | null} */ (null),
+  );
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
   const [stateName, setStateName] = useState('');
@@ -77,6 +80,15 @@ export default function ProfileSettings() {
   const [locating, setLocating] = useState(false);
   const { locate, locationOverlay } = useLocationLookup();
   const [submittingSetup, setSubmittingSetup] = useState(false);
+
+  const closeSetupSheet = () => {
+    if (submittingSetup) return;
+    setCategoryKnowMore(null);
+    setCategoryPickerVisible(false);
+    setStatePickerOpen(false);
+    setSetupVisible(false);
+  };
+
   const setupHint = useMemo(() => {
     if (coords) {
       return `Using device coordinates: ${coords.latitude.toFixed(4)}, ${coords.longitude.toFixed(4)}`;
@@ -302,13 +314,13 @@ export default function ProfileSettings() {
         visible={setupVisible}
         transparent
         animationType="slide"
-        onRequestClose={() => (submittingSetup ? null : setSetupVisible(false))}
+        onRequestClose={closeSetupSheet}
       >
         <View style={styles.modalRoot}>
           <TouchableOpacity
             style={styles.modalBackdrop}
             activeOpacity={1}
-            onPress={() => (submittingSetup ? null : setSetupVisible(false))}
+            onPress={closeSetupSheet}
           />
           <FormKeyboardAvoiding offset={0} style={{ width: '100%' }}>
           <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
@@ -316,7 +328,7 @@ export default function ProfileSettings() {
             <View style={styles.sheetHeaderRow}>
               <Text style={styles.sheetTitle}>Set up vendor mode</Text>
               <TouchableOpacity
-                onPress={() => (submittingSetup ? null : setSetupVisible(false))}
+                onPress={closeSetupSheet}
                 disabled={submittingSetup}
                 style={styles.sheetCloseBtn}
                 accessibilityRole="button"
@@ -405,15 +417,6 @@ export default function ProfileSettings() {
                   <Icon name="chevron-down" size={18} color={MUTED} />
                 </Pressable>
               </View>
-              <NigerianStatePickerModal
-                visible={statePickerOpen}
-                selected={stateName}
-                onClose={() => setStatePickerOpen(false)}
-                onSelect={(next) => {
-                  setStateName(next);
-                  setStatePickerOpen(false);
-                }}
-              />
               <LabeledInput label="Country" value={country} onChangeText={setCountry} placeholder="Country" />
               <LabeledInput label="Zip code (optional)" value={zipcode} onChangeText={setZipcode} placeholder="Zip code" />
             </ScrollView>
@@ -434,66 +437,103 @@ export default function ProfileSettings() {
             </TouchableOpacity>
           </View>
           </FormKeyboardAvoiding>
-        </View>
-      </Modal>
-      <Modal
-        visible={categoryPickerVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setCategoryPickerVisible(false)}
-      >
-        <View style={styles.modalRoot}>
-          <Pressable style={styles.modalBackdrop} onPress={() => setCategoryPickerVisible(false)} />
-          <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) + 8, maxHeight: '70%' }]}>
-            <View style={styles.sheetHandle} />
-            <Text style={styles.sheetTitle}>Categories</Text>
-            <Text style={styles.sheetSub}>Select every category this shop sells.</Text>
-            <ScrollView
-              style={styles.sheetScroll}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator
-              nestedScrollEnabled
-            >
-              {categoryOptions.map(opt => {
-                const selected = categories.includes(opt.value);
-                return (
-                  <View
-                    key={opt.value}
-                    style={[styles.pickerItem, selected && styles.pickerItemSelected]}
-                  >
-                    <Pressable
-                      style={styles.pickerItemCopy}
-                      onPress={() => {
-                        if (!selected && categories.length >= 3) {
-                          Alert.alert(
-                            'Category limit',
-                            'A shop can have at most 3 categories. Remove one before adding another.',
-                          );
-                          return;
-                        }
-                        setCategories(current =>
-                          selected
-                            ? current.filter(item => item !== opt.value)
-                            : [...current, opt.value],
-                        );
-                      }}
-                    >
-                      <Text style={styles.pickerItemText}>{opt.label}</Text>
-                    </Pressable>
-                    <CategoryKnowMore label={opt.label} productTypes={opt.productTypes} />
-                    {selected ? <Icon name="checkmark-circle" size={22} color={BRAND} /> : null}
-                  </View>
-                );
-              })}
-            </ScrollView>
-            <TouchableOpacity
-              style={styles.primaryBtn}
-              onPress={() => setCategoryPickerVisible(false)}
-              activeOpacity={0.9}
-            >
-              <Text style={styles.primaryBtnText}>Done</Text>
-            </TouchableOpacity>
-          </View>
+
+          {/* Nested RN Modals fail on iOS — keep pickers as overlays inside this Modal. */}
+          {categoryPickerVisible ? (
+            <View style={styles.nestedOverlay} pointerEvents="box-none">
+              <Pressable
+                style={styles.modalBackdrop}
+                onPress={() => {
+                  setCategoryKnowMore(null);
+                  setCategoryPickerVisible(false);
+                }}
+              />
+              <View
+                style={[
+                  styles.sheet,
+                  { paddingBottom: Math.max(insets.bottom, 16) + 8, maxHeight: '70%' },
+                ]}
+              >
+                <View style={styles.sheetHandle} />
+                <Text style={styles.sheetTitle}>Categories</Text>
+                <Text style={styles.sheetSub}>Select every category this shop sells.</Text>
+                <ScrollView
+                  style={styles.sheetScroll}
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator
+                  nestedScrollEnabled
+                >
+                  {categoryOptions.map(opt => {
+                    const selected = categories.includes(opt.value);
+                    return (
+                      <View
+                        key={opt.value}
+                        style={[styles.pickerItem, selected && styles.pickerItemSelected]}
+                      >
+                        <Pressable
+                          style={styles.pickerItemCopy}
+                          onPress={() => {
+                            if (!selected && categories.length >= 3) {
+                              Alert.alert(
+                                'Category limit',
+                                'A shop can have at most 3 categories. Remove one before adding another.',
+                              );
+                              return;
+                            }
+                            setCategories(current =>
+                              selected
+                                ? current.filter(item => item !== opt.value)
+                                : [...current, opt.value],
+                            );
+                          }}
+                        >
+                          <Text style={styles.pickerItemText}>{opt.label}</Text>
+                        </Pressable>
+                        <CategoryKnowMore
+                          label={opt.label}
+                          productTypes={opt.productTypes}
+                          onOpen={setCategoryKnowMore}
+                        />
+                        {selected ? <Icon name="checkmark-circle" size={22} color={BRAND} /> : null}
+                      </View>
+                    );
+                  })}
+                </ScrollView>
+                <TouchableOpacity
+                  style={styles.primaryBtn}
+                  onPress={() => {
+                    setCategoryKnowMore(null);
+                    setCategoryPickerVisible(false);
+                  }}
+                  activeOpacity={0.9}
+                >
+                  <Text style={styles.primaryBtnText}>Done</Text>
+                </TouchableOpacity>
+              </View>
+              {categoryKnowMore ? (
+                <View style={styles.nestedOverlay}>
+                  <CategoryKnowMoreSheet
+                    label={categoryKnowMore.label}
+                    types={categoryKnowMore.types}
+                    onClose={() => setCategoryKnowMore(null)}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          {statePickerOpen ? (
+            <View style={styles.nestedOverlay}>
+              <NigerianStatePickerSheet
+                selected={stateName}
+                onClose={() => setStatePickerOpen(false)}
+                onSelect={(next) => {
+                  setStateName(next);
+                  setStatePickerOpen(false);
+                }}
+              />
+            </View>
+          ) : null}
         </View>
       </Modal>
     </>
@@ -626,6 +666,12 @@ const styles = StyleSheet.create({
   modalRoot: {
     flex: 1,
     justifyContent: 'flex-end',
+  },
+  nestedOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'flex-end',
+    zIndex: 20,
+    elevation: 20,
   },
   modalBackdrop: {
     ...StyleSheet.absoluteFillObject,

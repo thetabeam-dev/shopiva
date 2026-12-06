@@ -37,8 +37,11 @@ import { getProductImageUri } from '../../utils/productImageUtils';
 import { ProductCardMedia } from '../../components/ProductCardMedia';
 import {
   categoryKey,
+  COMMERCE_KIND_EDIBLE,
   commerceKindLabel,
   commerceKindOption,
+  edibleCategoryFilterKey,
+  edibleSubcategoryLabels,
   matchesCommerceKind,
 } from '../../utils/commerceKind';
 
@@ -180,7 +183,13 @@ export default function HomeScreen() {
     /** @type {null | { item: Record<string, unknown>; variants: Record<string, unknown>[]; selected: number | null }} */ (null),
   );
   const [recentlyViewed, setRecentlyViewed] = useState([]);
+  const isEdibleMode = commerceKind === COMMERCE_KIND_EDIBLE;
+
+  // Edibles: category chips are bakery sub-types. Non-edibles: top-level categories (bakery excluded).
   const categories = useMemo(() => {
+    if (isEdibleMode) {
+      return edibleSubcategoryLabels(categoryRows);
+    }
     const seen = new Set();
     const names = [];
     const push = (raw, productCount = null) => {
@@ -192,7 +201,6 @@ export default function HomeScreen() {
       seen.add(key);
       names.push(label);
     };
-    // Prefer catalog rows that already have published products.
     categoryRows.forEach(entry =>
       push(entry?.category, entry?.existingProductCount ?? entry?.existing_product_count),
     );
@@ -200,16 +208,30 @@ export default function HomeScreen() {
       arrivals.forEach(item => push(item?.category, 1));
     }
     return names;
-  }, [arrivals, categoryRows, commerceKind]);
+  }, [arrivals, categoryRows, commerceKind, isEdibleMode]);
 
-  const activeCategoryParam =
-    selectedCategory === 'all' ? '' : categoryKey(selectedCategory);
-  const activeSubcategoryParam =
-    selectedCategory === 'all' || selectedSubcategory === 'all'
+  const edibleCategoryParam = useMemo(
+    () => edibleCategoryFilterKey(categoryRows),
+    [categoryRows],
+  );
+
+  const activeCategoryParam = isEdibleMode
+    ? edibleCategoryParam
+    : selectedCategory === 'all'
+      ? ''
+      : categoryKey(selectedCategory);
+
+  // Edible chips are subcategories; non-edible keeps parent → child chip rows.
+  const activeSubcategoryParam = isEdibleMode
+    ? selectedCategory === 'all'
+      ? ''
+      : categoryKey(selectedCategory)
+    : selectedCategory === 'all' || selectedSubcategory === 'all'
       ? ''
       : categoryKey(selectedSubcategory);
 
   const subcategories = useMemo(() => {
+    if (isEdibleMode) return [];
     if (selectedCategory === 'all') return [];
     const row = categoryRows.find(
       entry => categoryKey(entry?.category) === categoryKey(selectedCategory),
@@ -226,7 +248,7 @@ export default function HomeScreen() {
       names.push(label);
     });
     return names;
-  }, [categoryRows, selectedCategory]);
+  }, [categoryRows, selectedCategory, isEdibleMode]);
 
   const loadArrivals = useCallback(async ({ refresh = false } = {}) => {
     if (refresh) setRefreshing(true);
@@ -342,20 +364,24 @@ export default function HomeScreen() {
   const walletBalance = Number.isFinite(walletKobo) ? walletKobo / 100 : 0;
   const walletAddress = String(wallet?.address ?? '').trim();
 
-  // Category / subcategory chips are filtered server-side; commerce kind is applied client-side when "All".
+  // Edible fetches already scope to bakery; non-edible still filters bakery out client-side on "All".
   const visibleArrivals = useMemo(() => {
+    if (isEdibleMode) return arrivals;
     if (selectedCategory !== 'all') return arrivals;
     return arrivals.filter(item => matchesCommerceKind(item.category, commerceKind));
-  }, [arrivals, commerceKind, selectedCategory]);
+  }, [arrivals, commerceKind, selectedCategory, isEdibleMode]);
   const visibleRecentlyViewed = useMemo(() => {
     return recentlyViewed.filter(item => {
       if (!matchesCommerceKind(item.category, commerceKind)) return false;
       if (selectedCategory === 'all') return true;
+      if (isEdibleMode) {
+        return categoryKey(item.subcategory) === categoryKey(selectedCategory);
+      }
       if (categoryKey(item.category) !== categoryKey(selectedCategory)) return false;
       if (selectedSubcategory === 'all') return true;
       return categoryKey(item.subcategory) === categoryKey(selectedSubcategory);
     });
-  }, [recentlyViewed, commerceKind, selectedCategory, selectedSubcategory]);
+  }, [recentlyViewed, commerceKind, selectedCategory, selectedSubcategory, isEdibleMode]);
 
   const loadCartProducts = useCallback(async () => {
     try {
@@ -598,7 +624,7 @@ export default function HomeScreen() {
         </ScrollView>
       ) : null}
 
-      {selectedCategory !== 'all' && subcategories.length > 0 ? (
+      {!isEdibleMode && selectedCategory !== 'all' && subcategories.length > 0 ? (
         <ScrollView
           horizontal
           nestedScrollEnabled

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -24,6 +24,8 @@ export default function SignUpScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const { enterGuestMode } = useAuth();
   const allowSkip = route?.params?.allowSkip !== false;
+  const scrollRef = useRef(null);
+  const passwordOffsetY = useRef(0);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -128,14 +130,28 @@ export default function SignUpScreen({ navigation, route }) {
     }
   }, [enterGuestMode]);
 
+  const scrollPasswordIntoView = useCallback(() => {
+    const y = Math.max(0, passwordOffsetY.current - 20);
+    const run = () => scrollRef.current?.scrollTo({ y, animated: true });
+    // Wait for the keyboard animation so the field lands above it.
+    setTimeout(run, Platform.OS === 'ios' ? 80 : 120);
+  }, []);
+
   return (
     <KeyboardAvoidingView
       style={[styles.flex, { paddingTop: insets.top + 12 }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 12 : 0}
     >
       <ScrollView
+        ref={scrollRef}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingBottom: Math.max(insets.bottom, 16) + 160 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.logoBlock}>
@@ -256,34 +272,41 @@ export default function SignUpScreen({ navigation, route }) {
           ) : null}
         </View>
 
-        <Text style={styles.label}>Password</Text>
-        <View style={styles.inputWrap}>
-          <TextInput
-            style={styles.input}
-            placeholder="Enter Your Password"
-            placeholderTextColor={AUTH.textMuted}
-            secureTextEntry={!showPassword}
-            value={password}
-            onChangeText={setPassword}
-            editable={!submitting && !oauthBusy}
-            autoCapitalize="none"
-            autoCorrect={false}
-            textContentType="newPassword"
-          />
-          <TouchableOpacity
-            style={styles.eyeBtn}
-            onPress={() => setShowPassword((prev) => !prev)}
-            accessibilityRole="button"
-            accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            disabled={submitting || oauthBusy}
-          >
-            <Icon
-              name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-              size={22}
-              color={AUTH.textMuted}
+        <View
+          onLayout={(e) => {
+            passwordOffsetY.current = e.nativeEvent.layout.y;
+          }}
+        >
+          <Text style={styles.label}>Password</Text>
+          <View style={styles.inputWrap}>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter Your Password"
+              placeholderTextColor={AUTH.textMuted}
+              secureTextEntry={!showPassword}
+              value={password}
+              onChangeText={setPassword}
+              editable={!submitting && !oauthBusy}
+              autoCapitalize="none"
+              autoCorrect={false}
+              textContentType="newPassword"
+              onFocus={scrollPasswordIntoView}
             />
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.eyeBtn}
+              onPress={() => setShowPassword((prev) => !prev)}
+              accessibilityRole="button"
+              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              disabled={submitting || oauthBusy}
+            >
+              <Icon
+                name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                size={22}
+                color={AUTH.textMuted}
+              />
+            </TouchableOpacity>
+          </View>
         </View>
 
         <TouchableOpacity
