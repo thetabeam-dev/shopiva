@@ -10,6 +10,7 @@ import { GetShopOwnerByShopIdService } from "../../services/business/shop.js";
 import { sendNotificationEmail } from "../../services/email.js";
 import { emitBuyerPaymentToVendor } from "../../socket/order.js";
 import { ensurePaidOrderChatRoom } from "../../services/buyer/checkoutConfirm.js";
+import { recordPlatformPromoAbsorptionForOrder } from "../../services/platformPromoAbsorption.js";
 
 async function notifyVendorOfBuyerPayment(
   shopId: unknown,
@@ -254,6 +255,11 @@ export async function PostBuyerPayAcceptedOrderController(req: AuthRequest, res:
     }
 
     await ensurePaidOrderChatRoom(userId, orderId, order.shop_id);
+    try {
+      await recordPlatformPromoAbsorptionForOrder(orderId);
+    } catch (err) {
+      console.error("platform promo absorption record failed", err);
+    }
     const detail = await orderTransformer(String(orderId));
     res.status(200).json({ ok: true, order: detail, reference });
     void notifyVendorOfBuyerPayment(order.shop_id, orderId, order.customer_id, reference);

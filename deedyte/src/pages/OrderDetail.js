@@ -50,6 +50,7 @@ import {
 } from '../utils/statusTheme';
 import { set_disputeInfo } from '../../redux/dispute';
 import { MessageIconBadge, useUnreadMessageCount } from '../components/UnreadMessageBadge';
+import { isOrderPickupFulfillment } from '../utils/orderFulfillment';
 
 const SHIPPING_METHOD_OPTIONS = [
   { label: 'Third-party logistics partner', value: 'third_party_logistics' },
@@ -57,6 +58,7 @@ const SHIPPING_METHOD_OPTIONS = [
   { label: 'Courier service', value: 'courier_service' },
   { label: 'Bus transport / waybill', value: 'bus_waybill' },
   { label: 'Self delivery', value: 'self_delivery' },
+  { label: 'Customer pickup', value: 'customer_pickup' },
 ];
 
 const FULFILLMENT_TIMEFRAME_OPTIONS = [
@@ -76,7 +78,8 @@ const VENDOR_EDITABLE_SHIPPING_STATUSES = new Set([
 ]);
 
 function shippingUsesTrackingId(method) {
-  return method != null && method !== 'self_delivery';
+  const key = String(method ?? '').trim();
+  return key !== '' && key !== 'self_delivery' && key !== 'customer_pickup';
 }
 
 function phoneDigits(raw) {
@@ -318,27 +321,48 @@ const ORDER_PROGRESS_STEPS = [
   { label: 'Completed', icon: 'wallet-outline', statuses: ['order_completed'] },
 ];
 
-function orderProgressIndex(statusKey) {
-  const key = String(statusKey ?? '').toLowerCase();
-  return ORDER_PROGRESS_STEPS.findIndex(step => step.statuses.includes(key));
+/** Pickup orders skip the Shipping step; ready/out statuses share one pickup step. */
+function orderProgressSteps(isPickup) {
+  if (!isPickup) return ORDER_PROGRESS_STEPS;
+  return [
+    { label: 'Pending', icon: 'time-outline', statuses: ['unpaid', 'payment_received'] },
+    { label: 'Accepted', icon: 'checkmark-done-outline', statuses: ['order_accepted'] },
+    { label: 'Processing', icon: 'cube-outline', statuses: ['order_processing'] },
+    {
+      label: 'Ready for Pickup',
+      icon: 'storefront-outline',
+      statuses: ['order_shipping', 'order_out_for_delivery'],
+    },
+    { label: 'Delivered', icon: 'bag-check-outline', statuses: ['order_delivered'] },
+    { label: 'Confirmed', icon: 'shield-checkmark-outline', statuses: ['order_confirmed'] },
+    { label: 'Completed', icon: 'wallet-outline', statuses: ['order_completed'] },
+  ];
 }
 
-function OrderProgress({ statusKey }) {
-  const current = orderProgressIndex(statusKey);
+function orderProgressIndex(statusKey, steps) {
+  const key = String(statusKey ?? '').toLowerCase();
+  return steps.findIndex(step => step.statuses.includes(key));
+}
+
+function OrderProgress({ statusKey, isPickup = false }) {
+  const steps = orderProgressSteps(isPickup);
+  const current = orderProgressIndex(statusKey, steps);
   const stopped = ['order_cancelled', 'order_rejected', 'order_disputed'].includes(
     String(statusKey ?? '').toLowerCase(),
   );
   const reached = index => !stopped && current >= index;
-  const topRow = ORDER_PROGRESS_STEPS.slice(0, 4).map((step, index) => ({ step, index }));
-  const bottomRow = ORDER_PROGRESS_STEPS.slice(4)
-    .map((step, offset) => ({ step, index: offset + 4 }))
+  const topCount = Math.min(4, steps.length);
+  const topRow = steps.slice(0, topCount).map((step, index) => ({ step, index }));
+  const bottomRow = steps
+    .slice(topCount)
+    .map((step, offset) => ({ step, index: offset + topCount }))
     .reverse();
 
   const renderStep = ({ step, index }, { lineToLeft = false, drop = false } = {}) => {
     const done = !stopped && current >= 0 && index < current;
     const active = !stopped && index === current;
     const nextIndex = index + 1;
-    const showSideLine = nextIndex < ORDER_PROGRESS_STEPS.length && (lineToLeft || index < 3);
+    const showSideLine = nextIndex < steps.length && (lineToLeft || index < topCount - 1);
     return (
       <View key={step.label} style={styles.progressItem}>
         {showSideLine ? (
@@ -350,7 +374,7 @@ function OrderProgress({ statusKey }) {
           />
         ) : null}
         {drop ? (
-          <View style={[styles.progressDrop, reached(4) && styles.progressLineOn]} />
+          <View style={[styles.progressDrop, reached(topCount) && styles.progressLineOn]} />
         ) : null}
         <View
           style={[
@@ -384,11 +408,11 @@ function OrderProgress({ statusKey }) {
       <Text style={styles.progressSubtitle}>Track where your order is right now</Text>
       <View style={styles.progressCard}>
         <View style={[styles.progressRow, styles.progressRowGap]}>
-          {topRow.map(item => renderStep(item, { drop: item.index === 3 }))}
+          {topRow.map(item => renderStep(item, { drop: item.index === topCount - 1 && bottomRow.length > 0 }))}
         </View>
         <View style={styles.progressRow}>
           {bottomRow.length < topRow.length ? <View style={styles.progressSpacer} /> : null}
-          {bottomRow.map(item => renderStep(item, { lineToLeft: item.index < ORDER_PROGRESS_STEPS.length - 1 }))}
+          {bottomRow.map(item => renderStep(item, { lineToLeft: item.index < steps.length - 1 }))}
         </View>
       </View>
       {stopped ? (
@@ -402,7 +426,7 @@ function OrderProgress({ statusKey }) {
   );
 }
 
-function orderTurnHint(role, statusKey, awaitingBuyerPayment, eventCount) {
+function orderTurnHint(role, statusKey, awaitingBuyerPayment, eventCount, needsAcceptance = false) {
   const vendor = role === 'vendor';
   const status = String(statusKey ?? '').toLowerCase();
   if (status === 'order_cancelled' || status === 'order_rejected') {
@@ -411,8 +435,11 @@ function orderTurnHint(role, statusKey, awaitingBuyerPayment, eventCount) {
   if (status === 'order_disputed') {
     return 'A dispute is open. Press the button below to view it.';
   }
-  if (vendor && eventCount <= 1) {
+  if (vendor && needsAcceptance && status === 'payment_received') {
     return 'Your turn. Press Accept or Reject below to respond to this order.';
+  }
+  if (vendor && status === 'payment_received' && !needsAcceptance) {
+    return 'This invoice was already priced and paid. Press the button below to start processing.';
   }
   if (vendor && status === 'order_accepted' && awaitingBuyerPayment) {
     return 'Waiting on the buyer to pay. The button below is not your action yet.';
@@ -618,6 +645,42 @@ export default function OrderDetailScreen() {
     }
     return '';
   }, [orderInfo?.order_events]);
+
+  const isPickupOrder = useMemo(
+    () => isOrderPickupFulfillment({
+      shippingAddress: orderInfo?.order?.shipping_address,
+      shippingMethod: orderInfo?.order?.shipping_method,
+      shippingFee: orderInfo?.order?.shipping_fee,
+      orderEvents: orderInfo?.order_events,
+      fulfillment: orderInfo?.order?.buyer_fulfillment,
+    }),
+    [
+      orderInfo?.order?.shipping_address,
+      orderInfo?.order?.shipping_method,
+      orderInfo?.order?.shipping_fee,
+      orderInfo?.order?.buyer_fulfillment,
+      orderInfo?.order_events,
+    ],
+  );
+
+  /**
+   * Accept/Reject is only for cart orders where shipping was not priced yet.
+   * Paid chat invoices already include shipping (pickup ₦0 or ship-to-address fee) — skip acceptance.
+   */
+  const isPrepaidInvoiceOrder = useMemo(() => {
+    const events = Array.isArray(orderInfo?.order_events) ? orderInfo.order_events : [];
+    const paid = events.find((row) => String(row?.stage ?? '').toLowerCase() === 'payment_received');
+    const meta = parseEventMeta(paid?.meta);
+    return String(meta.shipping_fee_status ?? '').toLowerCase() === 'set';
+  }, [orderInfo?.order_events]);
+
+  const needsVendorAcceptance = useMemo(() => {
+    const status = String(orderInfo?.order?.fulfillment_status ?? '').toLowerCase();
+    if (status !== 'payment_received') return false;
+    if (isPrepaidInvoiceOrder) return false;
+    const events = Array.isArray(orderInfo?.order_events) ? orderInfo.order_events : [];
+    return events.length <= 1;
+  }, [orderInfo?.order?.fulfillment_status, orderInfo?.order_events, isPrepaidInvoiceOrder]);
 
   useEffect(() => {
     if (!orderInfo) return;
@@ -912,6 +975,37 @@ export default function OrderDetailScreen() {
   }, [orderInfo, auth.activeRole]);
 
 
+  const pickupPartyPhone = useMemo(() => {
+    const statusReady = ['order_shipping', 'order_out_for_delivery', 'order_delivered'].includes(
+      String(statusKey ?? '').toLowerCase(),
+    );
+    const showPickupPhone =
+      Boolean(orderInfo?.order?.reveal_pickup_phone)
+      || (isPickupOrder && statusReady);
+    if (!showPickupPhone) return '';
+    const isVendor = auth.activeRole === 'vendor';
+    return String(
+      isVendor
+        ? (orderInfo?.customer?.phone || orderInfo?.user?.phone || '')
+        : (
+          orderInfo?.shop?.contactphone
+          || orderInfo?.shop?.contactPhone
+          || orderInfo?.shop?.owner?.phone
+          || ''
+        ),
+    ).trim();
+  }, [
+    auth.activeRole,
+    isPickupOrder,
+    orderInfo?.customer?.phone,
+    orderInfo?.order?.reveal_pickup_phone,
+    orderInfo?.shop?.contactPhone,
+    orderInfo?.shop?.contactphone,
+    orderInfo?.shop?.owner?.phone,
+    orderInfo?.user?.phone,
+    statusKey,
+  ]);
+
   const onMail = () => {
     if (blockIfCancelled()) return;
     if (payKey !== 'paid') {
@@ -937,6 +1031,17 @@ export default function OrderDetailScreen() {
       chat: { roomId: orderInfo.room.id, name: '' }
     });
   };
+
+  const onCallPickupParty = useCallback(() => {
+    const dialPhone = phoneDigits(pickupPartyPhone);
+    if (!dialPhone) {
+      Alert.alert('Phone unavailable', 'No phone number is available for this contact yet.');
+      return;
+    }
+    Linking.openURL(`tel:${dialPhone}`).catch(() => {
+      Alert.alert('Could not open dialer', 'Try calling this number manually.');
+    });
+  }, [pickupPartyPhone]);
 
   const onDownloadInvoice = () => {
     if (blockIfCancelled()) return;
@@ -1152,11 +1257,21 @@ export default function OrderDetailScreen() {
     };
 
     if (auth.activeRole === 'vendor') {
+      const pickupMeta = {
+        shipping_address: orderInfo?.order?.shipping_address,
+        shipping_method: orderInfo?.order?.shipping_method,
+        shipping_fee: orderInfo?.order?.shipping_fee,
+        order_events: orderInfo?.order_events,
+        is_pickup: isPickupOrder,
+        fulfillment: isPickupOrder ? 'pickup' : 'delivery',
+        shop_id: orderInfo?.order?.shop_id || orderInfo?.shop?.id,
+      };
       if (statusKey === 'order_accepted') {
         navigation.navigate('Order-action', {
           action: 'processing',
           data: {
             ...base,
+            ...pickupMeta,
             event_type: 'processing',
             stage: 'order_processing',
           },
@@ -1169,8 +1284,9 @@ export default function OrderDetailScreen() {
           action: 'shipping',
           data: {
             ...base,
-            event_type: 'shipping',
-            stage: 'order_shipping',
+            ...pickupMeta,
+            event_type: isPickupOrder ? 'delivery' : 'shipping',
+            stage: isPickupOrder ? 'order_out_for_delivery' : 'order_shipping',
             invoice_delivery_time: orderInfo?.order?.estimated_delivery_date || orderInfo?.order?.shipping_method,
           },
         });
@@ -1178,10 +1294,24 @@ export default function OrderDetailScreen() {
       }
 
       if (statusKey === 'order_shipping') {
+        // Pickup no longer uses shipping; legacy pickup rows still advance to ready/out.
+        if (isPickupOrder) {
+          navigation.navigate('Order-action', {
+            action: 'delivered',
+            data: {
+              ...base,
+              ...pickupMeta,
+              event_type: 'delivered',
+              stage: 'order_delivered',
+            },
+          });
+          return;
+        }
         navigation.navigate('Order-action', {
           action: 'out_for_delivery',
           data: {
             ...base,
+            ...pickupMeta,
             event_type: 'delivery',
             stage: 'order_out_for_delivery',
             shipping_method: orderInfo?.order?.shipping_method,
@@ -1196,6 +1326,7 @@ export default function OrderDetailScreen() {
           action: 'delivered',
           data: {
             ...base,
+            ...pickupMeta,
             event_type: 'delivered',
             stage: 'order_delivered',
           },
@@ -1220,10 +1351,12 @@ export default function OrderDetailScreen() {
 
   const canEditShipping =
     auth.activeRole === 'vendor' &&
+    !isPickupOrder &&
     VENDOR_EDITABLE_SHIPPING_STATUSES.has(String(statusKey ?? '').toLowerCase()) &&
     !isOrderCancelled;
 
   const openEditShipping = useCallback(() => {
+    if (isPickupOrder) return;
     const o = orderInfo?.order;
     setEditShippingMethod(o?.shipping_method ?? null);
     setEditEstimatedDelivery(o?.estimated_delivery_date ?? null);
@@ -1242,9 +1375,10 @@ export default function OrderDetailScreen() {
         /* still validate against the vendor profile phone */
       }
     })();
-  }, [orderInfo]);
+  }, [orderInfo, isPickupOrder]);
 
   const saveEditShipping = useCallback(async () => {
+    if (isPickupOrder) return;
     if (editShippingMethod == null || editShippingMethod === '') {
       Alert.alert('Shipping method', 'Select how this order is being sent.');
       return;
@@ -1303,6 +1437,7 @@ export default function OrderDetailScreen() {
       setEditShippingSaving(false);
     }
   }, [
+    isPickupOrder,
     editShippingMethod,
     editLogisticProvider,
     editTrackingPhone,
@@ -1443,13 +1578,13 @@ export default function OrderDetailScreen() {
             : 'Start processing';
           break;
         case 'order_processing':
-          message = 'Start shipping';
+          message = isPickupOrder ? 'Mark ready for pickup' : 'Start shipping';
           break;
         case 'order_shipping':
-          message = 'Ready for pickup';
+          message = isPickupOrder ? 'Confirm customer collected' : 'Ready for pickup';
           break;
         case 'order_out_for_delivery':
-          message = 'Confirm delivery';
+          message = isPickupOrder ? 'Confirm customer collected' : 'Confirm delivery';
           break;
         case 'order_confirmed':
           message = 'Payment pending';
@@ -1478,13 +1613,13 @@ export default function OrderDetailScreen() {
           message = awaitingBuyerPayment ? 'Make payment now!' : 'Processing order';
           break;
         case 'order_processing':
-          message = 'Shipping in progress';
+          message = isPickupOrder ? 'Vendor is preparing your order' : 'Shipping in progress';
           break;
         case 'order_shipping':
-          message = 'Order shipped';
+          message = isPickupOrder ? 'Ready for pickup' : 'Order shipped';
           break;
         case 'order_out_for_delivery':
-          message = 'Out for delivery';
+          message = isPickupOrder ? 'Available for pickup' : 'Out for delivery';
           break;
         case 'order_confirmed':
           message = releasingFunds ? 'Releasing funds…' : 'Release Funds To Complete Order';
@@ -1653,16 +1788,29 @@ export default function OrderDetailScreen() {
                 return `${day} • ${time}`;
               })()}
             </Text>
-            <Pressable
-              onPress={onMail}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={styles.summaryHeroChat}
-              accessibilityRole="button"
-              accessibilityLabel={auth.activeRole === 'vendor' ? 'Message customer' : 'Message shop'}
-            >
-              <Icon name="chatbubble-ellipses-outline" size={22} color={COLOR.BRAND_COLOR} />
-              <MessageIconBadge count={unreadMessages} />
-            </Pressable>
+            <View style={styles.summaryHeroActions}>
+              {pickupPartyPhone ? (
+                <Pressable
+                  onPress={onCallPickupParty}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  style={styles.summaryHeroChat}
+                  accessibilityRole="button"
+                  accessibilityLabel={auth.activeRole === 'vendor' ? 'Call customer' : 'Call shop'}
+                >
+                  <Icon name="call-outline" size={20} color={COLOR.BRAND_COLOR} />
+                </Pressable>
+              ) : null}
+              <Pressable
+                onPress={onMail}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={styles.summaryHeroChat}
+                accessibilityRole="button"
+                accessibilityLabel={auth.activeRole === 'vendor' ? 'Message customer' : 'Message shop'}
+              >
+                <Icon name="chatbubble-ellipses-outline" size={22} color={COLOR.BRAND_COLOR} />
+                <MessageIconBadge count={unreadMessages} />
+              </Pressable>
+            </View>
           </View>
           <View
             style={[
@@ -1683,12 +1831,13 @@ export default function OrderDetailScreen() {
                 statusKey,
                 awaitingBuyerPayment,
                 orderInfo?.order_events?.length ?? 0,
+                needsVendorAcceptance,
               )}
             </Text>
           </View>
         </View>
 
-        <OrderProgress statusKey={statusKey} />
+        <OrderProgress statusKey={statusKey} isPickup={isPickupOrder} />
 
         <View style={styles.deliveryCard}>
           <View style={styles.deliveryAddressRow}>
@@ -1696,7 +1845,9 @@ export default function OrderDetailScreen() {
               <Icon name="location" size={18} color={COLOR.BRAND_COLOR} />
             </View>
             <View style={styles.deliveryAddressBody}>
-              <Text style={styles.deliveryAddressTitle}>Delivery Address</Text>
+              <Text style={styles.deliveryAddressTitle}>
+                {isPickupOrder ? 'Pickup Location' : 'Delivery Address'}
+              </Text>
               <Text style={styles.deliveryAddressText}>
                 {formatShippingAddress(orderInfo?.order?.shipping_address)}
               </Text>
@@ -1705,28 +1856,33 @@ export default function OrderDetailScreen() {
           <View style={styles.deliveryMeta}>
             <SummaryRow
               icon="cube-outline"
-              label="Shipping Method"
+              label={isPickupOrder ? 'Fulfillment' : 'Shipping Method'}
               value={String(
-                orderInfo?.order?.shipping_method?.split('_').join(' ') ||
-                'Awaiting shipment',
+                isPickupOrder
+                  ? 'Customer pickup'
+                  : (orderInfo?.order?.shipping_method?.split('_').join(' ') ||
+                    'Awaiting shipment'),
               )}
             />
             <SummaryRow
               icon="calendar-outline"
-              label="Estimated Delivery"
+              label={isPickupOrder ? 'Ready window' : 'Estimated Delivery'}
               value={String(
                 optionLabel(FULFILLMENT_TIMEFRAME_OPTIONS, orderInfo?.order?.estimated_delivery_date) ||
                 orderInfo?.order?.estimated_delivery_date?.split('_').join(' ') ||
                 'Not available',
               )}
+              last={isPickupOrder || !pickupStationAddress}
             />
+            {isPickupOrder ? null : (
             <SummaryRow
               icon="pricetag-outline"
-              label="Tracking Number"
+              label="Courier contact / logistics contact"
               value={String(orderInfo?.order?.tracking_number || 'Awaiting shipment')}
               last={!pickupStationAddress}
             />
-            {pickupStationAddress ? (
+            )}
+            {!isPickupOrder && pickupStationAddress ? (
               <SummaryRow
                 icon="business-outline"
                 label="Pickup station"
@@ -1898,26 +2054,27 @@ export default function OrderDetailScreen() {
                 {showEscrowFee ? (
                   <MoneyRow label="Escrow Fee" value={fmt(escrowCharge)} muted />
                 ) : null}
-                {!isVendor ? (
+                {!isVendor && discount > 0 ? (
                   <MoneyRow
                     label={promoLabel ? `Discount (${promoLabel})` : 'Discount'}
-                    value={discount > 0 ? `-${fmt(discount)}` : fmt(0)}
+                    value={`-${fmt(discount)}`}
                     muted
                   />
                 ) : null}
                 <MoneyRow
                   label="Shipping Cost"
-                  value={shippingPending ? 'Pending' : fmt(isVendor ? shipping : customerShipping)}
+                  value={
+                    shippingPending
+                      ? 'Pending'
+                      : isVendor
+                        ? fmt(shipping)
+                        : shippingSubsidy > 0 && customerShipping <= 0
+                          ? 'Free'
+                          : fmt(customerShipping)
+                  }
                   slashFrom={!isVendor && !shippingPending && shippingSubsidy > 0 ? shipping : 0}
                   muted
                 />
-                {!isVendor && shippingSubsidy > 0 ? (
-                  <MoneyRow
-                    label="Shipping subsidy"
-                    value={`-${fmt(shippingSubsidy)}`}
-                    muted
-                  />
-                ) : null}
                 {/* <MoneyRow label="Tax" value={fmt(0)} muted /> */}
                 <View style={styles.moneyDivider} />
                 <MoneyRow
@@ -1956,6 +2113,7 @@ export default function OrderDetailScreen() {
           const partyMeta = isVendor
             ? ''
             : ([displayShipping.city, displayShipping.state, displayShipping.country].filter(Boolean).join(', ') || 'Shop location unavailable');
+          const partyPhone = pickupPartyPhone;
           return (
             <View style={styles.shopCard}>
               <View style={styles.shopCardHead}>
@@ -1977,8 +2135,24 @@ export default function OrderDetailScreen() {
                 <View style={styles.shopCardIdentity}>
                   <Text style={styles.shopCardName} numberOfLines={1}>{partyName.toUpperCase()}</Text>
                   {partyMeta ? <Text style={styles.shopCardMeta} numberOfLines={2}>{partyMeta}</Text> : null}
+                  {partyPhone ? (
+                    <Text style={styles.shopCardPhone} numberOfLines={1}>
+                      {partyPhone}
+                    </Text>
+                  ) : null}
                 </View>
               </View>
+              {partyPhone ? (
+                <Pressable
+                  onPress={onCallPickupParty}
+                  style={({ pressed }) => [styles.shopCallBtn, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Call ${partyName}`}
+                >
+                  <Icon name="call-outline" size={18} color={COLOR.BRAND_COLOR} />
+                  <Text style={styles.shopCallText}>Call {isVendor ? 'customer' : 'shop'}</Text>
+                </Pressable>
+              ) : null}
               <Pressable
                 onPress={onMail}
                 style={({ pressed }) => [styles.shopMessageBtn, pressed && styles.pressed]}
@@ -2001,7 +2175,7 @@ export default function OrderDetailScreen() {
         ]}
       >
         {!isOrderCancelled &&
-          orderInfo?.order_events?.length === 1 &&
+          needsVendorAcceptance &&
           auth.activeRole === 'vendor' && (
             <>
               <Pressable
@@ -2021,6 +2195,9 @@ export default function OrderDetailScreen() {
                       shipping_address: orderInfo.order.shipping_address,
                       shipping_method: orderInfo.order.shipping_method,
                       shipping_fee: orderInfo.order.shipping_fee,
+                      order_events: orderInfo.order_events,
+                      is_pickup: isPickupOrder,
+                      fulfillment: isPickupOrder ? 'pickup' : 'delivery',
                       event_type: 'acceptance',
                       stage: 'order_accepted',
                       actor_type: 'vendor',
@@ -2069,7 +2246,8 @@ export default function OrderDetailScreen() {
               </Pressable>
             </>
           )}
-        {orderInfo?.order_events?.length > 1 &&
+        {!needsVendorAcceptance &&
+          orderInfo?.order_events?.length >= 1 &&
           (statusKey !== 'order_delivered' &&
             statusKey !== 'order_disputed' &&
             auth.activeRole === 'customer' ? (
@@ -2293,7 +2471,7 @@ export default function OrderDetailScreen() {
                     autoCapitalize="words"
                   />
                   <Text style={styles.editShippingLabel}>
-                    {`Tracking Number (${optionLabel(SHIPPING_METHOD_OPTIONS, editShippingMethod) || 'shipping method'} phone number)`}
+                    {`Courier contact / logistics contact (${optionLabel(SHIPPING_METHOD_OPTIONS, editShippingMethod) || 'shipping method'} phone number)`}
                   </Text>
                   <TextInput
                     style={styles.editShippingInput}
@@ -2402,7 +2580,9 @@ export default function OrderDetailScreen() {
             </Text>
             <Text style={styles.cancelledModalBody}>
               {statusKey === 'payment_received'
-                ? "Payment was received. The vendor still needs to accept this order before fulfillment can begin."
+                ? (needsVendorAcceptance
+                  ? 'Payment was received. Accept or reject this order before fulfillment can begin.'
+                  : 'Payment was received on a priced invoice. No accept/reject step is required — continue processing.')
                 : statusKey === 'order_delivered' && auth.activeRole === 'vendor'
                   ? 'This order has been delivered. Waiting for the customer to confirm they received it. Escrow will release funds after confirmation.'
                   : statusKey === 'order_confirmed'
@@ -2572,6 +2752,11 @@ const styles = StyleSheet.create({
     color: '#6B7280',
   },
   summaryHeroDateGrow: { flex: 1 },
+  summaryHeroActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   summaryHeroChat: {
     width: 36,
     height: 36,
@@ -2688,6 +2873,29 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontSize: 13,
     color: '#6B7280',
+  },
+  shopCardPhone: {
+    marginTop: 4,
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLOR.BRAND_COLOR,
+  },
+  shopCallBtn: {
+    marginTop: 12,
+    minHeight: 46,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: COLOR.BRAND_COLOR,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  shopCallText: {
+    color: COLOR.BRAND_COLOR,
+    fontSize: 15,
+    fontWeight: '700',
   },
   shopMessageBtn: {
     marginTop: 12,

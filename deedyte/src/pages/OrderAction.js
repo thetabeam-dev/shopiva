@@ -29,6 +29,7 @@ import { getStorefrontShopDelivery } from '../api/storefront';
 import { formatNaira } from '../utils/formatNaira';
 import { computeMultiItemShippingFee, normalizeShopDelivery } from '../utils/vendorDelivery';
 import { formatShippingAddress, shippingAddressState } from '../utils/shippingAddress';
+import { isOrderPickupFulfillment } from '../utils/orderFulfillment';
 import FormKeyboardAvoiding from '../components/FormKeyboardAvoiding';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { deliveryTimeKey } from '../utils/deliveryTime';
@@ -63,12 +64,24 @@ const SHIPPING_METHOD_OPTIONS = [
   { label: 'Courier service', value: 'courier_service' },
   { label: 'Bus transport / waybill', value: 'bus_waybill' },
   { label: 'Self delivery', value: 'self_delivery' },
-  // { label: 'Customer pickup', value: 'customer_pickup' },
+  { label: 'Customer pickup', value: 'customer_pickup' },
 ];
 
-/** Carrier-assisted methods need a tracking / reference ID; self delivery does not. */
+/** Carrier-assisted methods need a tracking / reference ID; self delivery / customer pickup do not. */
 function shippingUsesTrackingId(method) {
-  return method != null && method !== 'self_delivery';
+  const key = String(method ?? '').trim();
+  return key !== '' && key !== 'self_delivery' && key !== 'customer_pickup';
+}
+
+function orderIsPickup(data) {
+  return isOrderPickupFulfillment({
+    shippingAddress: data?.shipping_address,
+    shippingMethod: data?.shipping_method,
+    shippingFee: data?.shipping_fee,
+    orderEvents: data?.order_events,
+    fulfillment: data?.fulfillment,
+    isPickup: data?.is_pickup,
+  });
 }
 
 function phoneDigits(raw) {
@@ -190,6 +203,7 @@ function Acceptance({ acceptance_value, updateAccptance, data }) {
   const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
   const [loading, setLoading] = useState(false);
+  const isPickup = orderIsPickup(data);
 
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
@@ -199,7 +213,11 @@ function Acceptance({ acceptance_value, updateAccptance, data }) {
   const [confirmPerformancePolicy, setConfirmPerformancePolicy] =
     useState(false);
   const [shippingFee, setShippingFee] = useState('');
-  const fixedShippingFee = Number(data?.shipping_fee) > 0 ? Number(data.shipping_fee) : null;
+  const fixedShippingFee = isPickup
+    ? 0
+    : Number(data?.shipping_fee) > 0
+      ? Number(data.shipping_fee)
+      : null;
   const [shopShippingCap, setShopShippingCap] = useState(null);
 
   const navigation = useNavigation();
@@ -391,16 +409,20 @@ function Acceptance({ acceptance_value, updateAccptance, data }) {
               ]}
             >
               <View style={styles.processingCard}>
-                <Text style={styles.processingSectionTitle}>Delivery destination</Text>
+                <Text style={styles.processingSectionTitle}>
+                  {isPickup ? 'Pickup location' : 'Delivery destination'}
+                </Text>
                 <Text style={styles.processingSectionSubtitle}>
                   {formatShippingAddress(data?.shipping_address)}
                 </Text>
                 <Text style={styles.processingFieldHint}>
-                  Buyer&apos;s full delivery address and landmark
+                  {isPickup
+                    ? 'Buyer will collect this order from your shop'
+                    : "Buyer's full delivery address and landmark"}
                 </Text>
               </View>
 
-              {fixedShippingFee != null ? null : (
+              {isPickup || fixedShippingFee != null ? null : (
               <View style={styles.processingCard}>
                 <Text style={styles.processingSectionTitle}>Set shipping fee</Text>
                 <Text style={styles.processingFieldHint}>
@@ -504,15 +526,26 @@ function Acceptance({ acceptance_value, updateAccptance, data }) {
                     );
                     return;
                   }
-                  const shippingFeeAmount = fixedShippingFee ?? shippingFeeNumber(shippingFee);
-                  if (fixedShippingFee == null && (!Number.isFinite(shippingFeeAmount) || shippingFeeAmount < 0 || shippingFee.trim() === '')) {
+                  const shippingFeeAmount = isPickup
+                    ? 0
+                    : (fixedShippingFee ?? shippingFeeNumber(shippingFee));
+                  if (
+                    !isPickup &&
+                    fixedShippingFee == null &&
+                    (!Number.isFinite(shippingFeeAmount) || shippingFeeAmount < 0 || shippingFee.trim() === '')
+                  ) {
                     Alert.alert(
                       'Shipping fee required',
                       'Enter the shipping fee for this delivery address.',
                     );
                     return;
                   }
-                  if (fixedShippingFee == null && shopShippingCap != null && shippingFeeAmount > shopShippingCap) {
+                  if (
+                    !isPickup &&
+                    fixedShippingFee == null &&
+                    shopShippingCap != null &&
+                    shippingFeeAmount > shopShippingCap
+                  ) {
                     Alert.alert(
                       'Shipping fee',
                       `This fee cannot be more than ${formatNaira(shopShippingCap)}, the shipping fee set on your shop for this State.`,
@@ -537,6 +570,7 @@ function Acceptance({ acceptance_value, updateAccptance, data }) {
                         },
                         shipping_fee: shippingFeeAmount,
                         estimated_shipping_fee: Number(data?.shipping_fee) || null,
+                        fulfillment: isPickup ? 'pickup' : 'delivery',
                       },
                       notes: note,
                       actor_id: u.id,
@@ -548,7 +582,9 @@ function Acceptance({ acceptance_value, updateAccptance, data }) {
                   }
                   Alert.alert(
                     'Confirm order acceptance',
-                    'By accepting this order, you agree to deliver the item to the customer',
+                    isPickup
+                      ? 'By accepting this order, you agree to prepare it for customer pickup at your shop'
+                      : 'By accepting this order, you agree to deliver the item to the customer',
                     [
                       { text: 'Cancel', style: 'cancel' },
                       {
@@ -713,11 +749,14 @@ function Shipping({ data }) {
   const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
   const navigation = useNavigation();
+  const isPickup = orderIsPickup(data);
   const [loading, setLoading] = useState(false);
   const [handedOffForShipping, setHandedOffForShipping] = useState(false);
   const [withinCommittedTimeframe, setWithinCommittedTimeframe] =
     useState(false);
-  const [shippingMethod, setShippingMethod] = useState(null);
+  const [shippingMethod, setShippingMethod] = useState(
+    isPickup ? 'customer_pickup' : null,
+  );
   const [estimatedDelivery, setEstimatedDelivery] = useState(() => deliveryTimeKey(data?.invoice_delivery_time));
   const [logisticProvider, setLogisticProvider] = useState('');
   const [trackingId, setTrackingId] = useState('');
@@ -727,6 +766,10 @@ function Shipping({ data }) {
   useEffect(() => {
     connectChatSocket();
   }, []);
+
+  useEffect(() => {
+    if (isPickup) setShippingMethod('customer_pickup');
+  }, [isPickup]);
 
   useEffect(() => {
     let cancelled = false;
@@ -754,41 +797,46 @@ function Shipping({ data }) {
   const optionLabel = (options, value) =>
     options.find(o => o.value === value)?.label ?? null;
 
+  const effectiveShippingMethod = isPickup ? 'customer_pickup' : shippingMethod;
+
   const buildShippingMeta = () => ({
     ...(data.meta && typeof data.meta === 'object' ? data.meta : {}),
     handed_off_for_shipping: handedOffForShipping,
     within_committed_timeframe: withinCommittedTimeframe,
-    shipping_method: shippingMethod,
-    shipping_method_label: optionLabel(SHIPPING_METHOD_OPTIONS, shippingMethod),
+    shipping_method: effectiveShippingMethod,
+    shipping_method_label: optionLabel(SHIPPING_METHOD_OPTIONS, effectiveShippingMethod),
     estimated_delivery: estimatedDelivery,
     estimated_delivery_label: optionLabel(
       FULFILLMENT_TIMEFRAME_OPTIONS,
       estimatedDelivery,
     ),
-    logistic_provider: shippingUsesTrackingId(shippingMethod)
+    logistic_provider: shippingUsesTrackingId(effectiveShippingMethod)
       ? logisticProvider.trim() || null
       : null,
-    tracking_id: shippingUsesTrackingId(shippingMethod)
+    tracking_id: shippingUsesTrackingId(effectiveShippingMethod)
       ? trackingId.trim() || null
       : null,
+    fulfillment: isPickup ? 'pickup' : 'delivery',
   });
 
   const validateShipping = () => {
     if (!handedOffForShipping || !withinCommittedTimeframe) {
       Alert.alert(
         'Confirmations required',
-        'Confirm both statements before you mark this order as shipping.',
+        isPickup
+          ? 'Confirm both statements before you mark this order ready for pickup.'
+          : 'Confirm both statements before you mark this order as shipping.',
       );
       return false;
     }
-    if (shippingMethod == null || shippingMethod === '') {
+    if (!isPickup && (shippingMethod == null || shippingMethod === '')) {
       Alert.alert(
         'Shipping method',
         'Select how this order is being sent to the customer.',
       );
       return false;
     }
-    if (shippingUsesTrackingId(shippingMethod)) {
+    if (!isPickup && shippingUsesTrackingId(shippingMethod)) {
       if (!logisticProvider.trim()) {
         Alert.alert(
           'Logistics provider required',
@@ -814,8 +862,10 @@ function Shipping({ data }) {
     }
     if (estimatedDelivery == null || estimatedDelivery === '') {
       Alert.alert(
-        'Delivery window',
-        'Select when the customer should expect delivery (or pickup).',
+        isPickup ? 'Pickup window' : 'Delivery window',
+        isPickup
+          ? 'Select when the customer should expect the order to be ready for pickup.'
+          : 'Select when the customer should expect delivery (or pickup).',
       );
       return false;
     }
@@ -824,22 +874,33 @@ function Shipping({ data }) {
 
   const submitShipping = async () => {
     if (!validateShipping()) return;
-    setLoading(!loading);
-    const u = await getStoredUser();
-    const response = await emitSocketAck('order_shipping', {
-      ...data,
-      meta: buildShippingMeta(),
-      outcome: 'success',
-      actor_id: u.id,
-    });
-    if (response.success) {
-      dispatch(set_orderInfo(response.result));
-      navigation.goBack();
-    } else {
-      Alert.alert(
-        'Could not mark as shipping',
-        response?.message || response?.error || 'Try again.',
-      );
+    setLoading(true);
+    try {
+      const u = await getStoredUser();
+      // Pickup skips shipping stage on the API (processing → out_for_delivery).
+      const response = await emitSocketAck('order_shipping', {
+        order_id: data.order_id,
+        recipient: data.recipient,
+        actor_type: data.actor_type || 'vendor',
+        event_type: isPickup ? 'delivery' : 'shipping',
+        stage: isPickup ? 'order_out_for_delivery' : 'order_shipping',
+        meta: buildShippingMeta(),
+        notes: data.notes || '',
+        outcome: 'success',
+        actor_id: u.id,
+        app_role: 'vendor',
+      });
+      if (response.success) {
+        dispatch(set_orderInfo(response.result));
+        navigation.goBack();
+      } else {
+        Alert.alert(
+          isPickup ? 'Could not mark ready for pickup' : 'Could not mark as shipping',
+          response?.message || response?.error || 'Try again.',
+        );
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -861,30 +922,42 @@ function Shipping({ data }) {
           >
             {/* 1 — Commitments */}
             <View style={styles.processingCard}>
-              <Text style={styles.processingSectionTitle}>Ship order</Text>
+              <Text style={styles.processingSectionTitle}>
+                {isPickup ? 'Ready for pickup' : 'Ship order'}
+              </Text>
               <Text style={styles.processingSectionSubtitle}>
-                Confirm the order is on its way (or ready for pickup) and still
-                matches what you promised.
+                {isPickup
+                  ? 'Confirm the order is ready at your shop and still matches what you promised.'
+                  : 'Confirm the order is on its way and still matches what you promised.'}
               </Text>
               <View style={styles.processingChecklist}>
                 <ConfirmCheckbox
                   checked={handedOffForShipping}
                   onToggle={setHandedOffForShipping}
-                  label="I've shipped this order or released it for shipping"
+                  label={
+                    isPickup
+                      ? 'This order is ready for the customer to pick up at my shop'
+                      : "I've shipped this order or released it for shipping"
+                  }
                   rowStyle={styles.processingCheckboxRow}
                 />
                 <View style={styles.processingChecklistDivider} />
                 <ConfirmCheckbox
                   checked={withinCommittedTimeframe}
                   onToggle={setWithinCommittedTimeframe}
-                  label="Shipping stays within the timeframe I committed to"
+                  label={
+                    isPickup
+                      ? 'Ready time stays within the timeframe I committed to'
+                      : 'Shipping stays within the timeframe I committed to'
+                  }
                   rowStyle={styles.processingCheckboxRow}
                 />
 
               </View>
             </View>
 
-            {/* 2 — How it ships */}
+            {/* 2 — How it ships (delivery only) */}
+            {isPickup ? null : (
             <View style={styles.processingCard}>
               <Text style={styles.processingFieldLabel}>Shipping method</Text>
               <Text style={styles.processingFieldHint}>
@@ -897,7 +970,7 @@ function Shipping({ data }) {
                 selectedTextStyle={styles.selectedTextStyle}
                 itemTextStyle={styles.processingDropdownItem}
                 iconStyle={styles.iconStyle}
-                data={SHIPPING_METHOD_OPTIONS}
+                data={SHIPPING_METHOD_OPTIONS.filter((o) => o.value !== 'customer_pickup')}
                 maxHeight={320}
                 labelField="label"
                 valueField="value"
@@ -939,7 +1012,7 @@ function Shipping({ data }) {
                       styles.shippingTrackingLabel,
                     ]}
                   >
-                    {`Tracking Number (${optionLabel(SHIPPING_METHOD_OPTIONS, shippingMethod) || 'shipping method'} phone number)`}
+                    {`Courier contact / logistics contact (${optionLabel(SHIPPING_METHOD_OPTIONS, shippingMethod) || 'shipping method'} phone number)`}
                   </Text>
                   <Text style={styles.processingFieldHint}>
                     11-digit phone number starting with 0. Do not use your personal number or your shop contact number.
@@ -959,15 +1032,17 @@ function Shipping({ data }) {
                 </>
               ) : null}
             </View>
+            )}
 
             {/* 3 — When it arrives */}
             <View style={styles.processingCard}>
               <Text style={styles.processingFieldLabel}>
-                Expected delivery window
+                {isPickup ? 'Expected ready window' : 'Expected delivery window'}
               </Text>
               <Text style={styles.processingFieldHint}>
-                When should the customer expect the order? Align this with the
-                method you chose.
+                {isPickup
+                  ? 'When should the customer expect the order to be ready at your shop?'
+                  : 'When should the customer expect the order? Align this with the method you chose.'}
               </Text>
               <Dropdown
                 style={styles.processingDropdown}
@@ -989,10 +1064,11 @@ function Shipping({ data }) {
             {/* 4 — Disclaimer */}
             <View style={[styles.processingCard, styles.acceptDisclaimerCard]}>
               <Text style={styles.acceptIntroText}>
-                By confirming, you state that shipment or pickup details above
-                are accurate. Keep the customer updated if anything changes.
+                {isPickup
+                  ? 'By confirming, you state that this order is ready for pickup at your shop. Keep the customer updated if anything changes.'
+                  : 'By confirming, you state that shipment details above are accurate. Keep the customer updated if anything changes.'}
               </Text>
-              {shippingUsesTrackingId(shippingMethod) ? (
+              {!isPickup && shippingUsesTrackingId(shippingMethod) ? (
                 <View style={styles.shippingNotice}>
                   <Icon name="information-circle" size={20} color="#B45309" />
                   <View style={{ flex: 1 }}>
@@ -1024,8 +1100,10 @@ function Shipping({ data }) {
             <Pressable
               onPress={() => {
                 Alert.alert(
-                  'Confirm shipping',
-                  'Submit this shipping update for the customer?',
+                  isPickup ? 'Confirm ready for pickup' : 'Confirm shipping',
+                  isPickup
+                    ? 'Tell the customer this order is ready to collect at your shop?'
+                    : 'Submit this shipping update for the customer?',
                   [
                     { text: 'Cancel', style: 'cancel' },
                     {
@@ -1055,6 +1133,11 @@ function OutForDelivery({ data }) {
   const dispatch = useDispatch();
   const navigation = useNavigation();
   const { orderInfo } = useSelector(s => s.orderInfo);
+  const isPickup = orderIsPickup({
+    ...data,
+    shipping_address:
+      data?.shipping_address ?? orderInfo?.order?.shipping_address,
+  });
   const shippingMethod = String(
     data?.shipping_method ?? orderInfo?.order?.shipping_method ?? '',
   );
@@ -1064,27 +1147,32 @@ function OutForDelivery({ data }) {
   const [loading, setLoading] = useState(false);
   const [confirmOutForDelivery, setConfirmOutForDelivery] = useState(false);
   const [finalDeliveryHandler, setFinalDeliveryHandler] = useState(() =>
-    mapShippingMethodToFinalHandler(shippingMethod),
+    isPickup ? 'customer_pickup_hub' : mapShippingMethodToFinalHandler(shippingMethod),
   );
   const [riderContact, setRiderContact] = useState('');
   const [pickupStationAddress, setPickupStationAddress] = useState('');
-  const requiresPickupStation = shippingUsesTrackingId(shippingMethod);
+  const requiresPickupStation = !isPickup && shippingUsesTrackingId(shippingMethod);
 
   useEffect(() => {
     connectChatSocket();
   }, []);
 
   useEffect(() => {
+    if (isPickup) {
+      setFinalDeliveryHandler('customer_pickup_hub');
+      return;
+    }
     const mapped = mapShippingMethodToFinalHandler(shippingMethod);
     if (mapped) setFinalDeliveryHandler(prev => prev ?? mapped);
-  }, [shippingMethod]);
+  }, [shippingMethod, isPickup]);
 
   useEffect(() => {
+    if (isPickup) return;
     if (!shippingUsesTrackingId(shippingMethod) || !isValidTrackingPhone(shippingTrackingPhone)) {
       return;
     }
     setRiderContact(prev => (prev.trim() ? prev : shippingTrackingPhone));
-  }, [shippingMethod, shippingTrackingPhone]);
+  }, [shippingMethod, shippingTrackingPhone, isPickup]);
 
   const optionLabel = (options, value) =>
     options.find(o => o.value === value)?.label ?? null;
@@ -1092,26 +1180,29 @@ function OutForDelivery({ data }) {
   const buildMeta = () => ({
     ...(data.meta && typeof data.meta === 'object' ? data.meta : {}),
     out_for_delivery_confirmed: confirmOutForDelivery,
-    final_delivery_handler: finalDeliveryHandler,
+    final_delivery_handler: isPickup ? 'customer_pickup_hub' : finalDeliveryHandler,
     final_delivery_handler_label: optionLabel(
       FINAL_DELIVERY_HANDLER_OPTIONS,
-      finalDeliveryHandler,
+      isPickup ? 'customer_pickup_hub' : finalDeliveryHandler,
     ),
-    rider_contact: riderContact.trim() || null,
+    rider_contact: isPickup ? null : (riderContact.trim() || null),
     pickup_station_address: requiresPickupStation
       ? pickupStationAddress.trim() || null
       : null,
+    fulfillment: isPickup ? 'pickup' : 'delivery',
   });
 
   const validate = () => {
     if (!confirmOutForDelivery) {
       Alert.alert(
         'Confirmation required',
-        'Confirm that this order is out for final delivery before continuing.',
+        isPickup
+          ? 'Confirm that this order is available for the customer to pick up before continuing.'
+          : 'Confirm that this order is out for final delivery before continuing.',
       );
       return false;
     }
-    if (finalDeliveryHandler == null || finalDeliveryHandler === '') {
+    if (!isPickup && (finalDeliveryHandler == null || finalDeliveryHandler === '')) {
       Alert.alert(
         'Final delivery',
         'Select who is handling the final delivery.',
@@ -1174,21 +1265,28 @@ function OutForDelivery({ data }) {
           >
             <View style={styles.processingCard}>
               <Text style={styles.processingSectionTitle}>
-                Out for delivery
+                {isPickup ? 'Available for pickup' : 'Out for delivery'}
               </Text>
               <Text style={styles.processingSectionSubtitle}>
-                Tell the customer the order is on the final leg to them.
+                {isPickup
+                  ? 'Tell the customer they can collect this order from your shop.'
+                  : 'Tell the customer the order is on the final leg to them.'}
               </Text>
               <View style={styles.processingChecklist}>
                 <ConfirmCheckbox
                   checked={confirmOutForDelivery}
                   onToggle={setConfirmOutForDelivery}
-                  label="I confirm this order is currently out for final delivery."
+                  label={
+                    isPickup
+                      ? 'I confirm this order is available for the customer to pick up at my shop.'
+                      : 'I confirm this order is currently out for final delivery.'
+                  }
                   rowStyle={styles.processingCheckboxRow}
                 />
               </View>
             </View>
 
+            {isPickup ? null : (
             <View style={styles.processingCard}>
               <Text style={styles.processingFieldLabel}>
                 Who is handling the final delivery?
@@ -1212,6 +1310,7 @@ function OutForDelivery({ data }) {
                 onChange={item => setFinalDeliveryHandler(item.value)}
               />
             </View>
+            )}
 
             {requiresPickupStation ? (
               <View style={styles.processingCard}>
@@ -1232,6 +1331,7 @@ function OutForDelivery({ data }) {
               </View>
             ) : null}
 
+            {isPickup ? null : (
             <View style={styles.processingCard}>
               <Text style={styles.processingFieldLabel}>
                 {requiresPickupStation
@@ -1252,6 +1352,7 @@ function OutForDelivery({ data }) {
                 maxLength={11}
               />
             </View>
+            )}
 
           </ScrollView>
 
@@ -1273,8 +1374,10 @@ function OutForDelivery({ data }) {
             <Pressable
               onPress={() => {
                 Alert.alert(
-                  'Confirm out for delivery',
-                  'Submit this update for the customer?',
+                  isPickup ? 'Confirm available for pickup' : 'Confirm out for delivery',
+                  isPickup
+                    ? 'Tell the customer they can collect this order at your shop?'
+                    : 'Submit this update for the customer?',
                   [
                     { text: 'Cancel', style: 'cancel' },
                     {
@@ -1303,6 +1406,7 @@ function MarkAsDelivered({ data }) {
   const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
   const navigation = useNavigation();
+  const isPickup = orderIsPickup(data);
   const [confirmed, setConfirmed] = useState(false);
   /** @type {{ id: string; uri: string; name: string; type: string }[]} */
   const [evidence, setEvidence] = useState([]);
@@ -1420,30 +1524,48 @@ function MarkAsDelivered({ data }) {
     if (!confirmed) {
       Alert.alert(
         'Confirmation required',
-        'Confirm that the order was delivered to the customer.',
+        isPickup
+          ? 'Confirm that the customer has collected this order from your shop.'
+          : 'Confirm that the order was delivered to the customer.',
       );
       return;
     }
-    setLoading(!loading);
-    const u = await getStoredUser();
-    const response = await emitSocketAck('order_delivered', {
-      ...data,
-      meta: {
-        ...(data.meta && typeof data.meta === 'object' ? data.meta : {}),
-        delivered_confirmed: true,
-        delivery_evidence_count: evidence.length,
-        delivery_evidence_files: evidence.map(e => ({
-          file_name: e.name,
-          mime_type: e.type,
-          url: e.uri,
-        })),
-      },
-      outcome: 'success',
-      actor_id: u.id,
-    });
-    if (response.success) {
-      dispatch(set_orderInfo(response.result));
-      navigation.goBack();
+    setLoading(true);
+    try {
+      const u = await getStoredUser();
+      const response = await emitSocketAck('order_delivered', {
+        order_id: data.order_id,
+        recipient: data.recipient,
+        actor_type: data.actor_type || 'vendor',
+        event_type: 'delivered',
+        stage: 'order_delivered',
+        meta: {
+          ...(data.meta && typeof data.meta === 'object' ? data.meta : {}),
+          delivered_confirmed: true,
+          fulfillment: isPickup ? 'pickup' : 'delivery',
+          delivery_evidence_count: evidence.length,
+          delivery_evidence_files: evidence.map(e => ({
+            file_name: e.name,
+            mime_type: e.type,
+            url: e.uri,
+          })),
+        },
+        notes: data.notes || '',
+        outcome: 'success',
+        actor_id: u.id,
+        app_role: 'vendor',
+      });
+      if (response.success) {
+        dispatch(set_orderInfo(response.result));
+        navigation.goBack();
+      } else {
+        Alert.alert(
+          isPickup ? 'Could not confirm pickup' : 'Could not mark as delivered',
+          response?.message || response?.error || 'Try again.',
+        );
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -1465,16 +1587,22 @@ function MarkAsDelivered({ data }) {
           >
             <View style={styles.processingCard}>
               <Text style={styles.processingSectionTitle}>
-                Mark as delivered
+                {isPickup ? 'Confirm customer collected' : 'Mark as delivered'}
               </Text>
               <Text style={styles.processingSectionSubtitle}>
-                Confirm the customer has received this order.
+                {isPickup
+                  ? 'Confirm the customer has collected this order from your shop.'
+                  : 'Confirm the customer has received this order.'}
               </Text>
               <View style={styles.processingChecklist}>
                 <ConfirmCheckbox
                   checked={confirmed}
                   onToggle={setConfirmed}
-                  label="I confirm that this order has been shipped to the designated pickup location and is ready for customer collection."
+                  label={
+                    isPickup
+                      ? 'I confirm that the customer has collected this order from my shop.'
+                      : 'I confirm that this order has been delivered to the customer.'
+                  }
                   rowStyle={styles.processingCheckboxRow}
                 />
               </View>
@@ -1482,10 +1610,12 @@ function MarkAsDelivered({ data }) {
 
             <View style={styles.processingCard}>
               <Text style={styles.processingFieldLabel}>
-                Delivery evidence (Optional)
+                {isPickup ? 'Pickup evidence (Optional)' : 'Delivery evidence (Optional)'}
               </Text>
               <Text style={styles.processingFieldHint}>
-                Photos are optional. You can add proof of delivery (package / handoff), up to {MAX_DELIVERY_EVIDENCE} images.
+                {isPickup
+                  ? `Photos are optional. You can add proof of pickup (handoff at your shop), up to ${MAX_DELIVERY_EVIDENCE} images.`
+                  : `Photos are optional. You can add proof of delivery (package / handoff), up to ${MAX_DELIVERY_EVIDENCE} images.`}
               </Text>
               <ScrollView
                 keyboardShouldPersistTaps="handled"
@@ -1567,8 +1697,10 @@ function MarkAsDelivered({ data }) {
                   return;
                 }
                 Alert.alert(
-                  'Confirm delivery',
-                  'Mark this order as delivered for the customer?',
+                  isPickup ? 'Confirm collection' : 'Confirm delivery',
+                  isPickup
+                    ? 'Mark this order as collected by the customer?'
+                    : 'Mark this order as delivered for the customer?',
                   [
                     { text: 'Cancel', style: 'cancel' },
                     {

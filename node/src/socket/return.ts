@@ -824,13 +824,31 @@ async function refundReturnedItems(
     ? JSON.parse(row.metadata)
     : row?.metadata) as { selected_items?: Array<Record<string, unknown>> } | null;
   const items = Array.isArray(metadata?.selected_items) ? metadata.selected_items : [];
-  const refundNaira = items.reduce((sum: number, item: Record<string, unknown>) => {
+  const itemsRefundNaira = items.reduce((sum: number, item: Record<string, unknown>) => {
     const total = Number(item?.total_price);
     if (Number.isFinite(total)) return sum + total;
     const qty = Number(item?.qty ?? item?.units ?? 0);
     const price = Number(item?.unit_price ?? 0);
     return sum + (Number.isFinite(qty) && Number.isFinite(price) ? qty * price : 0);
   }, 0);
+  let refundNaira = itemsRefundNaira;
+  if (Number.isFinite(orderId) && orderId > 0) {
+    const { rows: orderRows } = await p.query<{
+      amount_paid: string | number | null;
+      discount_amount: string | number | null;
+      shipping_fee: string | number | null;
+      shipping_subsidy: string | number | null;
+      total_paid: string | number | null;
+    }>(
+      `SELECT amount_paid, discount_amount, shipping_fee, shipping_subsidy, total_paid
+       FROM orders WHERE id = $1`,
+      [orderId],
+    );
+    const { buyerRefundableAmounts } = await import("../utils/orderRefundAmounts.js");
+    const goodsPaid = buyerRefundableAmounts(orderRows[0] ?? {}).goodsPaid;
+    // Never refund more goods than the buyer actually paid after platform discount.
+    refundNaira = Math.min(Math.max(0, itemsRefundNaira), goodsPaid > 0 ? goodsPaid : itemsRefundNaira);
+  }
   if (!(refundNaira > 0)) return;
 
   try {

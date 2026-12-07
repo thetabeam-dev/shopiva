@@ -1,6 +1,7 @@
 import { db } from "../../config/database.js";
 import type { NewOrder, OrderEvents, OrderItem } from "../../types/paystack.js";
 import { notifyTelegramOrderPaid } from "../../utils/telegramNotify.js";
+import { recordPlatformPromoAbsorptionForOrder } from "../platformPromoAbsorption.js";
 
 
 export class OrderHandler{
@@ -21,6 +22,11 @@ export class OrderHandler{
             paymentReference: new_order_payload.payment_reference,
             source: "orders:new_paid",
           });
+          try {
+            await recordPlatformPromoAbsorptionForOrder(orderId);
+          } catch (err) {
+            console.error("platform promo absorption record failed", err);
+          }
         }
         return orderId;
     }

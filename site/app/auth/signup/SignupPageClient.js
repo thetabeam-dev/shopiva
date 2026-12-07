@@ -227,12 +227,14 @@ export default function AuthSignupPage() {
               <label htmlFor="confirm-password">Confirm Password</label>
               <input style={{ color: "#000", width: "100%" }} onInput={(e) => setConfirmPwd(e.target.value)} type="password" placeholder="Confirm Password" name="confirm-password" id="confirm-password" />
             </div>
-            <label style={{ display: "flex", alignItems: "flex-start", gap: "9px", marginTop: "12px", fontSize: "13px", lineHeight: 1.4 }}>
+            <label
+              className="auth-consent"
+              style={{ display: "flex", alignItems: "flex-start", gap: "9px", marginTop: "12px", fontSize: "13px", lineHeight: 1.4, fontWeight: 400 }}
+            >
               <input
                 type="checkbox"
                 checked={whatsappMarketingConsent}
                 onChange={(event) => setWhatsappMarketingConsent(event.target.checked)}
-                style={{ marginTop: "2px" }}
               />
               <span>I agree to receive DeeDyte product setup messages on WhatsApp. I can opt out at any time.</span>
             </label>

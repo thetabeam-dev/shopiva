@@ -22,10 +22,27 @@
   font-weight: 600;
 }
 
-.enetrepreneur-signup-form input {
+.enetrepreneur-signup-form input:not([type="checkbox"]):not([type="radio"]) {
   background: #f7f7f7;
   height: 40px;
   width: 100%;
+}
+
+.enetrepreneur-signup-form input[type="checkbox"] {
+  appearance: auto;
+  -webkit-appearance: checkbox;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  margin: 2px 0 0;
+  padding: 0;
+  flex-shrink: 0;
+  accent-color: #00926e;
+  background: transparent;
+  border: 1px solid #c5c5c5;
+  border-radius: 3px;
+  cursor: pointer;
 }
 
 .enetrepreneur-signup-form .input-cnt {

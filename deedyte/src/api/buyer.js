@@ -29,6 +29,50 @@ export async function fetchEscrowFee(subtotalNaira) {
 }
 
 /**
+ * Live platform promo offer config (for home claim modal / marketing copy).
+ * @returns {Promise<{
+ *   enabled: boolean;
+ *   name: string;
+ *   type: string;
+ *   minimumOrderAmount: number;
+ *   discountAmount: number;
+ *   discountPercentage: number;
+ *   maximumDiscount: number;
+ *   freeShippingEnabled: boolean;
+ *   freeShippingMinimumOrderAmount: number;
+ *   freeShippingMaximumSubsidy: number;
+ *   claimIntervalHours: number;
+ *   claimIntervalMs: number;
+ * }>}
+ */
+export async function fetchPromotionOffer() {
+  const res = await apiFetch('/promotion');
+  const data = await readJson(res);
+  const free = data?.freeShipping && typeof data.freeShipping === 'object' ? data.freeShipping : {};
+  const claimIntervalHours = Math.max(0, Number(data?.claimIntervalHours));
+  const claimIntervalMsRaw = Number(data?.claimIntervalMs);
+  const claimIntervalMs = Number.isFinite(claimIntervalMsRaw) && claimIntervalMsRaw >= 0
+    ? claimIntervalMsRaw
+    : Number.isFinite(claimIntervalHours)
+      ? Math.round(claimIntervalHours * 60 * 60 * 1000)
+      : 24 * 60 * 60 * 1000;
+  return {
+    enabled: Boolean(data?.enabled) || Boolean(free?.enabled),
+    name: String(data?.name ?? '').trim(),
+    type: String(data?.type ?? '').trim(),
+    minimumOrderAmount: Math.max(0, Number(data?.minimumOrderAmount) || 0),
+    discountAmount: Math.max(0, Number(data?.discountAmount) || 0),
+    discountPercentage: Math.max(0, Number(data?.discountPercentage) || 0),
+    maximumDiscount: Math.max(0, Number(data?.maximumDiscount) || 0),
+    freeShippingEnabled: Boolean(free?.enabled),
+    freeShippingMinimumOrderAmount: Math.max(0, Number(free?.minimumOrderAmount) || 0),
+    freeShippingMaximumSubsidy: Math.max(0, Number(free?.maximumSubsidy) || 0),
+    claimIntervalHours: Number.isFinite(claimIntervalHours) ? claimIntervalHours : 24,
+    claimIntervalMs,
+  };
+}
+
+/**
  * Platform promo quote for merchandise (and optional shipping) in naira.
  * @param {number} subtotalNaira
  * @param {number} [shippingNaira]
@@ -50,6 +94,7 @@ export async function fetchPromotion(subtotalNaira, shippingNaira = 0) {
       discount: 0,
       name: '',
       enabled: false,
+      minimumOrderAmount: 0,
       shippingSubsidy: 0,
       customerShippingFee: shipping,
       originalShippingFee: shipping,
@@ -68,6 +113,7 @@ export async function fetchPromotion(subtotalNaira, shippingNaira = 0) {
     discount: discount > 0 ? discount : 0,
     name: String(data?.name ?? '').trim(),
     enabled: Boolean(data?.enabled),
+    minimumOrderAmount: Math.max(0, Number(data?.minimumOrderAmount) || 0),
     shippingSubsidy,
     customerShippingFee: Math.max(0, Number(free.customerShippingFee) || (originalShippingFee - shippingSubsidy)),
     originalShippingFee,

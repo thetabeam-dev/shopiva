@@ -20,12 +20,25 @@ import { getProductImageUri } from '../utils/productImageUtils';
 import { normalizeStorefrontProductDetail } from '../utils/storefrontProductNormalize';
 import { formatNaira } from '../utils/formatNaira';
 import { DELIVERY_TIMEFRAME_OPTIONS, deliveryTimeLabel } from '../utils/deliveryTime';
-import { fetchPromotion } from '../api/buyer';
 
 const BRAND = '#00926E';
 const BLACK = '#111111';
 const MUTED = '#667781';
 const CARD_RADIUS = 7;
+
+/** Split "Color: Black · Ram: 12gb" into one entry per attribute. */
+function variantLinesFromLabel(label) {
+  return String(label ?? '')
+    .split(/\s*·\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const match = part.match(/^([^:]+):\s*(.*)$/);
+      if (!match) return { label: '', value: part };
+      return { label: match[1].trim(), value: match[2].trim() };
+    })
+    .filter((row) => row.label || row.value);
+}
 
 
 /**
@@ -81,8 +94,6 @@ export default function ChatInvoiceModal({
   const [amount, setAmount] = useState('');
   const [shipping, setShipping] = useState('');
   const [deliveryTime, setDeliveryTime] = useState('');
-  const [promoDiscount, setPromoDiscount] = useState(0);
-  const [promoName, setPromoName] = useState('');
   const [productSnap, setProductSnap] = useState(
     /** @type {{ title: string; image: string; price: number; productId: number }} */ ({
       title: String(itemTitle ?? '').trim(),
@@ -169,34 +180,6 @@ export default function ChatInvoiceModal({
     };
   }, [visible, itemAmount, itemTitle, itemImage, productId, lockedPrice, items, isPickup]);
 
-  useEffect(() => {
-    if (!visible) return undefined;
-    const goods = merchandiseTotal > 0
-      ? merchandiseTotal
-      : Number(String(amount).replace(/,/g, '').trim()) || Number(itemAmount) || 0;
-    if (!(goods > 0)) {
-      setPromoDiscount(0);
-      setPromoName('');
-      return undefined;
-    }
-    let cancelled = false;
-    fetchPromotion(goods)
-      .then((promo) => {
-        if (cancelled) return;
-        setPromoDiscount(Math.max(0, Number(promo.discount) || 0));
-        setPromoName(String(promo.name || '').trim());
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setPromoDiscount(0);
-          setPromoName('');
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [visible, merchandiseTotal, amount, itemAmount]);
-
   const submit = () => {
     if (sending) return;
     const nextAmount = Number(String(amount).replace(/,/g, '').trim());
@@ -274,48 +257,49 @@ export default function ChatInvoiceModal({
             )}
           </Text>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-            {displayLines.map((row, idx) => (
-              <View
-                key={`${row.productId || row.title || 'item'}-${idx}`}
-                style={styles.productCard}
-              >
-                <ProductCardMedia uri={row.image} style={styles.productThumb} />
-                <View style={styles.productCopy}>
-                  <Text style={styles.productTitle} numberOfLines={2}>
-                    {row.title || 'Product'}
-                  </Text>
-                  {row.variantLabel ? (
-                    <Text style={styles.productQty}>{row.variantLabel}</Text>
+            {displayLines.map((row, idx) => {
+              const variantLines = variantLinesFromLabel(row.variantLabel);
+              return (
+                <View key={`${row.productId || row.title || 'item'}-${idx}`} style={styles.productBlock}>
+                  <View style={styles.productCard}>
+                    <ProductCardMedia uri={row.image} style={styles.productThumb} />
+                    <View style={styles.productCopy}>
+                      <Text style={styles.productTitle} numberOfLines={2}>
+                        {row.title || 'Product'}
+                      </Text>
+                      {row.unit > 0 ? (
+                        <Text style={styles.productPrice}>
+                          {row.qty > 1
+                            ? `Qty ${row.qty} · ${formatNaira(row.unit)} each`
+                            : formatNaira(row.unit)}
+                        </Text>
+                      ) : (
+                        <Text style={styles.productQty}>Qty {row.qty}</Text>
+                      )}
+                    </View>
+                  </View>
+                  {variantLines.length ? (
+                    <View style={styles.variantBox}>
+                      <Text style={styles.variantBoxTitle}>Selected option</Text>
+                      {variantLines.map((d, lineIdx) => (
+                        <Text key={`${d.label}-${d.value}-${lineIdx}`} style={styles.variantBoxLine}>
+                          {d.label ? (
+                            <>
+                              <Text style={styles.variantBoxLabel}>{`${d.label}: `}</Text>
+                              {d.value}
+                            </>
+                          ) : (
+                            d.value
+                          )}
+                        </Text>
+                      ))}
+                    </View>
                   ) : null}
-                  {row.unit > 0 ? (
-                    <Text style={styles.productPrice}>
-                      {row.qty > 1
-                        ? `Qty ${row.qty} · ${formatNaira(row.unit)} each`
-                        : formatNaira(row.unit)}
-                    </Text>
-                  ) : (
-                    <Text style={styles.productQty}>Qty {row.qty}</Text>
-                  )}
                 </View>
-              </View>
-            ))}
+              );
+            })}
             {displayLines.length > 1 && merchandiseTotal > 0 ? (
               <Text style={styles.subtotal}>Items {formatNaira(merchandiseTotal)}</Text>
-            ) : null}
-            {promoDiscount > 0 ? (
-              <View style={styles.promoBlock}>
-                <View style={styles.promoSlashRow}>
-                  <Text style={styles.promoNow}>
-                    {formatNaira(Math.max(0, (merchandiseTotal || Number(itemAmount) || 0) - promoDiscount))}
-                  </Text>
-                  <Text style={styles.promoSlash}>
-                    {formatNaira(merchandiseTotal || Number(itemAmount) || 0)}
-                  </Text>
-                </View>
-                <Text style={styles.promoLine}>
-                  {promoName ? `Discount (${promoName})` : 'Discount'} −{formatNaira(promoDiscount)}
-                </Text>
-              </View>
             ) : null}
             {isPickup ? (
               <>
@@ -406,6 +390,9 @@ const styles = StyleSheet.create({
   hint: { marginTop: 6, marginBottom: 8, fontSize: 14, lineHeight: 20, color: BLACK, fontWeight: '600' },
   hintPlace: { fontWeight: '800', color: BRAND },
   body: { paddingBottom: 8 },
+  productBlock: {
+    marginBottom: 8,
+  },
   productCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -415,7 +402,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#D7E8E2',
     padding: 8,
-    marginBottom: 8,
   },
   productThumb: {
     width: 56,
@@ -427,38 +413,28 @@ const styles = StyleSheet.create({
   productTitle: { fontSize: 15, fontWeight: '700', color: BLACK },
   productPrice: { marginTop: 4, fontSize: 14, fontWeight: '700', color: BRAND },
   productQty: { marginTop: 2, fontSize: 12, fontWeight: '600', color: MUTED },
+  variantBox: {
+    marginTop: 8,
+    padding: 8,
+    borderRadius: CARD_RADIUS,
+    borderWidth: 1,
+    borderColor: '#D7E8E2',
+    backgroundColor: '#F3F8F6',
+  },
+  variantBoxTitle: {
+    marginBottom: 4,
+    fontSize: 12,
+    fontWeight: '800',
+    color: BRAND,
+    letterSpacing: 0.3,
+  },
+  variantBoxLine: { fontSize: 14, lineHeight: 20, color: BLACK },
+  variantBoxLabel: { fontWeight: '700' },
   subtotal: {
     marginBottom: 4,
     fontSize: 14,
     fontWeight: '800',
     color: BLACK,
-    textAlign: 'right',
-  },
-  promoBlock: {
-    marginBottom: 8,
-    alignItems: 'flex-end',
-  },
-  promoSlashRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 8,
-  },
-  promoNow: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: BLACK,
-  },
-  promoSlash: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#9A9A9A',
-    textDecorationLine: 'line-through',
-  },
-  promoLine: {
-    marginTop: 2,
-    fontSize: 12,
-    fontWeight: '700',
-    color: BRAND,
     textAlign: 'right',
   },
   label: { marginTop: 8, marginBottom: 6, fontSize: 12, fontWeight: '700', color: BRAND },

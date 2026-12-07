@@ -70,6 +70,17 @@ export function shopLocationToPickupPayload(shop) {
 
 /** @param {unknown} shippingOrAddress */
 export function isPickupFulfillment(shippingOrAddress) {
-  if (!shippingOrAddress || typeof shippingOrAddress !== 'object') return false;
-  return String(shippingOrAddress.fulfillment ?? '').trim().toLowerCase() === 'pickup';
+  let row = shippingOrAddress;
+  if (typeof row === 'string') {
+    const text = row.trim();
+    if (!text.startsWith('{')) return false;
+    try {
+      row = JSON.parse(text);
+    } catch {
+      return false;
+    }
+  }
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return false;
+  if (String(row.fulfillment ?? '').trim().toLowerCase() === 'pickup') return true;
+  return String(row.label ?? '').trim().toLowerCase().includes('pickup');
 }

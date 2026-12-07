@@ -13,6 +13,7 @@ import { sendNotificationEmail } from "../services/email.js";
 import { recordEscrowRelease, syncOrderEscrowStatus } from "../models/escrow.js";
 import { nairaLabel, pushWalletFcm } from "../services/walletPush.js";
 import { calculateEscrowFee, policy } from "../utils/escrow.js";
+import { buyerRefundableAmounts } from "../utils/orderRefundAmounts.js";
 
 function naira(amount: number) {
   return amount.toLocaleString("en-NG", {
@@ -63,6 +64,9 @@ function fcmMssg(
 
     case "order_out_for_delivery":
       return "Your order is out for delivery and should arrive soon. Please be available to receive it.";
+
+    case "order_ready_for_pickup":
+      return "Your order is ready for pickup at the vendor’s shop. Please collect it within the ready window.";
 
     case "order_delivered":
       return "Your order has been marked as delivered. Please confirm that you have received it.";
@@ -177,13 +181,16 @@ function emitOrderUpdateToUser(
       const { rows } = await pool.query<{
         shipping_fee: string | number | null;
         amount_paid: string | number | null;
+        discount_amount: string | number | null;
+        shipping_subsidy: string | number | null;
+        total_paid: string | number | null;
       }>(
-        `SELECT shipping_fee, amount_paid FROM orders WHERE id = $1`,
+        `SELECT shipping_fee, amount_paid, discount_amount, shipping_subsidy, total_paid
+         FROM orders WHERE id = $1`,
         [orderId],
       );
       const storedFee = Number(rows[0]?.shipping_fee ?? 0);
-      const goods = Number(rows[0]?.amount_paid ?? 0);
-      let shipping = Number.isFinite(storedFee) ? storedFee : 0;
+      let shippingOverride = Number.isFinite(storedFee) ? storedFee : 0;
       if (String(stage ?? "") === "order_rejected") {
         const paid = await pool.query<{ meta: unknown }>(
           `SELECT meta FROM order_events
@@ -196,11 +203,16 @@ function emitOrderUpdateToUser(
           ? (paidMeta as Record<string, unknown>)
           : {};
         const estimated = Number(paidRecord.estimated_shipping_fee);
-        if (Number.isFinite(estimated) && estimated > shipping) shipping = estimated;
+        if (Number.isFinite(estimated) && estimated > shippingOverride) {
+          shippingOverride = estimated;
+        }
       }
+      const paidParts = buyerRefundableAmounts(rows[0] ?? {}, {
+        shippingOverride,
+      });
       amounts = {
-        shipping,
-        goods: Number.isFinite(goods) ? goods : 0,
+        shipping: paidParts.shippingPaid,
+        goods: paidParts.goodsPaid,
       };
     }
     let msg = fcmMssg(event, amounts, role, stage != null ? String(stage) : null, cancelledBySelf);
@@ -383,15 +395,19 @@ export const handleOrderAcceptance = async (
           const current = await p.query<{
             amount_paid: string | number | null;
             shipping_fee: string | number | null;
+            discount_amount: string | number | null;
+            shipping_subsidy: string | number | null;
+            total_paid: string | number | null;
             customer_id: string | number | null;
             payment_status: string | null;
           }>(
-            `SELECT amount_paid, shipping_fee, customer_id, payment_status FROM orders WHERE id = $1`,
+            `SELECT amount_paid, shipping_fee, discount_amount, shipping_subsidy, total_paid,
+                    customer_id, payment_status
+             FROM orders WHERE id = $1`,
             [order_id],
           );
           const paid = String(current.rows[0]?.payment_status ?? "").toLowerCase() === "success";
           const buyerId = Number(current.rows[0]?.customer_id);
-          const goodsNaira = Number(current.rows[0]?.amount_paid ?? 0);
           const storedShipping = Number(current.rows[0]?.shipping_fee ?? 0);
           const paidEvent = await p.query<{ meta: unknown }>(
             `SELECT meta FROM order_events
@@ -404,11 +420,14 @@ export const handleOrderAcceptance = async (
             ? (paidMeta as Record<string, unknown>)
             : {};
           const estimated = Number(paidRecord.estimated_shipping_fee);
-          const shippingNaira = Math.max(
+          const shippingOverride = Math.max(
             Number.isFinite(storedShipping) ? storedShipping : 0,
             Number.isFinite(estimated) ? estimated : 0,
           );
-          const refundNaira = Math.max(0, goodsNaira) + Math.max(0, shippingNaira);
+          const paidParts = buyerRefundableAmounts(current.rows[0] ?? {}, {
+            shippingOverride,
+          });
+          const refundNaira = paidParts.totalPaid;
           if (paid && refundNaira > 0 && Number.isFinite(buyerId) && buyerId > 0) {
             const refundKobo = Math.round(refundNaira * 100);
             const credit = await creditUserWallet(
@@ -417,7 +436,8 @@ export const handleOrderAcceptance = async (
               `order:${order_id}:reject-refund`,
               `Refund for rejected order #${order_id}`,
             );
-            const goodsKobo = Math.round(Math.max(0, goodsNaira) * 100);
+            // Escrow was funded on gross goods; clear that hold even though wallet refund is net.
+            const goodsKobo = Math.round(Math.max(0, paidParts.goodsGross) * 100);
             if (goodsKobo > 0) {
               await p.query(
                 `UPDATE escrow_transactions
@@ -485,6 +505,14 @@ export const handleOrderAcceptance = async (
            WHERE id = $3`,
           [finalShippingFee, freeShip.shippingSubsidy, order_id],
         );
+        try {
+          const { recordPlatformPromoAbsorptionForOrder } = await import(
+            "../services/platformPromoAbsorption.js"
+          );
+          await recordPlatformPromoAbsorptionForOrder(Number(order_id));
+        } catch (err) {
+          console.error("platform promo absorption record failed", err);
+        }
       }
       const orderPayload = await broadcastOrderUpdate(
         "order_acceptance",
@@ -643,7 +671,11 @@ export const handleOrderShipping = async (
     const shippingMeta =
       meta && typeof meta === "object" ? (meta as Record<string, unknown>) : null;
     const shippingMethod = shippingMeta?.shipping_method ?? null;
-    if (shippingMethod != null && shippingMethod !== "self_delivery") {
+    const isPickupOrder =
+      String(shippingMeta?.fulfillment ?? "").trim().toLowerCase() === "pickup" ||
+      String(shippingMethod ?? "").trim() === "customer_pickup" ||
+      (await orderIsCustomerPickup(p, order_id));
+    if (!isPickupOrder && shippingRequiresLogistics(shippingMethod)) {
       await assertTrackingPhoneNotVendorContact(
         p,
         order_id,
@@ -651,6 +683,23 @@ export const handleOrderShipping = async (
         shippingMethod,
       );
     }
+
+    // Pickup skips the shipping stage: processing → ready for pickup (out_for_delivery).
+    const resolvedStage = isPickupOrder
+      ? "order_out_for_delivery"
+      : (stage || "order_shipping");
+    const resolvedEventType = isPickupOrder
+      ? "delivery"
+      : (event_type || "shipping");
+    const eventMeta = {
+      ...(shippingMeta && typeof shippingMeta === "object" ? shippingMeta : {}),
+      ...(reason != null ? { reason } : {}),
+      fulfillment: isPickupOrder ? "pickup" : (shippingMeta?.fulfillment ?? "delivery"),
+      shipping_method: isPickupOrder
+        ? "customer_pickup"
+        : (shippingMeta?.shipping_method ?? null),
+      skipped_shipping_stage: isPickupOrder ? true : undefined,
+    };
 
     const { rows } = await p.query(
       `
@@ -665,30 +714,32 @@ export const handleOrderShipping = async (
             `,
       [
         order_id,
-        event_type,
-        stage,
+        resolvedEventType,
+        resolvedStage,
         actor_type,
         actor_id,
         outcome,
         notes || "",
-        JSON.stringify(meta || { reason }),
+        JSON.stringify(eventMeta),
       ],
     );
 
     if (rows.length > 0) {
-      await updateFulfillmentStatus(stage, order_id);
-      const metaObj =
-        meta && typeof meta === "object" ? (meta as Record<string, any>) : null;
+      await updateFulfillmentStatus(resolvedStage, order_id);
+      const metaObj = eventMeta as Record<string, any>;
       const estimated_delivery = metaObj?.estimated_delivery ?? null;
       if (estimated_delivery != null) {
         await updateShipping(estimated_delivery, order_id);
       }
-      const shipping_method = metaObj?.shipping_method ?? null;
-      const tracking_id = metaObj?.tracking_id ?? null;
-      const logistic_provider =
-        shipping_method != null && shipping_method !== "self_delivery"
-          ? (metaObj?.logistic_provider ?? null)
-          : null;
+      const shipping_method = isPickupOrder
+        ? "customer_pickup"
+        : (metaObj?.shipping_method ?? null);
+      const tracking_id = shippingRequiresLogistics(shipping_method)
+        ? (metaObj?.tracking_id ?? null)
+        : null;
+      const logistic_provider = shippingRequiresLogistics(shipping_method)
+        ? (metaObj?.logistic_provider ?? null)
+        : null;
       if (shipping_method !== null) {
         await updateShippingMethod(
           shipping_method,
@@ -697,17 +748,23 @@ export const handleOrderShipping = async (
           order_id,
         );
       }
+      const broadcastEvent = isPickupOrder
+        ? "order_ready_for_pickup"
+        : "order_shipping";
       const orderPayload = await broadcastOrderUpdate(
-        "order_shipping",
+        broadcastEvent,
         order_id,
         actor_type,
         actor_id,
         recipient,
+        resolvedStage,
       );
       if (typeof ack === "function") {
         ack({
           success: true,
-          message: "Order event recorded successfully",
+          message: isPickupOrder
+            ? "Order marked ready for pickup"
+            : "Order event recorded successfully",
           error: null,
           result: orderPayload.result,
           list: orderPayload.list,
@@ -724,11 +781,11 @@ export const handleOrderShipping = async (
       }
     }
   } catch (error) {
-    console.error("Error handling order acceptance:", error);
+    console.error("Error handling order shipping:", error);
     if (typeof ack === "function") {
       ack({
         success: false,
-        message: "Error processing order event",
+        message: error instanceof Error ? error.message : "Error processing order event",
         error: error instanceof Error ? error.message : "Unknown error",
         result: null,
       });
@@ -804,16 +861,19 @@ export const handleUpdateOrderShippingDetails = async (
       return;
     }
 
-    const shipping_method = meta.shipping_method ?? null;
+    const isPickupOrder =
+      String(meta.fulfillment ?? "").trim().toLowerCase() === "pickup" ||
+      (await orderIsCustomerPickup(p, order_id));
+    const shipping_method = isPickupOrder
+      ? "customer_pickup"
+      : (meta.shipping_method ?? null);
     const estimated_delivery = meta.estimated_delivery ?? null;
-    const tracking_id =
-      shipping_method != null && shipping_method !== "self_delivery"
-        ? (meta.tracking_id ?? null)
-        : null;
-    const logistic_provider =
-      shipping_method != null && shipping_method !== "self_delivery"
-        ? (meta.logistic_provider ?? null)
-        : null;
+    const tracking_id = shippingRequiresLogistics(shipping_method)
+      ? (meta.tracking_id ?? null)
+      : null;
+    const logistic_provider = shippingRequiresLogistics(shipping_method)
+      ? (meta.logistic_provider ?? null)
+      : null;
 
     if (!shipping_method) {
       throw new Error("Select a shipping method.");
@@ -821,7 +881,7 @@ export const handleUpdateOrderShippingDetails = async (
     if (!estimated_delivery) {
       throw new Error("Select an expected delivery window.");
     }
-    if (shipping_method !== "self_delivery") {
+    if (shippingRequiresLogistics(shipping_method)) {
       if (!String(logistic_provider ?? "").trim()) {
         throw new Error("Enter the logistics provider.");
       }
@@ -901,11 +961,45 @@ export const handleOrderOutForDelivery = async (
 
     const { rows: shipRows } = await p.query<{
       shipping_method: string | null;
-    }>(`SELECT shipping_method FROM orders WHERE id = $1 LIMIT 1`, [order_id]);
+      fulfillment_status: string | null;
+    }>(
+      `SELECT shipping_method, fulfillment_status FROM orders WHERE id = $1 LIMIT 1`,
+      [order_id],
+    );
     const shippingMethod = String(shipRows[0]?.shipping_method ?? "");
+    const priorStatus = String(shipRows[0]?.fulfillment_status ?? "");
     const metaObjIn =
       meta && typeof meta === "object" ? (meta as Record<string, unknown>) : {};
-    if (shippingMethod && shippingMethod !== "self_delivery") {
+    const isPickupOrder =
+      String(metaObjIn.fulfillment ?? "").trim().toLowerCase() === "pickup" ||
+      shippingMethod === "customer_pickup" ||
+      (await orderIsCustomerPickup(p, order_id));
+    // Pickup already lands on out_for_delivery when marked ready; allow a no-op advance.
+    if (
+      isPickupOrder
+      && priorStatus === "order_out_for_delivery"
+      && String(stage ?? "") === "order_out_for_delivery"
+    ) {
+      const orderPayload = await broadcastOrderUpdate(
+        "order_ready_for_pickup",
+        order_id,
+        actor_type,
+        actor_id,
+        recipient,
+        stage,
+      );
+      if (typeof ack === "function") {
+        ack({
+          success: true,
+          message: "Order is already ready for pickup",
+          error: null,
+          result: orderPayload.result,
+          list: orderPayload.list,
+        });
+      }
+      return;
+    }
+    if (!isPickupOrder && shippingRequiresLogistics(shippingMethod)) {
       const pickup = String(metaObjIn.pickup_station_address ?? "").trim();
       if (pickup.length < 8) {
         if (typeof ack === "function") {
@@ -1458,11 +1552,15 @@ export const handleOrderCancellation = async (
         fulfillment_status: string | null;
         amount_paid: string | number | null;
         shipping_fee: string | number | null;
+        discount_amount: string | number | null;
+        shipping_subsidy: string | number | null;
+        total_paid: string | number | null;
         customer_id: string | number | null;
         payment_status: string | null;
         ownerid: string | number | null;
       }>(
-        `SELECT o.fulfillment_status, o.amount_paid, o.shipping_fee, o.customer_id, o.payment_status, s.ownerid
+        `SELECT o.fulfillment_status, o.amount_paid, o.shipping_fee, o.discount_amount,
+                o.shipping_subsidy, o.total_paid, o.customer_id, o.payment_status, s.ownerid
          FROM orders o
          LEFT JOIN shops s ON s.id::text = trim(o.shop_id::text)
          WHERE o.id = $1`,
@@ -1478,14 +1576,15 @@ export const handleOrderCancellation = async (
       const paid = String(beforeShip.rows[0]?.payment_status ?? "").toLowerCase() === "success";
       const buyerId = Number(beforeShip.rows[0]?.customer_id);
       const vendorId = Number(beforeShip.rows[0]?.ownerid);
-      const goodsNaira = Number(beforeShip.rows[0]?.amount_paid ?? 0);
-      const shippingNaira = Number(beforeShip.rows[0]?.shipping_fee ?? 0);
+      const paidParts = buyerRefundableAmounts(beforeShip.rows[0] ?? {});
+      const goodsPaid = paidParts.goodsPaid;
+      const shippingGross = paidParts.shipGross;
       const buyerCancelled = String(actor_type ?? "") === "customer";
       const vendorCancelled = String(actor_type ?? "") === "vendor";
       if (paid && Number.isFinite(buyerId) && buyerId > 0) {
         try {
           if (vendorCancelled || !shipped) {
-            const refundNaira = goodsNaira + shippingNaira;
+            const refundNaira = paidParts.totalPaid;
             if (refundNaira > 0) {
               const refundKobo = Math.round(refundNaira * 100);
               const credit = await creditUserWallet(
@@ -1494,7 +1593,7 @@ export const handleOrderCancellation = async (
                 `order:${order_id}:cancel-refund`,
                 `Refund for cancelled order #${order_id}`,
               );
-              const goodsKobo = Math.round(Math.max(0, goodsNaira) * 100);
+              const goodsKobo = Math.round(Math.max(0, paidParts.goodsGross) * 100);
               if (goodsKobo > 0) {
                 await p.query(
                   `UPDATE escrow_transactions
@@ -1527,9 +1626,9 @@ export const handleOrderCancellation = async (
                 await pushWalletFcm(buyerId, "Order refund", refundMessage);
               }
             }
-          } else if (buyerCancelled && afterShipping && goodsNaira > 0) {
-            const goodsKobo = Math.round(goodsNaira * 100);
-            const shippingKobo = Math.round(Math.max(0, shippingNaira) * 100);
+          } else if (buyerCancelled && afterShipping && goodsPaid > 0) {
+            const goodsKobo = Math.round(goodsPaid * 100);
+            const shippingKobo = Math.round(Math.max(0, shippingGross) * 100);
             const credit = await creditUserWallet(
               buyerId,
               goodsKobo,
@@ -1537,6 +1636,7 @@ export const handleOrderCancellation = async (
               `Item refund for cancelled order #${order_id}`,
             );
             let vendorCredit: Awaited<ReturnType<typeof creditUserWallet>> | null = null;
+            // Vendor still earns the full shipping fee; platform keeps any subsidy absorption.
             if (shippingKobo > 0 && Number.isFinite(vendorId) && vendorId > 0) {
               vendorCredit = await creditUserWallet(
                 vendorId,
@@ -1556,7 +1656,7 @@ export const handleOrderCancellation = async (
                    updated_at = NOW()
                WHERE order_id = $1
                  AND amount_released_kobo + amount_refunded_kobo + $2 <= amount_held_kobo`,
-              [order_id, goodsKobo],
+              [order_id, Math.round(Math.max(0, paidParts.goodsGross) * 100)],
             );
             await syncOrderEscrowStatus(Number(order_id));
             if (credit.credited) {
@@ -1564,7 +1664,7 @@ export const handleOrderCancellation = async (
                 balance_kobo: credit.balance_kobo,
                 transactions: credit.transactions ?? [],
               });
-              const refundMessage = `${nairaLabel(goodsNaira)} was returned to your wallet. The shipping fee stays with the seller because this order was already shipped.`;
+              const refundMessage = `${nairaLabel(goodsPaid)} was returned to your wallet. The shipping fee stays with the seller because this order was already shipped.`;
               await createAndEmitNotification({
                 recipientId: buyerId,
                 title: "Order refund",
@@ -1580,7 +1680,7 @@ export const handleOrderCancellation = async (
                 balance_kobo: vendorCredit.balance_kobo,
                 transactions: vendorCredit.transactions ?? [],
               });
-              const shippingMessage = `${nairaLabel(shippingNaira)} shipping fee for order #${order_id} was added to your wallet because the buyer cancelled after shipping.`;
+              const shippingMessage = `${nairaLabel(shippingGross)} shipping fee for order #${order_id} was added to your wallet because the buyer cancelled after shipping.`;
               await createAndEmitNotification({
                 recipientId: vendorId,
                 title: "Shipping fee",
@@ -1674,6 +1774,16 @@ export async function remindVendorsOfUnacceptedOrders(): Promise<void> {
      WHERE o.fulfillment_status = 'payment_received'
        AND COALESCE(
          (
+           SELECT LOWER(COALESCE(e.meta->>'shipping_fee_status', ''))
+           FROM order_events e
+           WHERE e.order_id = o.id AND e.stage = 'payment_received'
+           ORDER BY e.created_at DESC
+           LIMIT 1
+         ),
+         'pending'
+       ) <> 'set'
+       AND COALESCE(
+         (
            SELECT e.created_at FROM order_events e
            WHERE e.order_id = o.id AND e.stage = 'payment_received'
            ORDER BY e.created_at DESC
@@ -1764,11 +1874,25 @@ export async function expireUnacceptedOrders(): Promise<void> {
     ownerid: string | number | null;
     amount_paid: string | number | null;
     shipping_fee: string | number | null;
+    discount_amount: string | number | null;
+    shipping_subsidy: string | number | null;
+    total_paid: string | number | null;
   }>(
-    `SELECT o.id, o.customer_id, s.ownerid, o.amount_paid, o.shipping_fee
+    `SELECT o.id, o.customer_id, s.ownerid, o.amount_paid, o.shipping_fee,
+            o.discount_amount, o.shipping_subsidy, o.total_paid
      FROM orders o
      LEFT JOIN shops s ON s.id::text = trim(o.shop_id::text)
      WHERE o.fulfillment_status = 'payment_received'
+       AND COALESCE(
+         (
+           SELECT LOWER(COALESCE(e.meta->>'shipping_fee_status', ''))
+           FROM order_events e
+           WHERE e.order_id = o.id AND e.stage = 'payment_received'
+           ORDER BY e.created_at DESC
+           LIMIT 1
+         ),
+         'pending'
+       ) <> 'set'
        AND COALESCE(
          (
            SELECT e.created_at FROM order_events e
@@ -1813,12 +1937,12 @@ export async function expireUnacceptedOrders(): Promise<void> {
         : {};
       const estimated = Number(paidRecord.estimated_shipping_fee);
       const storedShipping = Number(order.shipping_fee ?? 0);
-      const shippingNaira = Math.max(
+      const shippingOverride = Math.max(
         Number.isFinite(storedShipping) ? storedShipping : 0,
         Number.isFinite(estimated) ? estimated : 0,
       );
-      const goodsNaira = Number(order.amount_paid ?? 0);
-      const refundNaira = Math.max(0, goodsNaira) + Math.max(0, shippingNaira);
+      const paidParts = buyerRefundableAmounts(order, { shippingOverride });
+      const refundNaira = paidParts.totalPaid;
       const buyerId = Number(order.customer_id);
       const vendorId = Number(order.ownerid);
 
@@ -1829,7 +1953,7 @@ export async function expireUnacceptedOrders(): Promise<void> {
           `order:${order.id}:unaccepted-refund`,
           `Refund because order #${order.id} was not accepted within 2 hours`,
         );
-        const goodsKobo = Math.round(Math.max(0, goodsNaira) * 100);
+        const goodsKobo = Math.round(Math.max(0, paidParts.goodsGross) * 100);
         if (goodsKobo > 0) {
           await pool.query(
             `UPDATE escrow_transactions
@@ -1927,13 +2051,56 @@ function phonesMatch(a: unknown, b: unknown): boolean {
   return da.slice(-10) === db.slice(-10);
 }
 
+function shippingRequiresLogistics(method: unknown): boolean {
+  const key = String(method ?? "").trim();
+  return key !== "" && key !== "self_delivery" && key !== "customer_pickup";
+}
+
+async function orderIsCustomerPickup(
+  pool: Awaited<ReturnType<typeof db>>,
+  orderId: unknown,
+): Promise<boolean> {
+  const { isPickupShippingAddress } = await import("../utils/shippingAddress.js");
+  const { rows } = await pool.query<{
+    shipping_address: string | null;
+    shipping_method: string | null;
+    shipping_fee: string | number | null;
+  }>(
+    `SELECT shipping_address, shipping_method, shipping_fee FROM orders WHERE id = $1 LIMIT 1`,
+    [orderId],
+  );
+  if (!rows[0]) return false;
+  if (String(rows[0].shipping_method ?? "").trim() === "customer_pickup") return true;
+  if (isPickupShippingAddress(rows[0].shipping_address)) return true;
+  // Chat invoices lock fee at pay time; locked ₦0 means buyer chose pickup.
+  const { rows: paidRows } = await pool.query<{ meta: unknown }>(
+    `SELECT meta FROM order_events
+     WHERE order_id = $1 AND stage = 'payment_received'
+     ORDER BY id ASC LIMIT 1`,
+    [orderId],
+  );
+  let meta: Record<string, unknown> = {};
+  try {
+    const raw = paidRows[0]?.meta;
+    meta = typeof raw === "string" ? JSON.parse(raw) : ((raw as Record<string, unknown>) ?? {});
+  } catch {
+    meta = {};
+  }
+  const feeStatus = String(meta.shipping_fee_status ?? "").trim().toLowerCase();
+  const estimated = Number(meta.estimated_shipping_fee);
+  const fee = Number(rows[0].shipping_fee);
+  if (feeStatus === "set" && Number.isFinite(fee) && fee === 0) return true;
+  if (feeStatus === "set" && Number.isFinite(estimated) && estimated === 0) return true;
+  return false;
+}
+
 async function assertTrackingPhoneNotVendorContact(
   pool: Awaited<ReturnType<typeof db>>,
   orderId: unknown,
   trackingId: unknown,
   shippingMethod: unknown,
 ) {
-  if (shippingMethod == null || shippingMethod === "self_delivery") return;
+  if (!shippingRequiresLogistics(shippingMethod)) return;
   const digits = phoneDigits(trackingId);
   if (digits.length !== 11 || !digits.startsWith("0")) {
     throw new Error("Enter an 11-digit phone number starting with 0.");

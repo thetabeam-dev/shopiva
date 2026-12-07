@@ -337,6 +337,8 @@ app.get("/promotion", async (req, res) => {
     discountAmount: promo.discountAmount,
     discountPercentage: promo.discountPercentage,
     maximumDiscount: promo.maximumDiscount,
+    claimIntervalHours: promo.claimIntervalHours,
+    claimIntervalMs: promo.claimIntervalMs,
     discount,
     freeShipping: {
       enabled: freeShipCfg.enabled,

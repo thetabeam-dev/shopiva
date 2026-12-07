@@ -51,10 +51,8 @@ import {
 import { formatNaira } from '../../utils/formatNaira';
 import { getProductImageUri } from '../../utils/productImageUtils';
 import {
-  MIN_VENDOR_ORDER_AMOUNT,
   clearVendorOrder,
   getVendorOrder,
-  orderSubtotal,
   removeVendorOrderLine,
   setVendorOrderQty,
   upsertVendorOrderLine,
@@ -113,9 +111,6 @@ export default function ProductScreen({ route, navigation }) {
   /** Vendors publish delivery policy only; opened from the ⋮ menu. */
   const [deliveryPolicyModalVisible, setDeliveryPolicyModalVisible] =
     useState(false);
-  const [minOrderSheet, setMinOrderSheet] = useState(
-    /** @type {{ subtotal: number; shopId: number } | null} */ (null),
-  );
   const [deliveryInfo, setDeliveryInfo] = useState(
     /** @type {ReturnType<typeof normalizeShopDelivery>} */(null),
   );
@@ -981,11 +976,6 @@ export default function ProductScreen({ route, navigation }) {
       return;
     }
     const lines = await upsertVendorOrderLine(sid, line);
-    const subtotal = orderSubtotal(lines);
-    if (subtotal < MIN_VENDOR_ORDER_AMOUNT) {
-      setMinOrderSheet({ subtotal, shopId: sid });
-      return;
-    }
     const first = lines[0];
     navigation.navigate('Inbox', {
       chat: {
@@ -1622,55 +1612,6 @@ export default function ProductScreen({ route, navigation }) {
           <Text style={styles.startPurchaseBarText}>Start Purchase</Text>
         </TouchableOpacity>
       </View>
-      <Modal
-        visible={Boolean(minOrderSheet)}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setMinOrderSheet(null)}
-      >
-        <View style={styles.minOrderRoot}>
-          <TouchableOpacity
-            style={styles.minOrderBackdrop}
-            activeOpacity={1}
-            onPress={() => setMinOrderSheet(null)}
-          />
-          <View style={[styles.minOrderSheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-            <View style={styles.minOrderHandle} />
-            <Text style={styles.minOrderTitle}>Add more to this order</Text>
-            <Text style={styles.minOrderBody}>
-              This order is {formatNaira(minOrderSheet?.subtotal ?? 0)} before shipping. The
-              minimum is {formatNaira(MIN_VENDOR_ORDER_AMOUNT)}. Add more quantity or more items
-              from {shopName}'s catalog. Each vendor sets their own shipping fee, so this cart
-              stays with {shopName} only.
-            </Text>
-            <TouchableOpacity
-              style={styles.minOrderPrimary}
-              onPress={() => {
-                setMinOrderSheet(null);
-                void handleAddToVendorOrder();
-              }}
-            >
-              <Text style={styles.minOrderPrimaryText}>Add to vendor cart</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.minOrderSecondary}
-              onPress={() => {
-                const sid = minOrderSheet?.shopId;
-                setMinOrderSheet(null);
-                navigation.navigate('Vendor', { vendor, shop_id: sid });
-              }}
-            >
-              <Text style={styles.minOrderSecondaryText}>Browse shop</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.minOrderGhost}
-              onPress={() => setMinOrderSheet(null)}
-            >
-              <Text style={styles.minOrderGhostText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
       <ShopPolicyViewerModal
         visible={deliveryPolicyModalVisible}
         onClose={() => setDeliveryPolicyModalVisible(false)}
@@ -2192,75 +2133,6 @@ const styles = StyleSheet.create({
     color: '#111111',
     fontSize: 15,
     fontWeight: '700',
-  },
-  minOrderRoot: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  minOrderBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-  },
-  minOrderSheet: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    paddingHorizontal: 20,
-    paddingTop: 8,
-  },
-  minOrderHandle: {
-    alignSelf: 'center',
-    width: 42,
-    height: 5,
-    borderRadius: 7,
-    backgroundColor: '#D0D0D0',
-    marginBottom: 14,
-  },
-  minOrderTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#111111',
-    marginBottom: 8,
-  },
-  minOrderBody: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: '#555555',
-    marginBottom: 16,
-  },
-  minOrderPrimary: {
-    backgroundColor: '#00926e',
-    borderRadius: 7,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  minOrderPrimaryText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  minOrderSecondary: {
-    borderWidth: 1,
-    borderColor: '#111111',
-    borderRadius: 7,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  minOrderSecondaryText: {
-    color: '#111111',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  minOrderGhost: {
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  minOrderGhostText: {
-    color: '#667781',
-    fontSize: 15,
-    fontWeight: '600',
   },
   addCartBusy: {
     opacity: 0.75,

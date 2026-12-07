@@ -7,7 +7,8 @@ import {
   postVendorOrderLine,
 } from '../api/buyer';
 
-export const MIN_VENDOR_ORDER_AMOUNT = 2000;
+/** No platform minimum — customers may start purchase at any subtotal. */
+export const MIN_VENDOR_ORDER_AMOUNT = 0;
 
 /** Previous on-device cart. Never read; removed so only the database is used. */
 const LEGACY_LOCAL_CART_KEY = 'deedyte.vendorOrderCart.v1';

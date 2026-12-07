@@ -445,16 +445,24 @@ async function refundGoodsWithoutReturn(orderId: number, shopId: number) {
   const pool = await db();
   const { rows: [order] } = await pool.query<{
     amount_paid: string | number | null;
+    discount_amount: string | number | null;
+    shipping_fee: string | number | null;
+    shipping_subsidy: string | number | null;
+    total_paid: string | number | null;
     customer_id: string | number | null;
     payment_status: string | null;
   }>(
-    `SELECT amount_paid, customer_id, payment_status FROM orders WHERE id = $1 AND shop_id = $2`,
+    `SELECT amount_paid, discount_amount, shipping_fee, shipping_subsidy, total_paid,
+            customer_id, payment_status
+     FROM orders WHERE id = $1 AND shop_id = $2`,
     [orderId, shopId],
   );
   if (!order) return;
   const paid = String(order.payment_status ?? "").toLowerCase() === "success";
   const buyerId = Number(order.customer_id);
-  const goodsNaira = Math.max(0, Number(order.amount_paid ?? 0));
+  const { buyerRefundableAmounts } = await import("../utils/orderRefundAmounts.js");
+  const paidParts = buyerRefundableAmounts(order);
+  const goodsNaira = paidParts.goodsPaid;
   if (!paid || !(goodsNaira > 0) || !Number.isFinite(buyerId) || buyerId <= 0) return;
   const goodsKobo = Math.round(goodsNaira * 100);
   const credit = await creditUserWallet(
@@ -472,7 +480,7 @@ async function refundGoodsWithoutReturn(orderId: number, shopId: number) {
          updated_at = NOW()
      WHERE order_id = $1
        AND amount_released_kobo + amount_refunded_kobo + $2 <= amount_held_kobo`,
-    [orderId, goodsKobo],
+    [orderId, Math.round(Math.max(0, paidParts.goodsGross) * 100)],
   );
   await syncOrderEscrowStatus(orderId);
   notifyUser(buyerId, "wallet_credited", {

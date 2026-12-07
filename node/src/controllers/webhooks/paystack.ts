@@ -350,6 +350,16 @@ export async function CompleteCheckoutController(req: AuthRequest, res: Response
             shipping_subsidy: orderShipSubsidy,
           }),
         });
+        if (shippingFixed) {
+          const { autoAcceptInvoicePaidOrder } = await import(
+            "../../services/orders/autoAcceptInvoiceOrder.js"
+          );
+          await autoAcceptInvoicePaidOrder({
+            orderId,
+            customerId,
+            shippingFeeFixed: true,
+          });
+        }
 
         for (const item of items as Array<Record<string, unknown>>) {
           await OrderHandler.orderedTtem({

@@ -185,6 +185,7 @@ function productFromCard(card) {
  *   deliveryLabel?: string;
  *   storedDiscount?: number;
  *   storedPromoName?: string;
+ *   showPromo?: boolean;
  * }} props
  */
 function ChatInvoiceMoneyRows({
@@ -198,51 +199,84 @@ function ChatInvoiceMoneyRows({
   deliveryLabel = 'Delivery',
   storedDiscount = 0,
   storedPromoName = '',
+  storedShippingSubsidy = 0,
+  showPromo = true,
 }) {
-  const [promoDiscount, setPromoDiscount] = useState(Math.max(0, Number(storedDiscount) || 0));
-  const [promoName, setPromoName] = useState(String(storedPromoName || '').trim());
+  const [promoDiscount, setPromoDiscount] = useState(
+    showPromo ? Math.max(0, Number(storedDiscount) || 0) : 0,
+  );
+  const [promoName, setPromoName] = useState(
+    showPromo ? String(storedPromoName || '').trim() : '',
+  );
+  const [shippingSubsidy, setShippingSubsidy] = useState(
+    showPromo ? Math.max(0, Number(storedShippingSubsidy) || 0) : 0,
+  );
 
   useEffect(() => {
-    const baked = Math.max(0, Number(storedDiscount) || 0);
-    if (baked > 0) {
-      setPromoDiscount(baked);
-      setPromoName(String(storedPromoName || '').trim());
+    if (!showPromo) {
+      setPromoDiscount(0);
+      setPromoName('');
+      setShippingSubsidy(0);
       return undefined;
     }
     const goods = Math.max(0, Number(itemsAmount) || 0);
-    if (!(goods > 0)) {
-      setPromoDiscount(0);
-      setPromoName('');
+    const ship = Math.max(0, Number(shippingFee) || 0);
+    const bakedDiscount = Math.max(0, Number(storedDiscount) || 0);
+    const bakedShipSubsidy = Math.max(0, Number(storedShippingSubsidy) || 0);
+    if (bakedDiscount > 0) {
+      setPromoDiscount(bakedDiscount);
+      setPromoName(String(storedPromoName || '').trim());
+    }
+    if (bakedShipSubsidy > 0) {
+      setShippingSubsidy(bakedShipSubsidy);
+    }
+    // Still quote live promo/free-shipping when either buyer benefit is missing.
+    const needDiscount = bakedDiscount <= 0;
+    const needShipSubsidy = bakedShipSubsidy <= 0 && ship > 0;
+    if (!(goods > 0) || (!needDiscount && !needShipSubsidy)) {
+      if (!(goods > 0) && bakedDiscount <= 0) {
+        setPromoDiscount(0);
+        setPromoName('');
+      }
+      if (!(goods > 0) && bakedShipSubsidy <= 0) setShippingSubsidy(0);
       return undefined;
     }
     let cancelled = false;
-    fetchPromotion(goods)
+    fetchPromotion(goods, ship)
       .then((promo) => {
         if (cancelled) return;
-        setPromoDiscount(Math.max(0, Number(promo.discount) || 0));
-        setPromoName(String(promo.name || '').trim());
+        if (needDiscount) {
+          setPromoDiscount(Math.max(0, Number(promo.discount) || 0));
+          setPromoName(String(promo.name || '').trim());
+        }
+        if (needShipSubsidy) {
+          setShippingSubsidy(Math.max(0, Number(promo.shippingSubsidy) || 0));
+        }
       })
       .catch(() => {
-        if (!cancelled) {
+        if (cancelled) return;
+        if (needDiscount) {
           setPromoDiscount(0);
           setPromoName('');
         }
+        if (needShipSubsidy) setShippingSubsidy(0);
       });
     return () => {
       cancelled = true;
     };
-  }, [itemsAmount, storedDiscount, storedPromoName]);
+  }, [itemsAmount, shippingFee, storedDiscount, storedPromoName, storedShippingSubsidy, showPromo]);
 
   const goods = Math.max(0, Number(itemsAmount) || 0);
   const ship = Math.max(0, Number(shippingFee) || 0);
+  const customerShip = Math.max(0, ship - shippingSubsidy);
   const discountedGoods = Math.max(0, goods - promoDiscount);
   const totalBefore = goods + ship;
-  const total = Math.max(0, totalBefore - promoDiscount);
+  const total = Math.max(0, discountedGoods + customerShip);
   const rows = [
     {
       label: 'Total',
       value: formatInvoiceMoney(total),
-      slashFrom: promoDiscount > 0 ? totalBefore : 0,
+      slashFrom: promoDiscount > 0 || shippingSubsidy > 0 ? totalBefore : 0,
       strong: true,
     },
     destination ? { label: placeLabel, value: destination } : null,
@@ -257,7 +291,11 @@ function ChatInvoiceMoneyRows({
           value: `-${formatInvoiceMoney(promoDiscount)}`,
         }
       : null,
-    { label: 'Shipping', value: formatInvoiceMoney(ship) },
+    {
+      label: 'Shipping',
+      value: shippingSubsidy > 0 && customerShip <= 0 ? 'Free' : formatInvoiceMoney(customerShip),
+      slashFrom: shippingSubsidy > 0 ? ship : 0,
+    },
     logistics ? { label: 'Logistics', value: logistics } : null,
     delivery ? { label: deliveryLabel, value: delivery } : null,
   ].filter(Boolean);
@@ -655,6 +693,10 @@ function Bubble({
     const placeLabel = invoicePickup ? 'Pickup at' : 'Ship to';
     const storedDiscount = Math.max(0, Number(invoice.discount ?? invoice.discount_amount) || 0);
     const storedPromoName = String(invoice.promoName ?? invoice.promo_name ?? '').trim();
+    const storedShippingSubsidy = Math.max(
+      0,
+      Number(invoice.shippingSubsidy ?? invoice.shipping_subsidy) || 0,
+    );
     return (
       <View style={[styles.bubbleRow, out ? styles.bubbleRowOut : styles.bubbleRowIn]}>
         <View style={[styles.waTpl, out ? styles.bubbleOut : styles.bubbleIn]}>
@@ -683,6 +725,8 @@ function Bubble({
               deliveryLabel={invoicePickup ? 'Ready' : 'Delivery'}
               storedDiscount={storedDiscount}
               storedPromoName={storedPromoName}
+              storedShippingSubsidy={storedShippingSubsidy}
+              showPromo={!viewerIsVendor}
             />
             {invoiceLines.length > 1 ? null : <VariantDetails source={invoice} />}
             <Text style={[styles.bubbleMeta, styles.waTplTime]}>{item.timeLabel}</Text>
@@ -1636,19 +1680,24 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
       : (payload.destination || formatShippingAddress(shippingAddress));
     setInvoiceSending(true);
     try {
-      const merchandiseAmount =
-        pendingInvoiceLines.length > 1
-          ? pendingMerchandiseTotal || payload.amount
-          : payload.amount;
+      const merchandiseAmount = Math.max(
+        0,
+        Number(payload.merchandiseTotal) || pendingMerchandiseTotal || Number(payload.amount) || 0,
+      );
+      // Quote buyer-only platform promo for storage on the invoice card (vendors never render it).
+      const shipFee = isPickup ? 0 : Math.max(0, Number(payload.shipping) || 0);
       let discount = 0;
       let promoName = '';
+      let shippingSubsidy = 0;
       try {
-        const promo = await fetchPromotion(Number(merchandiseAmount) || 0);
+        const promo = await fetchPromotion(Number(merchandiseAmount) || 0, shipFee);
         discount = Math.max(0, Number(promo.discount) || 0);
         promoName = String(promo.name || '').trim();
+        shippingSubsidy = Math.max(0, Number(promo.shippingSubsidy) || 0);
       } catch {
         discount = 0;
         promoName = '';
+        shippingSubsidy = 0;
       }
       const out = await emitChatSocketAck('create_message', {
         room_id: roomId,
@@ -1661,9 +1710,10 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
           variantLabel: pendingRequest?.variantLabel || undefined,
           variantName: pendingRequest?.variantName || undefined,
           variantDetails: pendingRequest?.variantDetails || undefined,
-          shipping: isPickup ? 0 : payload.shipping,
+          shipping: shipFee,
           discount: discount > 0 ? discount : undefined,
           promoName: discount > 0 ? promoName || undefined : undefined,
+          shippingSubsidy: shippingSubsidy > 0 ? shippingSubsidy : undefined,
           deliveryTime: payload.deliveryTime,
           deliveryTimeKey: payload.deliveryTimeKey,
           destination,
@@ -1724,9 +1774,24 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
     const amount = Number(invoice.amount) || 0;
     const shipping = Number(invoice.shipping) || 0;
     const sid = Number(invoice.shopId ?? invoice.shop_id ?? shopId) || 0;
-    const shippingAddress = invoice.shippingAddress && typeof invoice.shippingAddress === 'object'
+    const invoiceIsPickup =
+      isPickupFulfillment(invoice)
+      || isPickupFulfillment(invoice.shippingAddress)
+      || Number(shipping) === 0;
+    const rawShippingAddress = invoice.shippingAddress && typeof invoice.shippingAddress === 'object'
       ? invoice.shippingAddress
       : latestBuyerShipping;
+    const shippingAddress = rawShippingAddress && typeof rawShippingAddress === 'object'
+      ? {
+          ...rawShippingAddress,
+          fulfillment: invoiceIsPickup ? 'pickup' : 'delivery',
+          ...(invoiceIsPickup && !String(rawShippingAddress.label ?? '').trim()
+            ? { label: 'Pickup at vendor' }
+            : {}),
+        }
+      : invoiceIsPickup
+        ? { fulfillment: 'pickup', label: 'Pickup at vendor' }
+        : rawShippingAddress;
     const sourceItems = itemsForInvoiceCheckout(invoice, messages, chat);
     const checkoutLines = (sourceItems.length
       ? sourceItems
@@ -1770,6 +1835,7 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
       invoiceShipping: shipping,
       invoiceDeliveryTime: String(invoice.deliveryTimeKey || invoice.deliveryTime || invoice.delivery_time || ''),
       invoiceShippingAddress: shippingAddress || undefined,
+      invoiceFulfillment: invoiceIsPickup ? 'pickup' : 'delivery',
       checkoutLines,
     };
     const names = navigation.getState()?.routeNames ?? [];

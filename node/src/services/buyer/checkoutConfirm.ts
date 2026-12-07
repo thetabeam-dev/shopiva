@@ -678,6 +678,16 @@ export async function confirmCartCheckoutAndCreateChatRoom(
               estimated_shipping_fee: Number(order.shipping_fee ?? 0),
             }),
           });
+          if (order.shipping_fee_fixed) {
+            const { autoAcceptInvoicePaidOrder } = await import(
+              "../orders/autoAcceptInvoiceOrder.js"
+            );
+            await autoAcceptInvoicePaidOrder({
+              orderId,
+              customerId: buyerUserId,
+              shippingFeeFixed: true,
+            });
+          }
           for (const item of order.items) {
             const qty = Number(item.unit ?? item.quantity ?? 0);
             const unitPrice = Number(item.unit_price ?? 0);

@@ -20,12 +20,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useDispatch, useSelector } from 'react-redux';
 import { getStorefrontHomeProducts, getStorefrontProduct } from '../../api';
-import { addBuyerCartLine, deleteBuyerCartLine, fetchBuyerCart, fetchRecentlyViewedProducts } from '../../api/buyer';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { addBuyerCartLine, deleteBuyerCartLine, fetchBuyerCart, fetchPromotionOffer, fetchRecentlyViewedProducts } from '../../api/buyer';
 import { fetchWallet } from '../../api/user';
 import { connectChatSocket } from '../../socket/chatSocket';
 import { useProfile } from '../../context/ProfileContext';
 import { NotificationBell } from '../../components/NotificationBell';
 import CommerceKindPickerSheet from '../../components/CommerceKindPickerSheet';
+import PromoClaimModal from '../../components/PromoClaimModal';
 import { selectCategoryRows } from '../../../redux/categoriesSlice';
 import {
   hydrateCommerceKind,
@@ -71,6 +73,19 @@ function formatCategoryLabel(category) {
 
 const BANNER_W = Dimensions.get('window').width - 32;
 const PAGE_SIZE = 20;
+const PROMO_CLAIM_LAST_ACTIVE_KEY = 'deedyte.promoClaim.lastActiveAt';
+const PROMO_CLAIM_INTERVAL_MS_FALLBACK = 24 * 60 * 60 * 1000;
+
+/** Show on first launch, then again once the server interval has passed since last dismiss. */
+function shouldShowPromoClaim(lastActiveAtRaw, intervalMs) {
+  const last = Date.parse(String(lastActiveAtRaw ?? ''));
+  if (!Number.isFinite(last) || last <= 0) return true;
+  const waitMs =
+    Number.isFinite(intervalMs) && intervalMs >= 0
+      ? intervalMs
+      : PROMO_CLAIM_INTERVAL_MS_FALLBACK;
+  return Date.now() - last >= waitMs;
+}
 
 function mapHomeProduct(product) {
   const price = Number(product.minPrice ?? product.price) || 0;
@@ -183,6 +198,8 @@ export default function HomeScreen() {
     /** @type {null | { item: Record<string, unknown>; variants: Record<string, unknown>[]; selected: number | null }} */ (null),
   );
   const [recentlyViewed, setRecentlyViewed] = useState([]);
+  const [promoOffer, setPromoOffer] = useState(/** @type {null | Record<string, unknown>} */ (null));
+  const [promoClaimOpen, setPromoClaimOpen] = useState(false);
   const isEdibleMode = commerceKind === COMMERCE_KIND_EDIBLE;
 
   // Edibles: category chips are bakery sub-types. Non-edibles: top-level categories (bakery excluded).
@@ -312,6 +329,42 @@ export default function HomeScreen() {
   useEffect(() => {
     void dispatch(hydrateCommerceKind());
   }, [dispatch]);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      fetchPromotionOffer()
+        .then(async (offer) => {
+          if (!active) return;
+          if (!offer?.enabled) {
+            setPromoOffer(null);
+            setPromoClaimOpen(false);
+            return;
+          }
+          const lastActiveAt = await AsyncStorage.getItem(PROMO_CLAIM_LAST_ACTIVE_KEY).catch(() => null);
+          if (!active) return;
+          setPromoOffer(offer);
+          setPromoClaimOpen(shouldShowPromoClaim(lastActiveAt, offer.claimIntervalMs));
+        })
+        .catch(() => {
+          if (!active) return;
+          setPromoOffer(null);
+          setPromoClaimOpen(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
+  const dismissPromoClaim = useCallback(async () => {
+    setPromoClaimOpen(false);
+    try {
+      await AsyncStorage.setItem(PROMO_CLAIM_LAST_ACTIVE_KEY, new Date().toISOString());
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   useEffect(() => {
     setSelectedCategory('all');
@@ -964,6 +1017,17 @@ export default function HomeScreen() {
         </View>
       </View>
     </Modal>
+
+    <PromoClaimModal
+      visible={promoClaimOpen}
+      offer={promoOffer}
+      onClaim={() => {
+        void dismissPromoClaim();
+      }}
+      onDismiss={() => {
+        void dismissPromoClaim();
+      }}
+    />
 
     </View>
   );

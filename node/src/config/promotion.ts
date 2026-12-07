@@ -8,6 +8,9 @@ export type PromotionConfig = {
   discountAmount: number;
   discountPercentage: number;
   maximumDiscount: number;
+  /** How often the buyer home claim modal may reappear after dismiss. */
+  claimIntervalHours: number;
+  claimIntervalMs: number;
 };
 
 function envBool(raw: string | undefined, fallback = false): boolean {
@@ -24,6 +27,7 @@ function envNumber(raw: string | undefined, fallback = 0): number {
 export function getPromotionConfig(): PromotionConfig {
   const typeRaw = String(process.env.PROMO_TYPE ?? "FIXED").trim().toUpperCase();
   const type: PromotionType = typeRaw === "PERCENTAGE" ? "PERCENTAGE" : "FIXED";
+  const claimIntervalHours = Math.max(0, envNumber(process.env.PROMO_CLAIM_INTERVAL_HOURS, 24));
   return {
     enabled: envBool(process.env.PROMO_ENABLED, false),
     name: String(process.env.PROMO_NAME ?? "").trim() || "PROMO",
@@ -32,6 +36,8 @@ export function getPromotionConfig(): PromotionConfig {
     discountAmount: Math.max(0, envNumber(process.env.PROMO_DISCOUNT_AMOUNT, 0)),
     discountPercentage: Math.max(0, envNumber(process.env.PROMO_DISCOUNT_PERCENTAGE, 0)),
     maximumDiscount: Math.max(0, envNumber(process.env.PROMO_MAX_DISCOUNT, 0)),
+    claimIntervalHours,
+    claimIntervalMs: Math.round(claimIntervalHours * 60 * 60 * 1000),
   };
 }
 

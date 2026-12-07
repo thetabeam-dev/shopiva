@@ -3,7 +3,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import {
   Alert,
   Image,
-  Modal,
   Pressable,
   ScrollView,
   StatusBar,
@@ -16,7 +15,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatNaira } from '../../utils/formatNaira';
 import { ProductCardMedia } from '../../components/ProductCardMedia';
 import {
-  MIN_VENDOR_ORDER_AMOUNT,
   clearVendorOrder,
   getVendorOrder,
   lineKey,
@@ -40,7 +38,6 @@ export default function VendorOrderScreen({ route, navigation }) {
   const shopName = String(route.params?.shopName ?? 'Vendor').trim() || 'Vendor';
   const vendor = route.params?.vendor;
   const [lines, setLines] = useState(/** @type {import('../../utils/vendorOrderCart').VendorOrderLine[]} */ ([]));
-  const [minOrderOpen, setMinOrderOpen] = useState(false);
   const vendorLogo = String(vendor?.logo ?? vendor?.logo_url ?? vendor?.image ?? '').trim();
   const vendorLetter = shopName.charAt(0).toUpperCase() || 'V';
 
@@ -69,14 +66,10 @@ export default function VendorOrderScreen({ route, navigation }) {
   );
 
   const subtotal = orderSubtotal(lines);
-  const shortfall = Math.max(0, MIN_VENDOR_ORDER_AMOUNT - subtotal);
-  const canStart = subtotal >= MIN_VENDOR_ORDER_AMOUNT && lines.length > 0;
+  const canStart = lines.length > 0;
 
   const startPurchase = async () => {
-    if (!canStart) {
-      setMinOrderOpen(true);
-      return;
-    }
+    if (!canStart) return;
     let fromDb = lines;
     try {
       fromDb = await getVendorOrder(shopId);
@@ -85,8 +78,8 @@ export default function VendorOrderScreen({ route, navigation }) {
       Alert.alert('Could not load this vendor cart', 'Try again in a moment.');
       return;
     }
-    if (!fromDb.length || orderSubtotal(fromDb) < MIN_VENDOR_ORDER_AMOUNT) {
-      setMinOrderOpen(true);
+    if (!fromDb.length) {
+      Alert.alert('Vendor cart empty', 'Add items from this vendor before starting purchase.');
       return;
     }
     const first = fromDb[0];
@@ -171,12 +164,6 @@ export default function VendorOrderScreen({ route, navigation }) {
           <Text style={styles.totalLabel}>Subtotal (before shipping)</Text>
           <Text style={styles.totalValue}>{formatNaira(subtotal)}</Text>
         </View>
-        {shortfall > 0 ? (
-          <Text style={styles.hint}>
-            Add {formatNaira(shortfall)} more to reach the {formatNaira(MIN_VENDOR_ORDER_AMOUNT)}{' '}
-            minimum, or increase the quantity.
-          </Text>
-        ) : null}
         <Pressable
           style={styles.browseBtn}
           onPress={() => navigation.navigate('Vendor', { vendor, shop_id: shopId })}
@@ -190,37 +177,6 @@ export default function VendorOrderScreen({ route, navigation }) {
           <Text style={styles.startText}>Start Purchase</Text>
         </Pressable>
       </View>
-      <Modal
-        visible={minOrderOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setMinOrderOpen(false)}
-      >
-        <View style={styles.minOrderRoot}>
-          <Pressable style={styles.minOrderBackdrop} onPress={() => setMinOrderOpen(false)} />
-          <View style={[styles.minOrderSheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-            <View style={styles.minOrderHandle} />
-            <Text style={styles.minOrderTitle}>Add more to this order</Text>
-            <Text style={styles.minOrderBody}>
-              This order is {formatNaira(subtotal)} before shipping. The minimum is{' '}
-              {formatNaira(MIN_VENDOR_ORDER_AMOUNT)}. Add more quantity or more items from{' '}
-              {shopName}'s catalog.
-            </Text>
-            <Pressable
-              style={styles.browseBtn}
-              onPress={() => {
-                setMinOrderOpen(false);
-                navigation.navigate('Vendor', { vendor, shop_id: shopId });
-              }}
-            >
-              <Text style={styles.browseText}>Browse shop</Text>
-            </Pressable>
-            <Pressable style={styles.minOrderGhost} onPress={() => setMinOrderOpen(false)}>
-              <Text style={styles.hint}>Cancel</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -310,7 +266,6 @@ const styles = StyleSheet.create({
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   totalLabel: { color: '#555', fontSize: 13 },
   totalValue: { fontWeight: '800', fontSize: 16, color: '#111' },
-  hint: { color: '#9e4039', fontSize: 13, marginBottom: 10 },
   browseBtn: {
     borderWidth: 1,
     borderColor: '#111',
@@ -329,27 +284,4 @@ const styles = StyleSheet.create({
   },
   startBtnDisabled: { opacity: 0.45 },
   startText: { fontWeight: '700', color: '#111' },
-  minOrderRoot: { flex: 1, justifyContent: 'flex-end' },
-  minOrderBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-  },
-  minOrderSheet: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    paddingHorizontal: 20,
-    paddingTop: 8,
-  },
-  minOrderHandle: {
-    alignSelf: 'center',
-    width: 42,
-    height: 5,
-    borderRadius: 7,
-    backgroundColor: '#D0D0D0',
-    marginBottom: 14,
-  },
-  minOrderTitle: { fontSize: 18, fontWeight: '800', color: '#111', marginBottom: 8 },
-  minOrderBody: { fontSize: 14, lineHeight: 21, color: '#555', marginBottom: 16 },
-  minOrderGhost: { paddingVertical: 12, alignItems: 'center' },
 });

@@ -178,10 +178,10 @@ export default function AuthLoginPage() {
             <img src={logo_img.src} style={{ height: "40px", width: "40px", borderRadius: "10px" }} alt="DeeDyte" />
           </section>
           <h1 className="page-h1 page-h1--auth">
-            Sign in to DeeDyte — Making Commerce Safe For Everyone
+            Sign in to DeeDyte
           </h1>
           <p style={{ margin: "8px 0 0", fontSize: "12px", color: "#666" }}>
-            Sign in as {role === ROLES.entrepreneur ? "Entrepreneur" : "Customer"}
+            {role === ROLES.entrepreneur ? "For Vendors" : "For Customers"}
           </p>
           {/* Passport OAuth (temporarily disconnected)
           <div style={{ display: "flex", width: "auto", gap: "10px", marginTop: 12 }}>

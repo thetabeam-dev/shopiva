@@ -547,6 +547,7 @@ export default function CartCheckoutScreen({ navigation }) {
   const [escrowCharge, setEscrowCharge] = useState(null);
   const [promoDiscount, setPromoDiscount] = useState(0);
   const [promoName, setPromoName] = useState('');
+  const [promoMinOrder, setPromoMinOrder] = useState(0);
   const [shippingSubsidy, setShippingSubsidy] = useState(0);
   const listedShipping =
     isChatInvoice && Number.isFinite(invoiceShippingFee) && invoiceShippingFee >= 0
@@ -562,6 +563,7 @@ export default function CartCheckoutScreen({ navigation }) {
       setEscrowCharge(0);
       setPromoDiscount(0);
       setPromoName('');
+      setPromoMinOrder(0);
       setShippingSubsidy(0);
       return;
     }
@@ -583,6 +585,7 @@ export default function CartCheckoutScreen({ navigation }) {
     if (!(subtotal > 0)) {
       setPromoDiscount(0);
       setPromoName('');
+      setPromoMinOrder(0);
       setShippingSubsidy(0);
       return undefined;
     }
@@ -592,12 +595,14 @@ export default function CartCheckoutScreen({ navigation }) {
         if (cancelled) return;
         setPromoDiscount(Number(promo.discount) || 0);
         setPromoName(String(promo.name || '').trim());
+        setPromoMinOrder(Math.max(0, Number(promo.minimumOrderAmount) || 0));
         setShippingSubsidy(Math.max(0, Number(promo.shippingSubsidy) || 0));
       })
       .catch(() => {
         if (!cancelled) {
           setPromoDiscount(0);
           setPromoName('');
+          setPromoMinOrder(0);
           setShippingSubsidy(0);
         }
       });
@@ -797,7 +802,8 @@ export default function CartCheckoutScreen({ navigation }) {
       if (Number.isFinite(numericShopId) && feeByShop.has(numericShopId)) {
         shopShipping = feeByShop.get(numericShopId) || 0;
       } else if (shopCount === 1) {
-        shopShipping = chargedShipping;
+        // Send the listed shipping fee. Server applies platform free-shipping subsidy.
+        shopShipping = isChatInvoice ? listedShipping : chargedShipping;
       }
       return {
         shop_id: shopId,
@@ -809,6 +815,18 @@ export default function CartCheckoutScreen({ navigation }) {
         items,
       };
     });
+    const routeFulfillment = String(route.params?.invoiceFulfillment ?? '')
+      .trim()
+      .toLowerCase();
+    const addressFulfillment = String(invoiceShippingAddress?.fulfillment ?? '')
+      .trim()
+      .toLowerCase();
+    const invoiceShipFee = Number(route.params?.invoiceShipping);
+    const isPickupOrder = isChatInvoice && (
+      routeFulfillment === 'pickup'
+      || addressFulfillment === 'pickup'
+      || (Number.isFinite(invoiceShipFee) && invoiceShipFee === 0 && routeFulfillment !== 'delivery')
+    );
     return {
       customer_id: String(uid),
       shipping_address: {
@@ -818,6 +836,16 @@ export default function CartCheckoutScreen({ navigation }) {
         area_1: area1.trim(),
         area_2: area2.trim(),
         zipcode: zip.trim(),
+        ...(isChatInvoice
+          ? {
+              fulfillment: isPickupOrder ? 'pickup' : 'delivery',
+              ...(String(invoiceShippingAddress?.label ?? '').trim()
+                ? { label: String(invoiceShippingAddress.label).trim() }
+                : isPickupOrder
+                  ? { label: 'Pickup at vendor' }
+                  : {}),
+            }
+          : {}),
       },
       shipping_city: city.trim(),
       shipping_summary: shippingSummary,
@@ -829,7 +857,8 @@ export default function CartCheckoutScreen({ navigation }) {
     };
   }, [
     street, area1, area2, city, zip, country, user?.id, selectedDelivery, checkoutLines, chargedShipping,
-    isChatInvoice, chatRoomIdParam,
+    listedShipping, isChatInvoice, chatRoomIdParam, invoiceShippingAddress, route.params?.invoiceFulfillment,
+    route.params?.invoiceShipping,
   ]);
 
   const onContinue = useCallback(() => {
@@ -918,6 +947,8 @@ export default function CartCheckoutScreen({ navigation }) {
         transferAmount: Math.ceil(shortfall / 10) * 10,
         subtotal,
         shipping: chargedShipping,
+        listedShipping,
+        shippingSubsidy,
         discount: promoDiscount,
         promoName,
         itemCount: totalUnits,
@@ -952,6 +983,8 @@ export default function CartCheckoutScreen({ navigation }) {
                   reference: checkout.reference,
                   subtotal,
                   shipping: chargedShipping,
+                  listedShipping,
+                  shippingSubsidy,
                   discount: promoDiscount,
                   promoName,
                   total,
@@ -977,6 +1010,8 @@ export default function CartCheckoutScreen({ navigation }) {
     user?.id,
     subtotal,
     chargedShipping,
+    listedShipping,
+    shippingSubsidy,
     promoDiscount,
     promoName,
     totalUnits,
@@ -1303,11 +1338,20 @@ export default function CartCheckoutScreen({ navigation }) {
                   </View>
                   <View style={styles.orderModalTotalRow}>
                     <Text style={styles.orderModalTotalLabel}>{isChatInvoice ? 'Shipping' : 'Estimated Shipping'}</Text>
-                    <Text style={styles.orderModalTotalValue}>
-                      {isChatInvoice
-                        ? formatNaira(chargedShipping)
-                        : estimatedShippingFee == null ? shippingLabel : formatNaira(estimatedShippingFee)}
-                    </Text>
+                    {shippingSubsidy > 0 && listedShipping > 0 ? (
+                      <View style={styles.orderModalSlashWrap}>
+                        <Text style={styles.orderModalTotalValue}>
+                          {chargedShipping <= 0 ? 'Free' : formatNaira(chargedShipping)}
+                        </Text>
+                        <Text style={styles.orderModalSlashPrice}>{formatNaira(listedShipping)}</Text>
+                      </View>
+                    ) : (
+                      <Text style={styles.orderModalTotalValue}>
+                        {isChatInvoice
+                          ? formatNaira(chargedShipping)
+                          : estimatedShippingFee == null ? shippingLabel : formatNaira(estimatedShippingFee)}
+                      </Text>
+                    )}
                   </View>
                   <View style={styles.orderModalTotalRow}>
                     <Text style={styles.orderModalTotalLabel}>Escrow charges</Text>
@@ -1320,14 +1364,20 @@ export default function CartCheckoutScreen({ navigation }) {
                       </Text>
                       <Text style={styles.orderModalTotalValue}>-{formatNaira(promoDiscount)}</Text>
                     </View>
+                  ) : promoName && promoMinOrder > subtotal ? (
+                    <View style={styles.orderModalTotalRow}>
+                      <Text style={styles.orderModalPromoHint}>
+                        {promoName}: add {formatNaira(promoMinOrder - subtotal)} more in items to unlock
+                      </Text>
+                    </View>
                   ) : null}
                   <View style={[styles.orderModalTotalRow, styles.orderModalTotalRowGrand]}>
                     <Text style={styles.orderModalGrandLabel}>Total</Text>
-                    {promoDiscount > 0 ? (
+                    {promoDiscount > 0 || shippingSubsidy > 0 ? (
                       <View style={styles.orderModalSlashWrap}>
                         <Text style={styles.orderModalGrandValue}>{formatNaira(total)}</Text>
                         <Text style={styles.orderModalSlashPrice}>
-                          {formatNaira(subtotal + chargedShipping + (escrowCharge || 0))}
+                          {formatNaira(subtotal + listedShipping + (escrowCharge || 0))}
                         </Text>
                       </View>
                     ) : (
@@ -1962,6 +2012,12 @@ const styles = StyleSheet.create({
   orderModalTotalLabel: {
     fontSize: 15,
     color: '#444',
+  },
+  orderModalPromoHint: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#00926E',
   },
   orderModalTotalValue: {
     fontSize: 15,

@@ -226,7 +226,7 @@ export default function ShopReviewScreen({ navigation }) {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.skip}
-            onPress={() => navigation.goBack()}
+            onPress={() => navigation.pop(2)}
             disabled={submitting}
             activeOpacity={0.85}
           >

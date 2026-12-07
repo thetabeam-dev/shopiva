@@ -54,6 +54,10 @@ function roomRecordToChatItem(room) {
 export default function PaymentSuccessScreen({ navigation, route }) {
   const subtotal = normalizeAmount(route?.params?.subtotal);
   const shipping = normalizeAmount(route?.params?.shipping);
+  const listedShipping = normalizeAmount(
+    route?.params?.listedShipping ?? route?.params?.shipping,
+  );
+  const shippingSubsidy = normalizeAmount(route?.params?.shippingSubsidy);
   const discount = normalizeAmount(route?.params?.discount);
   const promoName = String(route?.params?.promoName || '').trim();
   const total = normalizeAmount(route?.params?.total || Math.max(0, subtotal + shipping - discount));
@@ -217,14 +221,21 @@ export default function PaymentSuccessScreen({ navigation, route }) {
           ) : null}
           <View style={styles.row}>
             <Text style={styles.label}>Shipping</Text>
-            <Text style={styles.value}>{shipping > 0 ? formatNaira(shipping) : 'Free'}</Text>
+            {shippingSubsidy > 0 && listedShipping > 0 ? (
+              <View style={styles.slashWrap}>
+                <Text style={styles.value}>{shipping <= 0 ? 'Free' : formatNaira(shipping)}</Text>
+                <Text style={styles.slashPrice}>{formatNaira(listedShipping)}</Text>
+              </View>
+            ) : (
+              <Text style={styles.value}>{shipping > 0 ? formatNaira(shipping) : 'Free'}</Text>
+            )}
           </View>
           <View style={[styles.row, styles.totalRow]}>
             <Text style={styles.totalLabel}>Grand total</Text>
-            {discount > 0 ? (
+            {discount > 0 || shippingSubsidy > 0 ? (
               <View style={styles.slashWrap}>
                 <Text style={styles.totalValue}>{paidLabel}</Text>
-                <Text style={styles.slashPrice}>{formatNaira(subtotal + shipping)}</Text>
+                <Text style={styles.slashPrice}>{formatNaira(subtotal + listedShipping)}</Text>
               </View>
             ) : (
               <Text style={styles.totalValue}>{paidLabel}</Text>

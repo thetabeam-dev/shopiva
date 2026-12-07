@@ -27,7 +27,7 @@ export interface OrderEvents{
     order_id: string,
     event_type: string,
     stage: string,
-    actor_type: "customer" | "vendor",
+    actor_type: "customer" | "vendor" | "system",
     actor_id: string,
     outcome: "success" | "failure",
     notes: string,

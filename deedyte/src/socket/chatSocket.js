@@ -24,6 +24,7 @@ const ORDER_SOCKET_EVENTS = [
   'order_processing',
   'order_shipping',
   'order_shipping_updated',
+  'order_ready_for_pickup',
   'order_out_for_delivery',
   'order_delivered',
   'order_confirmed',
