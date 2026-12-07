@@ -47,6 +47,7 @@ const AUTH_PAGES = ["signup", "login", "wait-list", "shop", "password-recovery"]
 
 /** Shared legal / company info pages (global; not role-scoped) */
 const PUBLIC_INFO_PATHS = [
+  "/",
   "/privacy-policy",
   "/terms-of-use",
   "/about",
@@ -80,8 +81,11 @@ function roleFromPathSegments(pathname) {
  * @returns {boolean}
  */
 function isPublicInfoPage(pathname) {
-  const path = (pathname || "").split("?")[0];
-  return PUBLIC_INFO_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
+  const path = ((pathname || "").split("?")[0].replace(/\/+$/, "") || "/");
+  return PUBLIC_INFO_PATHS.some((p) => {
+    if (p === "/") return path === "/";
+    return path === p || path.startsWith(`${p}/`);
+  });
 }
 
 /**
@@ -227,7 +231,6 @@ function Entrepreneur({ children }) {
 function usesBuyerShoppingShell(pathname) {
   const path = (pathname || "").split("?")[0].replace(/\/+$/, "") || "/";
   const parts = path.split("/").filter(Boolean);
-  if (path === "/") return true;
   if (parts[0] === "vendors") return true;
   // Product detail /{id} and category listing /{category}
   if (parts.length === 1) return true;

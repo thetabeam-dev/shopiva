@@ -3,23 +3,20 @@ export const SITE_ORIGIN = "https://www.deedyte.com";
 /** Core product vision — use in page H1s and brand messaging */
 export const SITE_VISION = "Making Commerce Safe For Everyone";
 
-/** Legal and informational pages Google should treat as site sections, not products. */
+/**
+ * Legal and informational pages we want Google to show as sitelinks
+ * under the brand result (instead of category pages).
+ */
 export const LEGAL_AND_DOC_LINKS = [
-  { title: "Contact Us", path: "/contact" },
-  { title: "About", path: "/about" },
-  { title: "How It Works", path: "/how-it-works" },
   { title: "Privacy Policy", path: "/privacy-policy" },
+  { title: "Legal", path: "/legal" },
+  { title: "How It Works", path: "/how-it-works" },
   { title: "Terms of Use", path: "/terms-of-use" },
+  { title: "Contact Us", path: "/contact" },
 ];
 
 /** Primary pages we want Google to show as sitelinks. */
-export const PRIMARY_SITELINKS = [
-  { title: "Start shopping", path: "/vendors" },
-  { title: "Become a vendor", path: "/entrepreneur" },
-  { title: "Escrow Agreement", path: "/how-it-works" },
-  { title: "Terms Of Use", path: "/terms-of-use" },
-  { title: "Dispute Resolutions", path: "/disputes" },
-];
+export const PRIMARY_SITELINKS = [...LEGAL_AND_DOC_LINKS];
 
 /** Pages we want as Google sitelinks. */
 export function sitelinkSections() {

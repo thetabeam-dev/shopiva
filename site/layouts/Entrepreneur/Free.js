@@ -38,6 +38,7 @@ import connect_svg from "../../svgs/target-audience-svgrepo-com.svg";
 import Solution from "../../components/floaters.js/Solution";
 import Resources from "../../components/floaters.js/Resources";
 import MenuComp from "../../components/floaters.js/Menu";
+import { LEGAL_AND_DOC_LINKS } from "../../lib/siteNavigation";
 
 // ============================================================================
 // CONSTANTS
@@ -218,9 +219,12 @@ export default function EntrepreneurFreeLayout({ children }) {
     );
   };
 
-  const isPublicInfoPage = ["/privacy-policy", "/terms-of-use", "/about", "/legal", "/contact"].some(
-    (path) => pathname === path || pathname.startsWith(`${path}/`),
-  );
+  const normalizedPath = (pathname || "").replace(/\/+$/, "") || "/";
+  const isPublicInfoPage =
+    normalizedPath === "/" ||
+    ["/privacy-policy", "/terms-of-use", "/about", "/legal", "/contact", "/how-it-works", "/blogs"].some(
+      (path) => normalizedPath === path || normalizedPath.startsWith(`${path}/`),
+    );
 
   /**
    * Renders the desktop navigation menu
@@ -257,9 +261,9 @@ export default function EntrepreneurFreeLayout({ children }) {
           Contacts
         </li>
 
-        <li onClick={() => window.open("/about")}>
+        {/* <li onClick={() => window.open("/about")}>
           About
-        </li>
+        </li> */}
       </ul>
     </section>
   );
@@ -488,97 +492,20 @@ export default function EntrepreneurFreeLayout({ children }) {
             </div>
           </div>
 
-          {/* Deedyte Links */}
           <div className="footer-column">
-            <h6 className="footer-heading">Deedyte</h6>
+            <h6 className="footer-heading">Legal & docs</h6>
             <ul className="footer-links">
-              <li
-                className="footer-link"
-                onClick={() => (window.location.href = "/about")}
-              >
-                About
-              </li>
-              <li
-                className="footer-link"
-                onClick={() => (window.location.href = "/contact")}
-              >
-                Contact
-              </li>
-            </ul>
-          </div>
-
-          {/* Support Links */}
-          {/* <div className="footer-column">
-            <h6 className="footer-heading">Support</h6>
-            <ul className="footer-links">
-              <li
-                className="footer-link"
-                onClick={() => (window.location.href = "/entrepreneur/ng/")}
-              >
-                Help Center
-              </li>
-              <li
-                className="footer-link"
-                onClick={() => (window.location.href = "/entrepreneur/ng/deedyte-academy")}
-              >
-                Deedyte Academy
-              </li>
-              <li
-                className="footer-link"
-                onClick={() => (window.location.href = "/entrepreneur/ng/deedyte-community")}
-              >
-                Deedyte Community
-              </li>
-            </ul>
-          </div> */}
-
-          {/* Developer Links */}
-          {/* <div className="footer-column">
-            <h6 className="footer-heading">Developers</h6>
-            <ul className="footer-links">
-              <li
-                className="footer-link"
-                onClick={() => (window.location.href = "/entrepreneur/ng/deedyte.dev")}
-              >
-                Deedyte.dev
-              </li>
-              <li
-                className="footer-link"
-                onClick={() => (window.location.href = "/entrepreneur/ng/api-doc")}
-              >
-                API Documentation
-              </li>
-            </ul>
-          </div> */}
-
-          {/* Other Links */}
-          <div className="footer-column">
-            <h6 className="footer-heading">Others</h6>
-            <ul className="footer-links">
-              {/* <li
-                className="footer-link"
-                onClick={() => (window.location.href = "/entrepreneur/ng/sitemap")}
-              >
-                Sitemap
-              </li> */}
-              <li
-                className="footer-link"
-                onClick={() => (window.location.href = "/terms-of-use")}
-              >
-                Terms Of Service
-              </li>
-              <li
-                className="footer-link"
-                onClick={() => (window.location.href = "/privacy-policy")}
-              >
-                Privacy Policy
-              </li>
-              <li
-                className="footer-link"
-                onClick={() => (window.location.href = "/legal")}
-              >
-                Legal
-              </li>
+              {LEGAL_AND_DOC_LINKS.map((link) => (
+                <li
+                  className="footer-link"
+                  key={link.path}
+                  onClick={() => {
+                    window.location.href = link.path;
+                  }}
+                >
+                  {link.title}
+                </li>
+              ))}
             </ul>
           </div>
         </section>

@@ -2,9 +2,10 @@ import {
   APP_STORE_URL,
   ORGANIZATION_LOGO,
   PLAY_STORE_URL,
+  PRIMARY_SITELINKS,
   SITE_ORIGIN,
   SOCIAL_PROFILE_URLS,
-  absoluteUrl
+  absoluteUrl,
 } from "./siteNavigation";
 
 export async function buildSearchAppearanceSchema() {
@@ -106,7 +107,20 @@ export async function buildSearchAppearanceSchema() {
         inLanguage: "en-NG",
         description:
           "Making Commerce Safe For Everyone",
+        hasPart: PRIMARY_SITELINKS.map((link, index) => ({
+          "@type": "WebPage",
+          "@id": `${absoluteUrl(link.path)}#webpage`,
+          name: link.title,
+          url: absoluteUrl(link.path),
+          position: index + 1,
+          isPartOf: { "@id": websiteId },
+        })),
       },
+      ...PRIMARY_SITELINKS.map((link) => ({
+        "@type": "SiteNavigationElement",
+        name: link.title,
+        url: absoluteUrl(link.path),
+      })),
       ...softwareApplications,
     ]
   };

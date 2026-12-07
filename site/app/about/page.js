@@ -47,6 +47,18 @@ const APP_STORE_LINKS = {
 /** App screenshot shown in the hero phone frame */
 const APP_SCREENSHOT_URL = Screenshot.src;
 
+function storeOpenUrl() {
+  if (typeof navigator === "undefined") return PLAY_STORE_URL;
+  const ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/i.test(ua)) return APP_STORE_URL;
+  if (/Android/i.test(ua)) return PLAY_STORE_URL;
+  // iPadOS desktop UA
+  if (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) {
+    return APP_STORE_URL;
+  }
+  return PLAY_STORE_URL;
+}
+
 /**
  * How it works steps
  */
@@ -259,7 +271,14 @@ export default function Dashboard() {
 
               {/* Order Button */}
               <div className="order_btn">
-                <button onClick={e => window.location.href = "/"}>Order Now</button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.location.href = storeOpenUrl();
+                  }}
+                >
+                  Order Now
+                </button>
               </div>
 
               {/* Download Buttons */}

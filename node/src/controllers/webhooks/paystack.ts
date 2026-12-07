@@ -20,6 +20,7 @@ import type { AuthRequest } from "../../middleware/auth.js";
 import {
   allocateDiscount,
   calculateDiscount,
+  calculateFreeShipping,
   getPromotionConfig,
 } from "../../config/promotion.js";
 const secret = process.env.PAYSTACK_SECRET_KEY;
@@ -193,10 +194,22 @@ export async function CompleteCheckoutController(req: AuthRequest, res: Response
       orders.map((order) => Number(order.subtotal) || 0),
       discountNaira,
     );
+    const freeShip = calculateFreeShipping({
+      subtotal: goodsNaira,
+      shippingFee: shippingNaira,
+    });
+    const shippingSubsidyShares = allocateDiscount(
+      orders.map((order) => Number(order.shipping_fee) || 0),
+      freeShip.shippingSubsidy,
+    );
     const escrowNaira = goodsNaira > 0
       ? calculateEscrowFee(Math.round(goodsNaira * 100), policy) / 100
       : 0;
-    const dueNaira = Math.max(0, goodsNaira - discountNaira) + shippingNaira + tax + escrowNaira;
+    const dueNaira =
+      Math.max(0, goodsNaira - discountNaira)
+      + freeShip.customerShippingFee
+      + tax
+      + escrowNaira;
 
     const pool = await db();
     const io = getIo();
@@ -262,7 +275,13 @@ export async function CompleteCheckoutController(req: AuthRequest, res: Response
         const shipping_method = String(order.shipping_method ?? "");
         const subtotal = Number(order.subtotal) || 0;
         const orderDiscount = Math.max(0, Number(discountShares[orderIndex]) || 0);
+        const orderShipSubsidy = shippingFixed
+          ? Math.max(0, Number(shippingSubsidyShares[orderIndex]) || 0)
+          : 0;
         const buyerGoods = Math.max(0, subtotal - orderDiscount);
+        const buyerShipping = shippingFixed
+          ? Math.max(0, shipping_fee - orderShipSubsidy)
+          : 0;
 
         const newOrder: NewOrder = {
           customer_id: customerId,
@@ -271,7 +290,7 @@ export async function CompleteCheckoutController(req: AuthRequest, res: Response
           shipping_fee: shippingFixed ? shipping_fee : 0,
           tax,
           charges: 0,
-          total_paid: buyerGoods + (shippingFixed ? shipping_fee : 0),
+          total_paid: buyerGoods + buyerShipping,
           currency: "NGN",
           fulfillment_status: "payment_received",
           escrow_status: "held",
@@ -282,6 +301,7 @@ export async function CompleteCheckoutController(req: AuthRequest, res: Response
           tracking_number: "",
           discount_amount: orderDiscount,
           promo_name: orderDiscount > 0 ? promo.name : null,
+          shipping_subsidy: orderShipSubsidy,
         };
         const orderId = await OrderHandler.newOrder(newOrder);
         try {
@@ -327,6 +347,7 @@ export async function CompleteCheckoutController(req: AuthRequest, res: Response
             estimated_shipping_fee: shipping_fee,
             discount_amount: orderDiscount,
             promo_name: orderDiscount > 0 ? promo.name : null,
+            shipping_subsidy: orderShipSubsidy,
           }),
         });
 

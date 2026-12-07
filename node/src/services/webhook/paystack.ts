@@ -51,22 +51,23 @@ async function upsertNewOrder(payload: NewOrder){
     const pool = await db();
     const {
         customer_id, shop_id, amount_paid, shipping_fee, tax, charges, total_paid, currency, fulfillment_status, escrow_status, payment_status, shipping_address, payment_reference,
-        discount_amount, promo_name,
+        discount_amount, promo_name, shipping_subsidy,
     } = payload
     const discount = Math.max(0, Number(discount_amount) || 0);
     const promo = promo_name != null && String(promo_name).trim() ? String(promo_name).trim() : null;
+    const shipSubsidy = Math.max(0, Number(shipping_subsidy) || 0);
     
     try{
       
         const { rows: [order] } = await pool.query(
             `INSERT INTO orders
             (
-                customer_id, shop_id, amount_paid, shipping_fee, tax, charges, total_paid, currency, fulfillment_status, escrow_status, payment_status, shipping_address, payment_reference, discount_amount, promo_name, created_at, updated_at
+                customer_id, shop_id, amount_paid, shipping_fee, tax, charges, total_paid, currency, fulfillment_status, escrow_status, payment_status, shipping_address, payment_reference, discount_amount, promo_name, shipping_subsidy, created_at, updated_at
             ) VALUES(
-                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW(), NOW()
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW(), NOW()
             ) RETURNING id`,
             [
-                customer_id, shop_id, amount_paid, shipping_fee, tax, charges, total_paid, currency, fulfillment_status, escrow_status, payment_status, shipping_address, payment_reference, discount, promo
+                customer_id, shop_id, amount_paid, shipping_fee, tax, charges, total_paid, currency, fulfillment_status, escrow_status, payment_status, shipping_address, payment_reference, discount, promo, shipSubsidy
             ]
         );
         return order.id;

@@ -29,22 +29,49 @@ export async function fetchEscrowFee(subtotalNaira) {
 }
 
 /**
- * Platform promo quote for a merchandise subtotal in naira.
+ * Platform promo quote for merchandise (and optional shipping) in naira.
  * @param {number} subtotalNaira
- * @returns {Promise<{ discount: number; name: string; enabled: boolean }>}
+ * @param {number} [shippingNaira]
+ * @returns {Promise<{
+ *   discount: number;
+ *   name: string;
+ *   enabled: boolean;
+ *   shippingSubsidy: number;
+ *   customerShippingFee: number;
+ *   originalShippingFee: number;
+ *   freeShippingEligible: boolean;
+ * }>}
  */
-export async function fetchPromotion(subtotalNaira) {
+export async function fetchPromotion(subtotalNaira, shippingNaira = 0) {
   const subtotal = Number(subtotalNaira);
+  const shipping = Math.max(0, Number(shippingNaira) || 0);
   if (!Number.isFinite(subtotal) || subtotal <= 0) {
-    return { discount: 0, name: '', enabled: false };
+    return {
+      discount: 0,
+      name: '',
+      enabled: false,
+      shippingSubsidy: 0,
+      customerShippingFee: shipping,
+      originalShippingFee: shipping,
+      freeShippingEligible: false,
+    };
   }
-  const res = await apiFetch(`/promotion?subtotal=${encodeURIComponent(String(subtotal))}`);
+  const q = new URLSearchParams({ subtotal: String(subtotal) });
+  if (shipping > 0) q.set('shipping', String(shipping));
+  const res = await apiFetch(`/promotion?${q.toString()}`);
   const data = await readJson(res);
   const discount = Number(data?.discount) || 0;
+  const free = data?.freeShipping && typeof data.freeShipping === 'object' ? data.freeShipping : {};
+  const shippingSubsidy = Math.max(0, Number(free.shippingSubsidy) || 0);
+  const originalShippingFee = Math.max(0, Number(free.originalShippingFee) || shipping);
   return {
     discount: discount > 0 ? discount : 0,
     name: String(data?.name ?? '').trim(),
     enabled: Boolean(data?.enabled),
+    shippingSubsidy,
+    customerShippingFee: Math.max(0, Number(free.customerShippingFee) || (originalShippingFee - shippingSubsidy)),
+    originalShippingFee,
+    freeShippingEligible: Boolean(free.eligible),
   };
 }
 

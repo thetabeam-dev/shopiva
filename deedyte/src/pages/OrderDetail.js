@@ -280,15 +280,25 @@ function SummaryRow({ icon, label, value, last, multiline }) {
   );
 }
 
-function MoneyRow({ label, value, bold, muted }) {
+function MoneyRow({ label, value, bold, muted, slashFrom }) {
+  const showSlash = Number(slashFrom) > 0;
   return (
     <View style={styles.moneyRow}>
       <Text style={[styles.moneyLabel, muted && styles.moneyLabelMuted]}>
         {label}
       </Text>
-      <Text style={[styles.moneyValue, bold && styles.moneyValueBold]}>
-        {value}
-      </Text>
+      {showSlash ? (
+        <View style={styles.moneySlashWrap}>
+          <Text style={[styles.moneyValue, bold && styles.moneyValueBold]}>
+            {value}
+          </Text>
+          <Text style={styles.moneySlashPrice}>{formatNaira(Number(slashFrom))}</Text>
+        </View>
+      ) : (
+        <Text style={[styles.moneyValue, bold && styles.moneyValueBold]}>
+          {value}
+        </Text>
+      )}
     </View>
   );
 }
@@ -1303,6 +1313,22 @@ export default function OrderDetailScreen() {
     dispatch,
   ]);
 
+  const payOrderFromWallet = useCallback((orderId) => {
+    const reference = `wallet_order_${orderId}_${Date.now()}`;
+    setConfirmingPayment(true);
+    void payAcceptedOrder(orderId, reference)
+      .then((body) => {
+        if (body?.order) dispatch(set_orderInfo(body.order));
+        setConfirmingPayment(false);
+        Alert.alert('Payment successful', 'The seller can now start processing your order.');
+      })
+      .catch((err) => {
+        setConfirmingPayment(false);
+        const msg = err instanceof Error ? err.message : 'We could not complete this payment.';
+        Alert.alert('Payment', msg);
+      });
+  }, [dispatch]);
+
   const ORDER_ACTIONS = [
     {
       key: 'Message',
@@ -1511,22 +1537,6 @@ export default function OrderDetailScreen() {
     );
   };
 
-  const payOrderFromWallet = useCallback((orderId) => {
-    const reference = `wallet_order_${orderId}_${Date.now()}`;
-    setConfirmingPayment(true);
-    void payAcceptedOrder(orderId, reference)
-      .then((body) => {
-        if (body?.order) dispatch(set_orderInfo(body.order));
-        setConfirmingPayment(false);
-        Alert.alert('Payment successful', 'The seller can now start processing your order.');
-      })
-      .catch((err) => {
-        setConfirmingPayment(false);
-        const msg = err instanceof Error ? err.message : 'We could not complete this payment.';
-        Alert.alert('Payment', msg);
-      });
-  }, [dispatch]);
-
   const onMakePayment = () => {
     const total = Number(orderInfo?.order?.total_paid ?? 0);
     const orderId = orderInfo?.order?.id;
@@ -1612,7 +1622,13 @@ export default function OrderDetailScreen() {
                     + (['unpaid', 'payment_received', ''].includes(String(orderInfo?.order?.fulfillment_status ?? ''))
                       && !(Number(orderInfo?.order?.shipping_fee) > 0)
                       ? 0
-                      : Number(orderInfo?.order?.shipping_fee || 0))
+                      : Math.max(
+                        0,
+                        Number(orderInfo?.order?.shipping_fee || 0)
+                          - (auth.activeRole === 'vendor'
+                            ? 0
+                            : Math.max(0, Number(orderInfo?.order?.shipping_subsidy) || 0)),
+                      ))
                     + (auth.activeRole === 'vendor' ? 0 : (escrowCharge || 0)),
                   ),
                 )}
@@ -1859,30 +1875,59 @@ export default function OrderDetailScreen() {
             const escrowFee = showEscrowFee ? (escrowCharge || 0) : 0;
             const shipping = shippingPending ? 0 : Number(orderInfo?.order?.shipping_fee || 0);
             const discount = Math.max(0, Number(orderInfo?.order?.discount_amount) || 0);
+            const shippingSubsidy = isVendor
+              ? 0
+              : Math.max(0, Number(orderInfo?.order?.shipping_subsidy) || 0);
+            const customerShipping = Math.max(0, shipping - shippingSubsidy);
             const promoLabel = String(orderInfo?.order?.promo_name ?? '').trim();
-            const total = Math.max(0, subtotal - discount + escrowFee + shipping);
+            const totalBefore = subtotal + escrowFee + shipping;
+            const total = Math.max(0, totalBefore - discount - shippingSubsidy);
             const goods = Number(orderInfo?.order?.amount_paid ?? subtotal) || 0;
             const appCharge = isVendor ? Math.round(goods * APP_COMMISSION_RATE * 100) / 100 : 0;
             const vendorReceiveBase = Math.max(0, subtotal + shipping - appCharge);
             return (
               <>
-                <MoneyRow label="Subtotal" value={fmt(subtotal)} muted />
+                <MoneyRow
+                  label="Subtotal"
+                  value={fmt(
+                    !isVendor && discount > 0 ? Math.max(0, subtotal - discount) : subtotal,
+                  )}
+                  slashFrom={!isVendor && discount > 0 ? subtotal : 0}
+                  muted
+                />
                 {showEscrowFee ? (
                   <MoneyRow label="Escrow Fee" value={fmt(escrowCharge)} muted />
                 ) : null}
-                <MoneyRow
-                  label={promoLabel ? `Discount (${promoLabel})` : 'Discount'}
-                  value={discount > 0 ? `-${fmt(discount)}` : fmt(0)}
-                  muted
-                />
+                {!isVendor ? (
+                  <MoneyRow
+                    label={promoLabel ? `Discount (${promoLabel})` : 'Discount'}
+                    value={discount > 0 ? `-${fmt(discount)}` : fmt(0)}
+                    muted
+                  />
+                ) : null}
                 <MoneyRow
                   label="Shipping Cost"
-                  value={shippingPending ? 'Pending' : fmt(shipping)}
+                  value={shippingPending ? 'Pending' : fmt(isVendor ? shipping : customerShipping)}
+                  slashFrom={!isVendor && !shippingPending && shippingSubsidy > 0 ? shipping : 0}
                   muted
                 />
+                {!isVendor && shippingSubsidy > 0 ? (
+                  <MoneyRow
+                    label="Shipping subsidy"
+                    value={`-${fmt(shippingSubsidy)}`}
+                    muted
+                  />
+                ) : null}
                 {/* <MoneyRow label="Tax" value={fmt(0)} muted /> */}
                 <View style={styles.moneyDivider} />
-                <MoneyRow label="Total" value={fmt(total)} bold />
+                <MoneyRow
+                  label="Total"
+                  value={fmt(isVendor ? subtotal + shipping : total)}
+                  slashFrom={
+                    !isVendor && (discount > 0 || shippingSubsidy > 0) ? totalBefore : 0
+                  }
+                  bold
+                />
                 {isVendor ? (
                   <>
                     <MoneyRow
@@ -3192,6 +3237,18 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     color: COLOR.DARK,
+  },
+  moneySlashWrap: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  moneySlashPrice: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#9A9A9A',
+    textDecorationLine: 'line-through',
   },
   moneyDivider: {
     height: StyleSheet.hairlineWidth,

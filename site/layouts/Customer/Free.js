@@ -263,9 +263,9 @@ function CustomerFreeLayout({ children }) {
           Contacts
         </li>
 
-        <li onClick={() => window.open("/about")}>
+        {/* <li onClick={() => window.open("/about")}>
           About
-        </li>
+        </li> */}
       </ul>
     </section>
   );

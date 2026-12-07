@@ -37,7 +37,7 @@ import {
 } from '../utils/buyerChatTips';
 import { refreshUnreadChats } from '../components/UnreadMessageBadge';
 import { useSelector } from 'react-redux';
-import { fetchOrderIdByReference } from '../api/buyer';
+import { fetchOrderIdByReference, fetchPromotion } from '../api/buyer';
 import { ProductCardMedia } from '../components/ProductCardMedia';
 import { isGibberishMessage } from '../utils/gibberish';
 
@@ -170,6 +170,128 @@ function productFromCard(card) {
   const itemImage = String(card.itemImage ?? card.productImage ?? card.image ?? '').trim();
   if (!productId && !itemAmount && !itemTitle && !itemImage) return null;
   return { productId, itemAmount, itemTitle, itemImage };
+}
+
+/**
+ * Invoice money rows with live platform promo when not already stored on the card.
+ * @param {{
+ *   itemsAmount: number;
+ *   shippingFee: number;
+ *   itemsValue: string;
+ *   destination?: string;
+ *   placeLabel?: string;
+ *   logistics?: string;
+ *   delivery?: string;
+ *   deliveryLabel?: string;
+ *   storedDiscount?: number;
+ *   storedPromoName?: string;
+ * }} props
+ */
+function ChatInvoiceMoneyRows({
+  itemsAmount,
+  shippingFee,
+  itemsValue,
+  destination = '',
+  placeLabel = 'Ship to',
+  logistics = '',
+  delivery = '',
+  deliveryLabel = 'Delivery',
+  storedDiscount = 0,
+  storedPromoName = '',
+}) {
+  const [promoDiscount, setPromoDiscount] = useState(Math.max(0, Number(storedDiscount) || 0));
+  const [promoName, setPromoName] = useState(String(storedPromoName || '').trim());
+
+  useEffect(() => {
+    const baked = Math.max(0, Number(storedDiscount) || 0);
+    if (baked > 0) {
+      setPromoDiscount(baked);
+      setPromoName(String(storedPromoName || '').trim());
+      return undefined;
+    }
+    const goods = Math.max(0, Number(itemsAmount) || 0);
+    if (!(goods > 0)) {
+      setPromoDiscount(0);
+      setPromoName('');
+      return undefined;
+    }
+    let cancelled = false;
+    fetchPromotion(goods)
+      .then((promo) => {
+        if (cancelled) return;
+        setPromoDiscount(Math.max(0, Number(promo.discount) || 0));
+        setPromoName(String(promo.name || '').trim());
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPromoDiscount(0);
+          setPromoName('');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [itemsAmount, storedDiscount, storedPromoName]);
+
+  const goods = Math.max(0, Number(itemsAmount) || 0);
+  const ship = Math.max(0, Number(shippingFee) || 0);
+  const discountedGoods = Math.max(0, goods - promoDiscount);
+  const totalBefore = goods + ship;
+  const total = Math.max(0, totalBefore - promoDiscount);
+  const rows = [
+    {
+      label: 'Total',
+      value: formatInvoiceMoney(total),
+      slashFrom: promoDiscount > 0 ? totalBefore : 0,
+      strong: true,
+    },
+    destination ? { label: placeLabel, value: destination } : null,
+    {
+      label: 'Items',
+      value: promoDiscount > 0 ? formatInvoiceMoney(discountedGoods) : itemsValue,
+      slashFrom: promoDiscount > 0 ? goods : 0,
+    },
+    promoDiscount > 0
+      ? {
+          label: promoName ? `Discount (${promoName})` : 'Discount',
+          value: `-${formatInvoiceMoney(promoDiscount)}`,
+        }
+      : null,
+    { label: 'Shipping', value: formatInvoiceMoney(ship) },
+    logistics ? { label: 'Logistics', value: logistics } : null,
+    delivery ? { label: deliveryLabel, value: delivery } : null,
+  ].filter(Boolean);
+
+  return (
+    <>
+      {rows.map((row) =>
+        row.label === 'Ship to' || row.label === 'Pickup at' ? (
+          <ShipToBanner key={row.label} address={row.value} pickup={row.label === 'Pickup at'} />
+        ) : (
+          <View key={row.label} style={styles.invoiceFieldRow}>
+            <Text style={styles.invoiceFieldLabel}>{row.label}</Text>
+            {row.slashFrom > 0 ? (
+              <View style={styles.invoiceSlashWrap}>
+                <Text style={[styles.invoiceFieldValue, row.strong && styles.invoiceFieldValueStrong]}>
+                  {row.value}
+                </Text>
+                <Text style={styles.invoiceSlashPrice}>{formatInvoiceMoney(row.slashFrom)}</Text>
+              </View>
+            ) : (
+              <Text
+                style={[
+                  styles.invoiceFieldValue,
+                  row.strong && styles.invoiceFieldValueStrong,
+                ]}
+              >
+                {row.value}
+              </Text>
+            )}
+          </View>
+        ),
+      )}
+    </>
+  );
 }
 
 function formatInvoiceMoney(value) {
@@ -519,7 +641,6 @@ function Bubble({
       ? invoiceLines.reduce((sum, row) => sum + row.unit * row.qty, 0)
       : unitAmount * invoiceQty;
     const shippingFee = Number(invoice.shipping) || 0;
-    const total = amount + shippingFee;
     const logistics = String(invoice.logistics ?? '').trim();
     const delivery = String(invoice.deliveryTime ?? invoice.delivery_time ?? '').trim();
     const destination = String(invoice.destination ?? '').trim() || formatShippingAddress(invoice.shippingAddress);
@@ -532,14 +653,8 @@ function Bubble({
           ? `${invoiceQty} × ${formatInvoiceMoney(unitAmount)} = ${formatInvoiceMoney(amount)}`
           : formatInvoiceMoney(amount);
     const placeLabel = invoicePickup ? 'Pickup at' : 'Ship to';
-    const invoiceRows = [
-      ['Total', formatInvoiceMoney(total)],
-      destination ? [placeLabel, destination] : null,
-      ['Items', itemsValue],
-      ['Shipping', formatInvoiceMoney(shippingFee)],
-      logistics ? ['Logistics', logistics] : null,
-      delivery ? [invoicePickup ? 'Ready' : 'Delivery', delivery] : null,
-    ].filter(Boolean);
+    const storedDiscount = Math.max(0, Number(invoice.discount ?? invoice.discount_amount) || 0);
+    const storedPromoName = String(invoice.promoName ?? invoice.promo_name ?? '').trim();
     return (
       <View style={[styles.bubbleRow, out ? styles.bubbleRowOut : styles.bubbleRowIn]}>
         <View style={[styles.waTpl, out ? styles.bubbleOut : styles.bubbleIn]}>
@@ -557,23 +672,18 @@ function Bubble({
                 </View>
               </View>
             ))}
-            {invoiceRows.map(([label, value]) =>
-              label === 'Ship to' || label === 'Pickup at' ? (
-                <ShipToBanner key={label} address={value} pickup={label === 'Pickup at'} />
-              ) : (
-                <View key={label} style={styles.invoiceFieldRow}>
-                  <Text style={styles.invoiceFieldLabel}>{label}</Text>
-                  <Text
-                    style={[
-                      styles.invoiceFieldValue,
-                      label === 'Total' && styles.invoiceFieldValueStrong,
-                    ]}
-                  >
-                    {value}
-                  </Text>
-                </View>
-              ),
-            )}
+            <ChatInvoiceMoneyRows
+              itemsAmount={amount}
+              shippingFee={shippingFee}
+              itemsValue={itemsValue}
+              destination={destination}
+              placeLabel={placeLabel}
+              logistics={logistics}
+              delivery={delivery}
+              deliveryLabel={invoicePickup ? 'Ready' : 'Delivery'}
+              storedDiscount={storedDiscount}
+              storedPromoName={storedPromoName}
+            />
             {invoiceLines.length > 1 ? null : <VariantDetails source={invoice} />}
             <Text style={[styles.bubbleMeta, styles.waTplTime]}>{item.timeLabel}</Text>
           </View>
@@ -1526,21 +1636,34 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
       : (payload.destination || formatShippingAddress(shippingAddress));
     setInvoiceSending(true);
     try {
+      const merchandiseAmount =
+        pendingInvoiceLines.length > 1
+          ? pendingMerchandiseTotal || payload.amount
+          : payload.amount;
+      let discount = 0;
+      let promoName = '';
+      try {
+        const promo = await fetchPromotion(Number(merchandiseAmount) || 0);
+        discount = Math.max(0, Number(promo.discount) || 0);
+        promoName = String(promo.name || '').trim();
+      } catch {
+        discount = 0;
+        promoName = '';
+      }
       const out = await emitChatSocketAck('create_message', {
         room_id: roomId,
         type: 'system',
         content: JSON.stringify({
           kind: 'invoice',
-          amount:
-            pendingInvoiceLines.length > 1
-              ? pendingMerchandiseTotal || payload.amount
-              : payload.amount,
+          amount: merchandiseAmount,
           qty: pendingInvoiceLines.length > 1 ? 1 : requestedQty,
           inventoryId: pendingRequest?.inventoryId || undefined,
           variantLabel: pendingRequest?.variantLabel || undefined,
           variantName: pendingRequest?.variantName || undefined,
           variantDetails: pendingRequest?.variantDetails || undefined,
           shipping: isPickup ? 0 : payload.shipping,
+          discount: discount > 0 ? discount : undefined,
+          promoName: discount > 0 ? promoName || undefined : undefined,
           deliveryTime: payload.deliveryTime,
           deliveryTimeKey: payload.deliveryTimeKey,
           destination,
@@ -2728,6 +2851,18 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     lineHeight: 24,
+  },
+  invoiceSlashWrap: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  invoiceSlashPrice: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#9A9A9A',
+    textDecorationLine: 'line-through',
   },
   shipToBanner: {
     marginTop: 10,

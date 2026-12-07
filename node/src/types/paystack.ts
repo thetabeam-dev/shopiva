@@ -19,6 +19,8 @@ export interface NewOrder{
     /** Platform promo discount in naira (buyer pays less; vendor goods stay full). */
     discount_amount?: number;
     promo_name?: string | null;
+    /** Platform free-shipping subsidy in naira (buyer pays less; vendor shipping stays full). */
+    shipping_subsidy?: number;
 }
 
 export interface OrderEvents{

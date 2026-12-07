@@ -60,8 +60,10 @@ export default function HowItWorksPage() {
         <h2 style={{ marginTop: 40 }}>Ready to get started?</h2>
         <p>
           Browse products on the{" "}
-          <Link href="/">DeeDyte marketplace</Link>, learn more{" "}
-          <Link href="/about">about DeeDyte</Link>, or download the app to chat with vendors and
+          <Link href="/">DeeDyte marketplace</Link>
+          {/* , learn more{" "}
+          <Link href="/about">about DeeDyte</Link> */}
+          , or download the app to chat with vendors and
           complete protected purchases.
         </p>
         <ul>

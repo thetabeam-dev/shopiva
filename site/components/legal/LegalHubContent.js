@@ -14,22 +14,16 @@ const DOCS = [
       "How DeeDyte collects, uses, shares, and protects personal information for customers and vendors.",
   },
   {
+    title: "How It Works",
+    href: "/how-it-works",
+    description:
+      "How DeeDyte escrow, ordering, delivery, and dispute resolution protect buyers and sellers.",
+  },
+  {
     title: "Terms of Use",
     href: "/terms-of-use",
     description:
       "The rules that govern use of DeeDyte’s website, mobile apps, marketplace, and related services.",
-  },
-  {
-    title: "About DeeDyte",
-    href: "/about",
-    description:
-      "Learn who we are and why we built an all-in-one commerce platform for buyers and sellers.",
-  },
-  {
-    title: "Blog",
-    href: "/blogs",
-    description:
-      "Guides and updates on local shopping, selling on DeeDyte, escrow protection, and product news.",
   },
   {
     title: "Contact Us",

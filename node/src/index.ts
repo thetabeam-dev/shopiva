@@ -312,12 +312,23 @@ app.get("/escrow-fee", async (req, res) => {
   });
 });
 
-/** Platform promo quote. `subtotal` query is merchandise total in naira. */
+/** Platform promo quote. `subtotal` / optional `shipping` query params are naira. */
 app.get("/promotion", async (req, res) => {
-  const { getPromotionConfig, calculateDiscount } = await import("./config/promotion.js");
+  const {
+    getPromotionConfig,
+    calculateDiscount,
+    getFreeShippingConfig,
+    calculateFreeShipping,
+  } = await import("./config/promotion.js");
   const subtotalNaira = Number(req.query.subtotal);
+  const shippingNaira = Number(req.query.shipping);
   const promo = getPromotionConfig();
+  const freeShipCfg = getFreeShippingConfig();
   const discount = Number.isFinite(subtotalNaira) ? calculateDiscount(subtotalNaira) : 0;
+  const freeShip = calculateFreeShipping({
+    subtotal: Number.isFinite(subtotalNaira) ? subtotalNaira : 0,
+    shippingFee: Number.isFinite(shippingNaira) ? shippingNaira : 0,
+  });
   res.status(200).json({
     enabled: promo.enabled,
     name: promo.name,
@@ -327,6 +338,15 @@ app.get("/promotion", async (req, res) => {
     discountPercentage: promo.discountPercentage,
     maximumDiscount: promo.maximumDiscount,
     discount,
+    freeShipping: {
+      enabled: freeShipCfg.enabled,
+      minimumOrderAmount: freeShipCfg.minimumOrderAmount,
+      maximumSubsidy: freeShipCfg.maximumSubsidy,
+      eligible: freeShip.eligible,
+      originalShippingFee: freeShip.originalShippingFee,
+      shippingSubsidy: freeShip.shippingSubsidy,
+      customerShippingFee: freeShip.customerShippingFee,
+    },
   });
 });
 

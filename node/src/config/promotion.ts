@@ -57,6 +57,60 @@ export function calculateDiscount(subtotal: number): number {
   return Math.min(discount, cappedMax, goods);
 }
 
+export type FreeShippingConfig = {
+  enabled: boolean;
+  minimumOrderAmount: number;
+  maximumSubsidy: number;
+};
+
+export type FreeShippingResult = {
+  eligible: boolean;
+  originalShippingFee: number;
+  shippingSubsidy: number;
+  customerShippingFee: number;
+};
+
+export function getFreeShippingConfig(): FreeShippingConfig {
+  return {
+    enabled: envBool(process.env.FREE_SHIPPING_ENABLED, false),
+    minimumOrderAmount: Math.max(0, envNumber(process.env.FREE_SHIPPING_MIN_ORDER_AMOUNT, 0)),
+    maximumSubsidy: Math.max(0, envNumber(process.env.FREE_SHIPPING_MAX_SUBSIDY, 0)),
+  };
+}
+
+/**
+ * Platform shipping subsidy. Buyer pays less shipping; vendor fee stays full.
+ */
+export function calculateFreeShipping({
+  subtotal,
+  shippingFee,
+}: {
+  subtotal: number;
+  shippingFee: number;
+}): FreeShippingResult {
+  const goods = Number(subtotal);
+  const ship = Math.max(0, Number(shippingFee) || 0);
+  const cfg = getFreeShippingConfig();
+
+  if (!cfg.enabled || !Number.isFinite(goods) || goods < cfg.minimumOrderAmount || !(ship > 0)) {
+    return {
+      eligible: false,
+      originalShippingFee: ship,
+      shippingSubsidy: 0,
+      customerShippingFee: ship,
+    };
+  }
+
+  const maxSubsidy = cfg.maximumSubsidy > 0 ? cfg.maximumSubsidy : ship;
+  const subsidy = Math.min(ship, maxSubsidy);
+  return {
+    eligible: subsidy > 0,
+    originalShippingFee: ship,
+    shippingSubsidy: subsidy,
+    customerShippingFee: Math.max(0, ship - subsidy),
+  };
+}
+
 /** Split a cart-level discount across shop subtotals so shares sum exactly. */
 export function allocateDiscount(
   subtotals: number[],

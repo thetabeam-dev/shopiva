@@ -54,7 +54,9 @@ function roomRecordToChatItem(room) {
 export default function PaymentSuccessScreen({ navigation, route }) {
   const subtotal = normalizeAmount(route?.params?.subtotal);
   const shipping = normalizeAmount(route?.params?.shipping);
-  const total = normalizeAmount(route?.params?.total || subtotal + shipping);
+  const discount = normalizeAmount(route?.params?.discount);
+  const promoName = String(route?.params?.promoName || '').trim();
+  const total = normalizeAmount(route?.params?.total || Math.max(0, subtotal + shipping - discount));
   const itemCount = Math.max(0, Number(route?.params?.itemCount) || 0);
   const reference = String(route?.params?.reference || '').trim();
   const presetRooms = Array.isArray(route?.params?.rooms) ? route.params.rooms : [];
@@ -104,13 +106,16 @@ export default function PaymentSuccessScreen({ navigation, route }) {
       `Reference: ${reference || 'N/A'}`,
       `Items: ${itemCount}`,
       `Item price: ${formatNaira(subtotal)}`,
+      discount > 0
+        ? `Discount${promoName ? ` (${promoName})` : ''}: -${formatNaira(discount)}`
+        : null,
       `Shipping: ${shipping > 0 ? formatNaira(shipping) : 'Free'}`,
       `Grand total: ${paidLabel}`,
       '',
       `Generated: ${new Date().toLocaleString()}`,
-    ];
+    ].filter(Boolean);
     return lines.join('\n');
-  }, [reference, itemCount, subtotal, shipping, paidLabel]);
+  }, [reference, itemCount, subtotal, shipping, discount, promoName, paidLabel]);
 
   const onShareReceipt = async () => {
     try {
@@ -195,15 +200,35 @@ export default function PaymentSuccessScreen({ navigation, route }) {
           </View>
           <View style={styles.row}>
             <Text style={styles.label}>Item price</Text>
-            <Text style={styles.value}>{formatNaira(subtotal)}</Text>
+            {discount > 0 ? (
+              <View style={styles.slashWrap}>
+                <Text style={styles.value}>{formatNaira(Math.max(0, subtotal - discount))}</Text>
+                <Text style={styles.slashPrice}>{formatNaira(subtotal)}</Text>
+              </View>
+            ) : (
+              <Text style={styles.value}>{formatNaira(subtotal)}</Text>
+            )}
           </View>
+          {discount > 0 ? (
+            <View style={styles.row}>
+              <Text style={styles.label}>{promoName ? `Discount (${promoName})` : 'Discount'}</Text>
+              <Text style={styles.value}>-{formatNaira(discount)}</Text>
+            </View>
+          ) : null}
           <View style={styles.row}>
             <Text style={styles.label}>Shipping</Text>
             <Text style={styles.value}>{shipping > 0 ? formatNaira(shipping) : 'Free'}</Text>
           </View>
           <View style={[styles.row, styles.totalRow]}>
             <Text style={styles.totalLabel}>Grand total</Text>
-            <Text style={styles.totalValue}>{paidLabel}</Text>
+            {discount > 0 ? (
+              <View style={styles.slashWrap}>
+                <Text style={styles.totalValue}>{paidLabel}</Text>
+                <Text style={styles.slashPrice}>{formatNaira(subtotal + shipping)}</Text>
+              </View>
+            ) : (
+              <Text style={styles.totalValue}>{paidLabel}</Text>
+            )}
           </View>
           <View style={styles.row}>
             <Text style={styles.label}>Status</Text>
@@ -380,6 +405,18 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 16,
     color: '#6B7280',
+  },
+  slashWrap: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  slashPrice: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#9A9A9A',
+    textDecorationLine: 'line-through',
   },
   value: {
     fontSize: 18,

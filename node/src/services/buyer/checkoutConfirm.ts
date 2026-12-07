@@ -19,6 +19,7 @@ import { notifyTelegramChatRoomCreated } from "../../utils/telegramNotify.js";
 import {
   allocateDiscount,
   calculateDiscount,
+  calculateFreeShipping,
   getPromotionConfig,
 } from "../../config/promotion.js";
 
@@ -595,7 +596,17 @@ export async function confirmCartCheckoutAndCreateChatRoom(
         metadataOrders.map((order) => Math.max(0, Number(order.subtotal) || 0)),
         discountNaira,
       );
-      const expectedKobo = Math.round((goodsNaira - discountNaira + shippingNaira + escrowNaira) * 100);
+      const freeShip = calculateFreeShipping({
+        subtotal: goodsNaira,
+        shippingFee: shippingNaira,
+      });
+      const shippingSubsidyShares = allocateDiscount(
+        metadataOrders.map((order) => Math.max(0, Number(order.shipping_fee) || 0)),
+        freeShip.shippingSubsidy,
+      );
+      const expectedKobo = Math.round(
+        (goodsNaira - discountNaira + freeShip.customerShippingFee + escrowNaira) * 100,
+      );
       if (Math.abs(amountKobo - expectedKobo) <= 150) {
         const meta = d.metadata && typeof d.metadata === "object"
           ? (d.metadata as Record<string, unknown>)
@@ -605,15 +616,20 @@ export async function confirmCartCheckoutAndCreateChatRoom(
           const order = metadataOrders[oi];
           if (!order) continue;
           const orderDiscount = Math.max(0, Number(discountShares[oi]) || 0);
+          const orderShipSubsidy = order.shipping_fee_fixed
+            ? Math.max(0, Number(shippingSubsidyShares[oi]) || 0)
+            : 0;
           const buyerGoods = Math.max(0, Number(order.subtotal) - orderDiscount);
+          const storedShip = order.shipping_fee_fixed ? Number(order.shipping_fee) || 0 : 0;
+          const buyerShipping = Math.max(0, storedShip - orderShipSubsidy);
           const newOrder: NewOrder = {
             customer_id: String(buyerUserId),
             shop_id: String(order.shop_id ?? 0),
             amount_paid: order.subtotal,
-            shipping_fee: order.shipping_fee_fixed ? order.shipping_fee : 0,
+            shipping_fee: storedShip,
             tax: 0,
             charges: 0,
-            total_paid: buyerGoods + (order.shipping_fee_fixed ? Number(order.shipping_fee) || 0 : 0),
+            total_paid: buyerGoods + buyerShipping,
             currency: "NGN",
             fulfillment_status: "payment_received",
             escrow_status: "held",
@@ -624,6 +640,7 @@ export async function confirmCartCheckoutAndCreateChatRoom(
             tracking_number: "",
             discount_amount: orderDiscount,
             promo_name: orderDiscount > 0 ? promo.name : null,
+            shipping_subsidy: orderShipSubsidy,
           };
           const orderId = await OrderHandler.newOrder(newOrder);
           try {
@@ -698,7 +715,10 @@ export async function confirmCartCheckoutAndCreateChatRoom(
   }
 
   const cartDiscount = calculateDiscount(goodsNaira);
-  const expectedKobo = Math.round((subtotalNaira - cartDiscount + ship) * 100);
+  const freeShip = calculateFreeShipping({ subtotal: goodsNaira, shippingFee: ship });
+  const expectedKobo = Math.round(
+    (subtotalNaira - cartDiscount + freeShip.customerShippingFee) * 100,
+  );
   const tolerance = 150;
   if (Math.abs(amountKobo - expectedKobo) > tolerance) {
     throw new Error("Paid amount does not match cart total. Refresh and contact support.");

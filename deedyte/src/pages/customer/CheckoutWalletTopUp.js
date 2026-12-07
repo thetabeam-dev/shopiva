@@ -80,6 +80,8 @@ export default function CheckoutWalletTopUpScreen() {
         reference: checkout.reference,
         subtotal: Number(route.params?.subtotal) || 0,
         shipping: Number(route.params?.shipping) || 0,
+        discount: Number(route.params?.discount) || 0,
+        promoName: String(route.params?.promoName || '').trim(),
         total: orderTotal,
         itemCount: Number(route.params?.itemCount) || 0,
         rooms: Array.isArray(data?.rooms) ? data.rooms : [],
@@ -92,7 +94,19 @@ export default function CheckoutWalletTopUpScreen() {
       Alert.alert('Checkout', message);
       return false;
     }
-  }, [checkout, dispatch, navigation, orderTotal, payOrderId, route.params?.itemCount, route.params?.shipping, route.params?.subtotal, route.params?.chatInvoicePaid]);
+  }, [
+    checkout,
+    dispatch,
+    navigation,
+    orderTotal,
+    payOrderId,
+    route.params?.itemCount,
+    route.params?.shipping,
+    route.params?.subtotal,
+    route.params?.discount,
+    route.params?.promoName,
+    route.params?.chatInvoicePaid,
+  ]);
 
   const refreshWallet = useCallback(async () => {
     const row = await fetchWallet();

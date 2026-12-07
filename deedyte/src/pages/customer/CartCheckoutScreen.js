@@ -547,12 +547,14 @@ export default function CartCheckoutScreen({ navigation }) {
   const [escrowCharge, setEscrowCharge] = useState(null);
   const [promoDiscount, setPromoDiscount] = useState(0);
   const [promoName, setPromoName] = useState('');
-  const chargedShipping =
+  const [shippingSubsidy, setShippingSubsidy] = useState(0);
+  const listedShipping =
     isChatInvoice && Number.isFinite(invoiceShippingFee) && invoiceShippingFee >= 0
       ? invoiceShippingFee
       : estimatedShippingFee != null
         ? estimatedShippingFee
         : shippingCost;
+  const chargedShipping = Math.max(0, listedShipping - shippingSubsidy);
   const total = Math.max(0, subtotal - promoDiscount + chargedShipping + (escrowCharge || 0));
 
   useEffect(() => {
@@ -560,6 +562,7 @@ export default function CartCheckoutScreen({ navigation }) {
       setEscrowCharge(0);
       setPromoDiscount(0);
       setPromoName('');
+      setShippingSubsidy(0);
       return;
     }
     let cancelled = false;
@@ -571,22 +574,37 @@ export default function CartCheckoutScreen({ navigation }) {
       .catch(() => {
         if (!cancelled) setEscrowCharge(null);
       });
-    fetchPromotion(subtotal)
+    return () => {
+      cancelled = true;
+    };
+  }, [subtotal]);
+
+  useEffect(() => {
+    if (!(subtotal > 0)) {
+      setPromoDiscount(0);
+      setPromoName('');
+      setShippingSubsidy(0);
+      return undefined;
+    }
+    let cancelled = false;
+    fetchPromotion(subtotal, listedShipping)
       .then((promo) => {
         if (cancelled) return;
         setPromoDiscount(Number(promo.discount) || 0);
         setPromoName(String(promo.name || '').trim());
+        setShippingSubsidy(Math.max(0, Number(promo.shippingSubsidy) || 0));
       })
       .catch(() => {
         if (!cancelled) {
           setPromoDiscount(0);
           setPromoName('');
+          setShippingSubsidy(0);
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [subtotal]);
+  }, [subtotal, listedShipping]);
 
   useEffect(() => {
     const shopIds = [
@@ -900,6 +918,8 @@ export default function CartCheckoutScreen({ navigation }) {
         transferAmount: Math.ceil(shortfall / 10) * 10,
         subtotal,
         shipping: chargedShipping,
+        discount: promoDiscount,
+        promoName,
         itemCount: totalUnits,
         checkout: buildCheckoutPayload(`wallet_${uid}_${Date.now()}`),
         chatInvoicePaid: chatInvoicePaid
@@ -932,6 +952,8 @@ export default function CartCheckoutScreen({ navigation }) {
                   reference: checkout.reference,
                   subtotal,
                   shipping: chargedShipping,
+                  discount: promoDiscount,
+                  promoName,
                   total,
                   itemCount: totalUnits,
                   rooms: Array.isArray(data?.rooms) ? data.rooms : [],
@@ -947,7 +969,21 @@ export default function CartCheckoutScreen({ navigation }) {
       ],
     );
 
-  }, [navigation, total, walletBalance, walletCoversTotal, user?.id, subtotal, chargedShipping, totalUnits, buildCheckoutPayload, chatInvoicePaid, checkoutLines]);
+  }, [
+    navigation,
+    total,
+    walletBalance,
+    walletCoversTotal,
+    user?.id,
+    subtotal,
+    chargedShipping,
+    promoDiscount,
+    promoName,
+    totalUnits,
+    buildCheckoutPayload,
+    chatInvoicePaid,
+    checkoutLines,
+  ]);
 
   const inputStyle = (key) => [
     styles.input,
@@ -1287,7 +1323,16 @@ export default function CartCheckoutScreen({ navigation }) {
                   ) : null}
                   <View style={[styles.orderModalTotalRow, styles.orderModalTotalRowGrand]}>
                     <Text style={styles.orderModalGrandLabel}>Total</Text>
-                    <Text style={styles.orderModalGrandValue}>{formatNaira(total)}</Text>
+                    {promoDiscount > 0 ? (
+                      <View style={styles.orderModalSlashWrap}>
+                        <Text style={styles.orderModalGrandValue}>{formatNaira(total)}</Text>
+                        <Text style={styles.orderModalSlashPrice}>
+                          {formatNaira(subtotal + chargedShipping + (escrowCharge || 0))}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text style={styles.orderModalGrandValue}>{formatNaira(total)}</Text>
+                    )}
                   </View>
                   <View style={styles.orderModalTotalRow}>
                     <Text style={styles.orderModalWalletLabel}>Wallet balance</Text>
@@ -1943,6 +1988,18 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     color: '#111',
+  },
+  orderModalSlashWrap: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  orderModalSlashPrice: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#9A9A9A',
+    textDecorationLine: 'line-through',
   },
   orderModalContinueBtn: {
     backgroundColor: PRIMARY,

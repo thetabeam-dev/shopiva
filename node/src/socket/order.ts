@@ -464,13 +464,26 @@ export const handleOrderAcceptance = async (
           .filter((value) => Number.isFinite(value) && value > 0)
           .reduce((max, value) => Math.max(max, value), 0);
         const finalShippingFee = deductedShipping > 0 ? deductedShipping : shippingFee;
+        const goodsForPromo = Number(
+          (await p.query<{ amount_paid: string | number | null }>(
+            `SELECT amount_paid FROM orders WHERE id = $1`,
+            [order_id],
+          )).rows[0]?.amount_paid ?? 0,
+        );
+        const { calculateFreeShipping } = await import("../config/promotion.js");
+        const freeShip = calculateFreeShipping({
+          subtotal: goodsForPromo,
+          shippingFee: finalShippingFee,
+        });
         await p.query(
           `UPDATE orders
            SET shipping_fee = $1,
-               total_paid = GREATEST(0, COALESCE(amount_paid, 0) - COALESCE(discount_amount, 0)) + $1,
+               shipping_subsidy = $2,
+               total_paid = GREATEST(0, COALESCE(amount_paid, 0) - COALESCE(discount_amount, 0))
+                 + GREATEST(0, $1 - $2),
                updated_at = NOW()
-           WHERE id = $2`,
-          [finalShippingFee, order_id],
+           WHERE id = $3`,
+          [finalShippingFee, freeShip.shippingSubsidy, order_id],
         );
       }
       const orderPayload = await broadcastOrderUpdate(
