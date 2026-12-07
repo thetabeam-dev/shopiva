@@ -45,43 +45,10 @@ export function formatCategory(value) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-export function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
-export function escapeAttr(value) {
-  return escapeHtml(value).replace(/"/g, '&quot;');
-}
-
-/** Compact map pin payload: logo circle, or first letter of the shop name. */
-export function mapPinFromShop(shop, coordinate) {
-  const name = String(shop?.name || 'Shop').trim() || 'Shop';
-  const letterMatch = name.match(/[A-Za-z0-9]/);
-  const letter = escapeHtml((letterMatch?.[0] || '?').toUpperCase());
-  const rawLogo = String(shop?.logo ?? '').trim();
-  const logo = /^https?:\/\//i.test(rawLogo) ? escapeAttr(rawLogo) : '';
-  return {
-    id: shop?.id,
-    letter,
-    logo,
-    latitude: coordinate.latitude,
-    longitude: coordinate.longitude,
-  };
-}
-
 export function formatNaira(value) {
   const amount = Number(value);
   if (!Number.isFinite(amount)) return '—';
   return `₦${Math.round(amount).toLocaleString('en-NG')}`;
-}
-
-export function zoomForDelta(delta) {
-  const span = Number(delta);
-  if (!Number.isFinite(span) || span <= 0) return 6;
-  return Math.max(3, Math.min(18, Math.round(Math.log2(360 / span))));
 }
 
 export function distanceKm(from, to) {
@@ -93,79 +60,6 @@ export function distanceKm(from, to) {
   const arc = Math.sin(dLat / 2) ** 2
     + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
   return 6371 * 2 * Math.atan2(Math.sqrt(arc), Math.sqrt(1 - arc));
-}
-
-export function tomtomLeafletHtml(tileUrl) {
-  return `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<style>
-  html, body, #map { margin: 0; height: 100%; width: 100%; background: #E7EEF2; }
-  .pin {
-    width: 40px; height: 40px; border-radius: 20px; overflow: hidden;
-    background: #E8F5F1; border: 2px solid #00926E;
-    box-shadow: 0 1px 4px rgba(0,0,0,.28);
-    display: flex; align-items: center; justify-content: center;
-    font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-  }
-  .pin img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .pin span {
-    font-size: 16px; font-weight: 800; color: #00926E; line-height: 1;
-    text-transform: uppercase;
-  }
-  .you { width: 22px; height: 22px; border-radius: 11px; background: rgba(26,115,232,0.18); display: flex; align-items: center; justify-content: center; }
-  .you i { width: 14px; height: 14px; border-radius: 7px; background: #1A73E8; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(26,115,232,0.35); display: block; }
-  .leaflet-div-icon { background: transparent; border: none; }
-</style>
-</head>
-<body>
-<div id="map"></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-  const map = L.map('map', { zoomControl: false, attributionControl: false }).setView([9.082, 8.6753], 6);
-  L.tileLayer(${JSON.stringify(tileUrl)}, { maxZoom: 22, tileSize: 256 }).addTo(map);
-  const pins = L.layerGroup().addTo(map);
-  function post(payload) {
-    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(payload));
-  }
-  function region() {
-    const b = map.getBounds();
-    const c = map.getCenter();
-    post({ type: 'region', latitude: c.lat, longitude: c.lng, latitudeDelta: Math.abs(b.getNorth() - b.getSouth()), longitudeDelta: Math.abs(b.getEast() - b.getWest()) });
-  }
-  map.on('moveend', region);
-  window.moveTo = function (lat, lng, zoom) { map.setView([lat, lng], zoom); };
-  window.zoomBy = function (step) { map.setZoom(map.getZoom() + step); };
-  window.setMapInteractive = function (on) {
-    if (on) { map.dragging.enable(); map.touchZoom.enable(); map.scrollWheelZoom.enable(); map.doubleClickZoom.enable(); }
-    else { map.dragging.disable(); map.touchZoom.disable(); map.scrollWheelZoom.disable(); map.doubleClickZoom.disable(); }
-  };
-  function pinHtml(shop) {
-    var logo = String(shop.logo || '').trim();
-    var letter = String(shop.letter || '?').slice(0, 1);
-    if (logo) {
-      return '<div class="pin"><img src="' + logo + '" alt="" onerror="this.parentNode.innerHTML=\\'<span>' + letter + '</span>\\'" /></div>';
-    }
-    return '<div class="pin"><span>' + letter + '</span></div>';
-  }
-  window.renderPins = function (shops, me) {
-    pins.clearLayers();
-    (shops || []).forEach(function (shop) {
-      const icon = L.divIcon({ className: '', html: pinHtml(shop), iconSize: [40, 40], iconAnchor: [20, 20] });
-      L.marker([shop.latitude, shop.longitude], { icon: icon }).on('click', function () { post({ type: 'shop', id: shop.id }); }).addTo(pins);
-    });
-    if (me) {
-      const icon = L.divIcon({ className: '', html: '<div class="you"><i></i></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
-      L.marker([me.latitude, me.longitude], { icon: icon, zIndexOffset: 1000 }).addTo(pins);
-    }
-  };
-  setTimeout(region, 300);
-</script>
-</body>
-</html>`;
 }
 
 /**
