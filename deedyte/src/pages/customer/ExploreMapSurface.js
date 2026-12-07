@@ -6,8 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
-import { tomtomTileUrl } from '../../utils/tomtom';
+import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 
 const DEFAULT_REGION = {
   latitude: 9.082,
@@ -17,7 +16,8 @@ const DEFAULT_REGION = {
 };
 
 /**
- * Native Explore Map surface (react-native-maps + TomTom tiles on Android).
+ * Native Explore Map surface (react-native-maps).
+ * Android uses Google Maps tiles (API key already in the app manifest).
  * Implements the mapApiRef contract used by useExploreMapController.
  */
 export default function ExploreMapSurface({
@@ -34,6 +34,7 @@ export default function ExploreMapSurface({
   const mapRef = useRef(null);
   const [interactive, setInteractive] = useState(true);
   const [tracksViewChanges, setTracksViewChanges] = useState(true);
+  const [mapSize, setMapSize] = useState({ width: 0, height: 0 });
   const regionRef = useRef(mapRegion || DEFAULT_REGION);
 
   useEffect(() => {
@@ -74,82 +75,84 @@ export default function ExploreMapSurface({
   }, [visibleShops, showMe, savedCoord]);
 
   const initialRegion = mapRegion || DEFAULT_REGION;
+  const mapReady = mapSize.width > 0 && mapSize.height > 0;
 
   return (
-    <View style={styles.root} collapsable={false}>
-      <MapView
-        ref={mapRef}
-        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
-        style={StyleSheet.absoluteFill}
-        initialRegion={initialRegion}
-        onMapReady={notifyMapReady}
-        onRegionChangeComplete={(region) => {
-          regionRef.current = region;
-          setMapRegion({
-            latitude: region.latitude,
-            longitude: region.longitude,
-            latitudeDelta: region.latitudeDelta,
-            longitudeDelta: region.longitudeDelta,
-          });
-        }}
-        scrollEnabled={interactive}
-        zoomEnabled={interactive}
-        rotateEnabled={false}
-        pitchEnabled={false}
-        showsCompass={false}
-        showsPointsOfInterest={false}
-        showsBuildings={false}
-        toolbarEnabled={false}
-        moveOnMarkerPress={false}
-        mapType={Platform.OS === 'android' ? 'none' : 'standard'}
-      >
-        {Platform.OS === 'android' ? (
-          <UrlTile
-            urlTemplate={tomtomTileUrl()}
-            maximumZ={22}
-            shouldReplaceMapContent
-          />
-        ) : null}
+    <View
+      style={styles.root}
+      collapsable={false}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        if (width > 0 && height > 0) setMapSize({ width, height });
+      }}
+    >
+      {mapReady ? (
+        <MapView
+          ref={mapRef}
+          provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+          style={{ width: mapSize.width, height: mapSize.height }}
+          initialRegion={initialRegion}
+          onMapReady={notifyMapReady}
+          onRegionChangeComplete={(region) => {
+            regionRef.current = region;
+            setMapRegion({
+              latitude: region.latitude,
+              longitude: region.longitude,
+              latitudeDelta: region.latitudeDelta,
+              longitudeDelta: region.longitudeDelta,
+            });
+          }}
+          scrollEnabled={interactive}
+          zoomEnabled={interactive}
+          rotateEnabled={false}
+          pitchEnabled={false}
+          showsCompass={false}
+          showsPointsOfInterest={false}
+          showsBuildings={false}
+          toolbarEnabled={false}
+          moveOnMarkerPress={false}
+          mapType="standard"
+        >
+          {(visibleShops || []).map(({ shop, coordinate }) => {
+            if (!coordinate) return null;
+            const name = String(shop?.name || 'Shop').trim() || 'Shop';
+            const letterMatch = name.match(/[A-Za-z0-9]/);
+            const letter = (letterMatch?.[0] || '?').toUpperCase();
+            const rawLogo = String(shop?.logo ?? '').trim();
+            const logo = /^https?:\/\//i.test(rawLogo) ? rawLogo : '';
+            return (
+              <Marker
+                key={`shop-${shop.id}`}
+                coordinate={coordinate}
+                onPress={() => openShop(shop)}
+                tracksViewChanges={tracksViewChanges}
+                anchor={{ x: 0.5, y: 0.5 }}
+              >
+                <View style={styles.pin}>
+                  {logo ? (
+                    <Image source={{ uri: logo }} style={styles.pinImage} />
+                  ) : (
+                    <Text style={styles.pinLetter}>{letter}</Text>
+                  )}
+                </View>
+              </Marker>
+            );
+          })}
 
-        {(visibleShops || []).map(({ shop, coordinate }) => {
-          if (!coordinate) return null;
-          const name = String(shop?.name || 'Shop').trim() || 'Shop';
-          const letterMatch = name.match(/[A-Za-z0-9]/);
-          const letter = (letterMatch?.[0] || '?').toUpperCase();
-          const rawLogo = String(shop?.logo ?? '').trim();
-          const logo = /^https?:\/\//i.test(rawLogo) ? rawLogo : '';
-          return (
+          {showMe && savedCoord ? (
             <Marker
-              key={`shop-${shop.id}`}
-              coordinate={coordinate}
-              onPress={() => openShop(shop)}
+              coordinate={savedCoord}
               tracksViewChanges={tracksViewChanges}
               anchor={{ x: 0.5, y: 0.5 }}
+              zIndex={1000}
             >
-              <View style={styles.pin}>
-                {logo ? (
-                  <Image source={{ uri: logo }} style={styles.pinImage} />
-                ) : (
-                  <Text style={styles.pinLetter}>{letter}</Text>
-                )}
+              <View style={styles.you}>
+                <View style={styles.youDot} />
               </View>
             </Marker>
-          );
-        })}
-
-        {showMe && savedCoord ? (
-          <Marker
-            coordinate={savedCoord}
-            tracksViewChanges={tracksViewChanges}
-            anchor={{ x: 0.5, y: 0.5 }}
-            zIndex={1000}
-          >
-            <View style={styles.you}>
-              <View style={styles.youDot} />
-            </View>
-          </Marker>
-        ) : null}
-      </MapView>
+          ) : null}
+        </MapView>
+      ) : null}
     </View>
   );
 }
