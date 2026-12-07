@@ -57,12 +57,24 @@ function matchCityLoose(stateName, candidates) {
  * @param {{
  *   visible: boolean;
  *   sending?: boolean;
+ *   title?: string;
+ *   hint?: string;
+ *   submitLabel?: string;
  *   onCancel: () => void;
  *   onSubmit: (payload: Record<string, unknown>) => void | Promise<void>;
  *   initialValue?: Record<string, unknown> | null;
  * }} props
  */
-export default function ChatShippingModal({ visible, sending = false, onCancel, onSubmit, initialValue = null }) {
+export default function ChatShippingModal({
+  visible,
+  sending = false,
+  title = 'Shipping address',
+  hint = '',
+  submitLabel = 'Save address',
+  onCancel,
+  onSubmit,
+  initialValue = null,
+}) {
   const insets = useSafeAreaInsets();
   const { locate, locationOverlay } = useLocationLookup();
   const [street, setStreet] = useState('');
@@ -176,7 +188,7 @@ export default function ChatShippingModal({ visible, sending = false, onCancel, 
           {locationOverlay}
           <View style={styles.handle} />
           <View style={styles.titleRow}>
-            <Text style={styles.title}>Shipping address</Text>
+            <Text style={styles.title}>{title}</Text>
             <Pressable
               onPress={() => { void onUseCurrentLocation(); }}
               disabled={isLocating || sending}
@@ -190,6 +202,7 @@ export default function ChatShippingModal({ visible, sending = false, onCancel, 
               <Text style={styles.locationBtnText}>{isLocating ? 'Locating…' : 'Use current location'}</Text>
             </Pressable>
           </View>
+          {hint ? <Text style={styles.hint}>{hint}</Text> : null}
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
             <Text style={styles.label}>Street address</Text>
             <TextInput
@@ -262,7 +275,7 @@ export default function ChatShippingModal({ visible, sending = false, onCancel, 
               {sending ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
-                <Text style={styles.sendText}>Continue</Text>
+                <Text style={styles.sendText}>{submitLabel}</Text>
               )}
             </Pressable>
           </View>
@@ -341,6 +354,13 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   title: { flex: 1, fontSize: 18, fontWeight: '800', color: BLACK },
+  hint: {
+    marginBottom: 8,
+    fontSize: 13,
+    lineHeight: 18,
+    color: MUTED,
+    fontWeight: '500',
+  },
   locationBtn: {
     flexDirection: 'row',
     alignItems: 'center',

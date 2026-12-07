@@ -16,6 +16,11 @@ import { persistShippingAddress } from "../../utils/shippingAddress.js";
 import { createEscrowForOrder } from "../../models/escrow.js";
 import { calculateEscrowFee, policy } from "../../utils/escrow.js";
 import { notifyTelegramChatRoomCreated } from "../../utils/telegramNotify.js";
+import {
+  allocateDiscount,
+  calculateDiscount,
+  getPromotionConfig,
+} from "../../config/promotion.js";
 
 function pickNumber(v: unknown): number | null {
   if (typeof v === "number" && Number.isFinite(v)) return v;
@@ -153,9 +158,19 @@ export async function createUnpaidCheckoutOrders(
 
   const reference = `unpaid_${Date.now()}_${buyerUserId}`;
   const orderIds: number[] = [];
+  const shopEntries = [...grouped.entries()];
+  const subtotals = shopEntries.map(([, items]) =>
+    items.reduce((sum, item) => sum + Number(item.total || 0), 0),
+  );
+  const goodsNaira = subtotals.reduce((sum, n) => sum + n, 0);
+  const promo = getPromotionConfig();
+  const discountNaira = calculateDiscount(goodsNaira);
+  const discountShares = allocateDiscount(subtotals, discountNaira);
 
-  for (const [shopId, items] of grouped) {
-    const subtotal = items.reduce((sum, item) => sum + Number(item.total || 0), 0);
+  for (let i = 0; i < shopEntries.length; i += 1) {
+    const [shopId, items] = shopEntries[i];
+    const subtotal = subtotals[i] || 0;
+    const orderDiscount = Math.max(0, Number(discountShares[i]) || 0);
     const itemCount = items.reduce((sum, item) => sum + Number(item.unit || 0), 0);
     const newOrder: NewOrder = {
       customer_id: String(buyerUserId),
@@ -164,7 +179,7 @@ export async function createUnpaidCheckoutOrders(
       shipping_fee: 0,
       tax: 0,
       charges: 0,
-      total_paid: subtotal,
+      total_paid: Math.max(0, subtotal - orderDiscount),
       currency: "NGN",
       fulfillment_status: "unpaid",
       escrow_status: "locked",
@@ -173,6 +188,8 @@ export async function createUnpaidCheckoutOrders(
       payment_reference: reference,
       shipping_method: "",
       tracking_number: "",
+      discount_amount: orderDiscount,
+      promo_name: orderDiscount > 0 ? promo.name : null,
     };
     const orderId = await OrderHandler.newOrder(newOrder);
     try {
@@ -442,7 +459,8 @@ function metadataOrdersFromVerifyData(data: Record<string, unknown>): Array<{
         shop_id: Number.isFinite(shopId) && shopId > 0 ? shopId : null,
         subtotal: Number.isFinite(parsedSubtotal) ? parsedSubtotal : subtotal,
         shipping_fee: Number.isFinite(shippingFee) ? shippingFee : 0,
-        shipping_fee_fixed: order.shipping_fee_fixed === true && Number.isFinite(shippingFee) && shippingFee > 0,
+        // Chat invoices lock the fee even when pickup sets it to 0.
+        shipping_fee_fixed: order.shipping_fee_fixed === true && Number.isFinite(shippingFee) && shippingFee >= 0,
         chat_room_id: String(order.chat_room_id ?? "").trim(),
         items,
       };
@@ -566,13 +584,22 @@ export async function confirmCartCheckoutAndCreateChatRoom(
       const escrowNaira = goodsNaira > 0
         ? calculateEscrowFee(Math.round(goodsNaira * 100), policy) / 100
         : 0;
-      const expectedKobo = Math.round((goodsNaira + shippingNaira + escrowNaira) * 100);
+      const promo = getPromotionConfig();
+      const discountNaira = calculateDiscount(goodsNaira);
+      const discountShares = allocateDiscount(
+        metadataOrders.map((order) => Math.max(0, Number(order.subtotal) || 0)),
+        discountNaira,
+      );
+      const expectedKobo = Math.round((goodsNaira - discountNaira + shippingNaira + escrowNaira) * 100);
       if (Math.abs(amountKobo - expectedKobo) <= 150) {
         const meta = d.metadata && typeof d.metadata === "object"
           ? (d.metadata as Record<string, unknown>)
           : {};
         const address = persistShippingAddress(meta.shipping_address);
-        for (const order of metadataOrders) {
+        for (let oi = 0; oi < metadataOrders.length; oi += 1) {
+          const order = metadataOrders[oi];
+          const orderDiscount = Math.max(0, Number(discountShares[oi]) || 0);
+          const buyerGoods = Math.max(0, Number(order.subtotal) - orderDiscount);
           const newOrder: NewOrder = {
             customer_id: String(buyerUserId),
             shop_id: String(order.shop_id ?? 0),
@@ -580,7 +607,7 @@ export async function confirmCartCheckoutAndCreateChatRoom(
             shipping_fee: order.shipping_fee_fixed ? order.shipping_fee : 0,
             tax: 0,
             charges: 0,
-            total_paid: order.subtotal,
+            total_paid: buyerGoods + (order.shipping_fee_fixed ? Number(order.shipping_fee) || 0 : 0),
             currency: "NGN",
             fulfillment_status: "payment_received",
             escrow_status: "held",
@@ -589,6 +616,8 @@ export async function confirmCartCheckoutAndCreateChatRoom(
             payment_reference: ref,
             shipping_method: String(meta.delivery_location ?? ""),
             tracking_number: "",
+            discount_amount: orderDiscount,
+            promo_name: orderDiscount > 0 ? promo.name : null,
           };
           const orderId = await OrderHandler.newOrder(newOrder);
           try {
@@ -662,7 +691,8 @@ export async function confirmCartCheckoutAndCreateChatRoom(
     throw new Error("Cart is empty; cannot finalize checkout");
   }
 
-  const expectedKobo = Math.round((subtotalNaira + ship) * 100);
+  const cartDiscount = calculateDiscount(goodsNaira);
+  const expectedKobo = Math.round((subtotalNaira - cartDiscount + ship) * 100);
   const tolerance = 150;
   if (Math.abs(amountKobo - expectedKobo) > tolerance) {
     throw new Error("Paid amount does not match cart total. Refresh and contact support.");

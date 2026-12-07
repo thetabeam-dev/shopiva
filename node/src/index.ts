@@ -312,6 +312,24 @@ app.get("/escrow-fee", async (req, res) => {
   });
 });
 
+/** Platform promo quote. `subtotal` query is merchandise total in naira. */
+app.get("/promotion", async (req, res) => {
+  const { getPromotionConfig, calculateDiscount } = await import("./config/promotion.js");
+  const subtotalNaira = Number(req.query.subtotal);
+  const promo = getPromotionConfig();
+  const discount = Number.isFinite(subtotalNaira) ? calculateDiscount(subtotalNaira) : 0;
+  res.status(200).json({
+    enabled: promo.enabled,
+    name: promo.name,
+    type: promo.type,
+    minimumOrderAmount: promo.minimumOrderAmount,
+    discountAmount: promo.discountAmount,
+    discountPercentage: promo.discountPercentage,
+    maximumDiscount: promo.maximumDiscount,
+    discount,
+  });
+});
+
 app.post("/update-fcm", async (req, res) => {
   console.log(req.body);
 

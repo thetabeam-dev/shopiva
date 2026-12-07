@@ -1601,14 +1601,20 @@ export default function OrderDetailScreen() {
               <Text style={styles.summaryHeroCaption}>Total</Text>
               <Text style={styles.summaryHeroValue}>
                 {fmt(
-                  (Array.isArray(orderInfo?.order_items)
-                    ? orderInfo.order_items.reduce((acc, curr) => acc + Number(curr.total_price || 0), 0)
-                    : 0) +
-                  ((['unpaid', 'payment_received', ''].includes(String(orderInfo?.order?.fulfillment_status ?? ''))
-                    && !(Number(orderInfo?.order?.shipping_fee) > 0)
-                    ? 0
-                    : Number(orderInfo?.order?.shipping_fee || 0)) +
-                  (auth.activeRole === 'vendor' ? 0 : (escrowCharge || 0))),
+                  Math.max(
+                    0,
+                    (Array.isArray(orderInfo?.order_items)
+                      ? orderInfo.order_items.reduce((acc, curr) => acc + Number(curr.total_price || 0), 0)
+                      : 0)
+                    - (auth.activeRole === 'vendor'
+                      ? 0
+                      : Math.max(0, Number(orderInfo?.order?.discount_amount) || 0))
+                    + (['unpaid', 'payment_received', ''].includes(String(orderInfo?.order?.fulfillment_status ?? ''))
+                      && !(Number(orderInfo?.order?.shipping_fee) > 0)
+                      ? 0
+                      : Number(orderInfo?.order?.shipping_fee || 0))
+                    + (auth.activeRole === 'vendor' ? 0 : (escrowCharge || 0)),
+                  ),
                 )}
               </Text>
             </View>
@@ -1852,16 +1858,23 @@ export default function OrderDetailScreen() {
             const showEscrowFee = !isVendor;
             const escrowFee = showEscrowFee ? (escrowCharge || 0) : 0;
             const shipping = shippingPending ? 0 : Number(orderInfo?.order?.shipping_fee || 0);
-            const total = subtotal + escrowFee + shipping;
+            const discount = Math.max(0, Number(orderInfo?.order?.discount_amount) || 0);
+            const promoLabel = String(orderInfo?.order?.promo_name ?? '').trim();
+            const total = Math.max(0, subtotal - discount + escrowFee + shipping);
             const goods = Number(orderInfo?.order?.amount_paid ?? subtotal) || 0;
             const appCharge = isVendor ? Math.round(goods * APP_COMMISSION_RATE * 100) / 100 : 0;
+            const vendorReceiveBase = Math.max(0, subtotal + shipping - appCharge);
             return (
               <>
                 <MoneyRow label="Subtotal" value={fmt(subtotal)} muted />
                 {showEscrowFee ? (
                   <MoneyRow label="Escrow Fee" value={fmt(escrowCharge)} muted />
                 ) : null}
-                <MoneyRow label="Discount" value={fmt(0)} muted />
+                <MoneyRow
+                  label={promoLabel ? `Discount (${promoLabel})` : 'Discount'}
+                  value={discount > 0 ? `-${fmt(discount)}` : fmt(0)}
+                  muted
+                />
                 <MoneyRow
                   label="Shipping Cost"
                   value={shippingPending ? 'Pending' : fmt(shipping)}
@@ -1879,7 +1892,7 @@ export default function OrderDetailScreen() {
                     />
                     <MoneyRow
                       label="You Receive"
-                      value={shippingPending ? `${fmt(total - appCharge)} + shipping` : fmt(total - appCharge)}
+                      value={shippingPending ? `${fmt(vendorReceiveBase)} + shipping` : fmt(vendorReceiveBase)}
                       bold
                     />
                   </>

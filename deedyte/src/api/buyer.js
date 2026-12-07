@@ -28,6 +28,26 @@ export async function fetchEscrowFee(subtotalNaira) {
   return kobo / 100;
 }
 
+/**
+ * Platform promo quote for a merchandise subtotal in naira.
+ * @param {number} subtotalNaira
+ * @returns {Promise<{ discount: number; name: string; enabled: boolean }>}
+ */
+export async function fetchPromotion(subtotalNaira) {
+  const subtotal = Number(subtotalNaira);
+  if (!Number.isFinite(subtotal) || subtotal <= 0) {
+    return { discount: 0, name: '', enabled: false };
+  }
+  const res = await apiFetch(`/promotion?subtotal=${encodeURIComponent(String(subtotal))}`);
+  const data = await readJson(res);
+  const discount = Number(data?.discount) || 0;
+  return {
+    discount: discount > 0 ? discount : 0,
+    name: String(data?.name ?? '').trim(),
+    enabled: Boolean(data?.enabled),
+  };
+}
+
 /** @returns {Promise<{ orders: unknown[] }>} */
 export async function fetchBuyerOrders() {
   const res = await apiFetchAuth('/buyer/orders');

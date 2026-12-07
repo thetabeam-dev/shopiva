@@ -15,7 +15,10 @@ export interface NewOrder{
     shipping_address: string; 
     payment_reference: string; 
     shipping_method: string; 
-    tracking_number: string; 
+    tracking_number: string;
+    /** Platform promo discount in naira (buyer pays less; vendor goods stay full). */
+    discount_amount?: number;
+    promo_name?: string | null;
 }
 
 export interface OrderEvents{

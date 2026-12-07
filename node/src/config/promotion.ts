@@ -1,0 +1,82 @@
+export type PromotionType = "FIXED" | "PERCENTAGE";
+
+export type PromotionConfig = {
+  enabled: boolean;
+  name: string;
+  type: PromotionType;
+  minimumOrderAmount: number;
+  discountAmount: number;
+  discountPercentage: number;
+  maximumDiscount: number;
+};
+
+function envBool(raw: string | undefined, fallback = false): boolean {
+  const value = String(raw ?? "").trim().toLowerCase();
+  if (!value) return fallback;
+  return value === "1" || value === "true" || value === "yes" || value === "on";
+}
+
+function envNumber(raw: string | undefined, fallback = 0): number {
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+export function getPromotionConfig(): PromotionConfig {
+  const typeRaw = String(process.env.PROMO_TYPE ?? "FIXED").trim().toUpperCase();
+  const type: PromotionType = typeRaw === "PERCENTAGE" ? "PERCENTAGE" : "FIXED";
+  return {
+    enabled: envBool(process.env.PROMO_ENABLED, false),
+    name: String(process.env.PROMO_NAME ?? "").trim() || "PROMO",
+    type,
+    minimumOrderAmount: Math.max(0, envNumber(process.env.PROMO_MIN_ORDER_AMOUNT, 0)),
+    discountAmount: Math.max(0, envNumber(process.env.PROMO_DISCOUNT_AMOUNT, 0)),
+    discountPercentage: Math.max(0, envNumber(process.env.PROMO_DISCOUNT_PERCENTAGE, 0)),
+    maximumDiscount: Math.max(0, envNumber(process.env.PROMO_MAX_DISCOUNT, 0)),
+  };
+}
+
+/**
+ * Platform promo discount against merchandise subtotal (naira).
+ * Never exceeds the configured max or the subtotal itself.
+ */
+export function calculateDiscount(subtotal: number): number {
+  const promo = getPromotionConfig();
+  const goods = Number(subtotal);
+  if (!promo.enabled || !Number.isFinite(goods) || goods <= 0) return 0;
+  if (goods < promo.minimumOrderAmount) return 0;
+
+  let discount = 0;
+  if (promo.type === "FIXED") {
+    discount = promo.discountAmount;
+  } else if (promo.type === "PERCENTAGE") {
+    discount = goods * (promo.discountPercentage / 100);
+  }
+
+  if (!Number.isFinite(discount) || discount <= 0) return 0;
+  const cappedMax = promo.maximumDiscount > 0 ? promo.maximumDiscount : discount;
+  return Math.min(discount, cappedMax, goods);
+}
+
+/** Split a cart-level discount across shop subtotals so shares sum exactly. */
+export function allocateDiscount(
+  subtotals: number[],
+  totalDiscount: number,
+): number[] {
+  const cleaned = subtotals.map((n) => Math.max(0, Number(n) || 0));
+  const goods = cleaned.reduce((sum, n) => sum + n, 0);
+  const discount = Math.min(Math.max(0, Number(totalDiscount) || 0), goods);
+  if (!(discount > 0) || !(goods > 0)) return cleaned.map(() => 0);
+
+  const shares = cleaned.map((sub) => (sub / goods) * discount);
+  const rounded = shares.map((n) => Math.round(n * 100) / 100);
+  const roundedSum = rounded.reduce((sum, n) => sum + n, 0);
+  const drift = Math.round((discount - roundedSum) * 100) / 100;
+  if (drift !== 0 && rounded.length) {
+    let maxIdx = 0;
+    for (let i = 1; i < cleaned.length; i += 1) {
+      if (cleaned[i] > cleaned[maxIdx]) maxIdx = i;
+    }
+    rounded[maxIdx] = Math.max(0, Math.round((rounded[maxIdx] + drift) * 100) / 100);
+  }
+  return rounded;
+}

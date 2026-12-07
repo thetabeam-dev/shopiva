@@ -20,7 +20,7 @@ import { postChatInvoicePaid } from '../../utils/chatInvoicePaid';
 import { useFocusEffect, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useProfile } from '../../context/ProfileContext';
-import { fetchBuyerCart, fetchBuyerCartProductShopId, createUnpaidCheckoutOrder, completeCheckoutOrder, fetchEscrowFee } from '../../api/buyer';
+import { fetchBuyerCart, fetchBuyerCartProductShopId, createUnpaidCheckoutOrder, completeCheckoutOrder, fetchEscrowFee, fetchPromotion } from '../../api/buyer';
 import { fetchWallet } from '../../api/user';
 import { getStorefrontProduct, getStorefrontShopDelivery } from '../../api/storefront';
 import { normalizeStorefrontProductDetail } from '../../utils/storefrontProductNormalize';
@@ -545,17 +545,21 @@ export default function CartCheckoutScreen({ navigation }) {
     }
   }, [checkoutLines, selectedDelivery]);
   const [escrowCharge, setEscrowCharge] = useState(null);
+  const [promoDiscount, setPromoDiscount] = useState(0);
+  const [promoName, setPromoName] = useState('');
   const chargedShipping =
     isChatInvoice && Number.isFinite(invoiceShippingFee) && invoiceShippingFee >= 0
       ? invoiceShippingFee
       : estimatedShippingFee != null
         ? estimatedShippingFee
         : shippingCost;
-  const total = Math.max(0, subtotal + chargedShipping + (escrowCharge || 0));
+  const total = Math.max(0, subtotal - promoDiscount + chargedShipping + (escrowCharge || 0));
 
   useEffect(() => {
     if (!(subtotal > 0)) {
       setEscrowCharge(0);
+      setPromoDiscount(0);
+      setPromoName('');
       return;
     }
     let cancelled = false;
@@ -566,6 +570,18 @@ export default function CartCheckoutScreen({ navigation }) {
       })
       .catch(() => {
         if (!cancelled) setEscrowCharge(null);
+      });
+    fetchPromotion(subtotal)
+      .then((promo) => {
+        if (cancelled) return;
+        setPromoDiscount(Number(promo.discount) || 0);
+        setPromoName(String(promo.name || '').trim());
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPromoDiscount(0);
+          setPromoName('');
+        }
       });
     return () => {
       cancelled = true;
@@ -1261,6 +1277,14 @@ export default function CartCheckoutScreen({ navigation }) {
                     <Text style={styles.orderModalTotalLabel}>Escrow charges</Text>
                     <Text style={styles.orderModalTotalValue}>{escrowCharge == null ? '…' : formatNaira(escrowCharge)}</Text>
                   </View>
+                  {promoDiscount > 0 ? (
+                    <View style={styles.orderModalTotalRow}>
+                      <Text style={styles.orderModalTotalLabel}>
+                        {promoName ? `Discount (${promoName})` : 'Discount'}
+                      </Text>
+                      <Text style={styles.orderModalTotalValue}>-{formatNaira(promoDiscount)}</Text>
+                    </View>
+                  ) : null}
                   <View style={[styles.orderModalTotalRow, styles.orderModalTotalRowGrand]}>
                     <Text style={styles.orderModalGrandLabel}>Total</Text>
                     <Text style={styles.orderModalGrandValue}>{formatNaira(total)}</Text>

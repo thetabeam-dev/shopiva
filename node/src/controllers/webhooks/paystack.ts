@@ -17,6 +17,11 @@ import { ensurePaidOrderChatRoom, notifyVendorOfPurchase } from "../../services/
 import { createEscrowForOrder } from "../../models/escrow.js";
 import { calculateEscrowFee, policy } from "../../utils/escrow.js";
 import type { AuthRequest } from "../../middleware/auth.js";
+import {
+  allocateDiscount,
+  calculateDiscount,
+  getPromotionConfig,
+} from "../../config/promotion.js";
 const secret = process.env.PAYSTACK_SECRET_KEY;
 
 export async function PaystackWebhookController(
@@ -182,10 +187,16 @@ export async function CompleteCheckoutController(req: AuthRequest, res: Response
     const tax = Number(body.tax) || 0;
     const goodsNaira = orders.reduce((sum, order) => sum + (Number(order.subtotal) || 0), 0);
     const shippingNaira = orders.reduce((sum, order) => sum + (Number(order.shipping_fee) || 0), 0);
+    const promo = getPromotionConfig();
+    const discountNaira = calculateDiscount(goodsNaira);
+    const discountShares = allocateDiscount(
+      orders.map((order) => Number(order.subtotal) || 0),
+      discountNaira,
+    );
     const escrowNaira = goodsNaira > 0
       ? calculateEscrowFee(Math.round(goodsNaira * 100), policy) / 100
       : 0;
-    const dueNaira = goodsNaira + shippingNaira + tax + escrowNaira;
+    const dueNaira = Math.max(0, goodsNaira - discountNaira) + shippingNaira + tax + escrowNaira;
 
     const pool = await db();
     const io = getIo();
@@ -242,14 +253,16 @@ export async function CompleteCheckoutController(req: AuthRequest, res: Response
 
     const rooms: unknown[] = [];
     await Promise.all(
-      orders.map(async (order) => {
+      orders.map(async (order, orderIndex) => {
         const items = Array.isArray(order.items) ? order.items : [];
         const shop_id = order.shop_id;
         const shipping_fee = Number(order.shipping_fee) || 0;
-        const shippingFixed = order.shipping_fee_fixed === true && shipping_fee > 0;
+        const shippingFixed = order.shipping_fee_fixed === true && shipping_fee >= 0;
         const chatRoomId = String(order.chat_room_id ?? "").trim();
         const shipping_method = String(order.shipping_method ?? "");
         const subtotal = Number(order.subtotal) || 0;
+        const orderDiscount = Math.max(0, Number(discountShares[orderIndex]) || 0);
+        const buyerGoods = Math.max(0, subtotal - orderDiscount);
 
         const newOrder: NewOrder = {
           customer_id: customerId,
@@ -258,7 +271,7 @@ export async function CompleteCheckoutController(req: AuthRequest, res: Response
           shipping_fee: shippingFixed ? shipping_fee : 0,
           tax,
           charges: 0,
-          total_paid: subtotal,
+          total_paid: buyerGoods + (shippingFixed ? shipping_fee : 0),
           currency: "NGN",
           fulfillment_status: "payment_received",
           escrow_status: "held",
@@ -267,6 +280,8 @@ export async function CompleteCheckoutController(req: AuthRequest, res: Response
           payment_reference: reference,
           shipping_method,
           tracking_number: "",
+          discount_amount: orderDiscount,
+          promo_name: orderDiscount > 0 ? promo.name : null,
         };
         const orderId = await OrderHandler.newOrder(newOrder);
         try {
@@ -310,6 +325,8 @@ export async function CompleteCheckoutController(req: AuthRequest, res: Response
             paid_at: new Date().toISOString(),
             shipping_fee_status: shippingFixed ? "set" : "pending",
             estimated_shipping_fee: shipping_fee,
+            discount_amount: orderDiscount,
+            promo_name: orderDiscount > 0 ? promo.name : null,
           }),
         });
 

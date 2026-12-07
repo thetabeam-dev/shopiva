@@ -467,7 +467,7 @@ export const handleOrderAcceptance = async (
         await p.query(
           `UPDATE orders
            SET shipping_fee = $1,
-               total_paid = COALESCE(amount_paid, 0) + $1,
+               total_paid = GREATEST(0, COALESCE(amount_paid, 0) - COALESCE(discount_amount, 0)) + $1,
                updated_at = NOW()
            WHERE id = $2`,
           [finalShippingFee, order_id],

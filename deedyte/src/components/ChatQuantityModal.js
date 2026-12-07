@@ -41,6 +41,7 @@ const MAX_QTY = 9999;
  *   productId?: number;
  *   initialVariantId?: number;
  *   shippingDestination?: string;
+ *   fulfillment?: 'pickup' | 'delivery' | string;
  *   onEditShipping?: () => void;
  *   onCancel: () => void;
  *   onSubmit: (qty: number, variant: { inventoryId?: number; label: string; price?: number } | null) => void | Promise<void>;
@@ -55,10 +56,12 @@ export default function ChatQuantityModal({
   productId = 0,
   initialVariantId = 0,
   shippingDestination = '',
+  fulfillment = 'delivery',
   onEditShipping,
   onCancel,
   onSubmit,
 }) {
+  const isPickup = String(fulfillment ?? '').trim().toLowerCase() === 'pickup';
   const insets = useSafeAreaInsets();
   const [qtyText, setQtyText] = useState('1');
 
@@ -221,7 +224,7 @@ export default function ChatQuantityModal({
           ) : null}
           {shippingDestination ? (
             <View style={styles.shippingBlock}>
-              <Text style={styles.shippingLabel}>Ship to</Text>
+              <Text style={styles.shippingLabel}>{isPickup ? 'Pickup at' : 'Ship to'}</Text>
               <Text style={styles.shippingValue}>{shippingDestination}</Text>
               {typeof onEditShipping === 'function' ? (
                 <Pressable
@@ -229,10 +232,12 @@ export default function ChatQuantityModal({
                   disabled={sending}
                   style={({ pressed }) => [styles.editShippingBtn, pressed && styles.pressed]}
                   accessibilityRole="button"
-                  accessibilityLabel="Edit shipping address"
+                  accessibilityLabel={isPickup ? 'Change fulfillment option' : 'Edit shipping address'}
                 >
                   <Icon name="create-outline" size={16} color={BRAND} />
-                  <Text style={styles.editShippingText}>Edit shipping address</Text>
+                  <Text style={styles.editShippingText}>
+                    {isPickup ? 'Change pickup / delivery' : 'Edit shipping address'}
+                  </Text>
                 </Pressable>
               ) : null}
             </View>

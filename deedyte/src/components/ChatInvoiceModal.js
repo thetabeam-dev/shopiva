@@ -32,6 +32,7 @@ const CARD_RADIUS = 7;
  *   visible: boolean;
  *   sending?: boolean;
  *   destination?: string;
+ *   fulfillment?: 'pickup' | 'delivery' | string;
  *   itemAmount?: number;
  *   itemTitle?: string;
  *   itemImage?: string;
@@ -64,6 +65,7 @@ export default function ChatInvoiceModal({
   visible,
   sending = false,
   destination = '',
+  fulfillment = 'delivery',
   itemAmount = 0,
   itemTitle = '',
   itemImage = '',
@@ -86,6 +88,7 @@ export default function ChatInvoiceModal({
       productId: Number(productId) || 0,
     }),
   );
+  const isPickup = String(fulfillment ?? '').trim().toLowerCase() === 'pickup';
   const dest = String(destination ?? '').trim();
   const lineItems = (Array.isArray(items) ? items : [])
     .map((row) => ({
@@ -119,7 +122,7 @@ export default function ChatInvoiceModal({
 
   useEffect(() => {
     if (!visible) return;
-    setShipping('');
+    setShipping(isPickup ? '0' : '');
     setDeliveryTime('');
     const fallback = {
       title: String(itemTitle ?? '').trim(),
@@ -161,23 +164,30 @@ export default function ChatInvoiceModal({
     return () => {
       cancelled = true;
     };
-  }, [visible, itemAmount, itemTitle, itemImage, productId, lockedPrice, items]);
+  }, [visible, itemAmount, itemTitle, itemImage, productId, lockedPrice, items, isPickup]);
 
   const submit = () => {
     if (sending) return;
     const nextAmount = Number(String(amount).replace(/,/g, '').trim());
-    const nextShipping = Number(String(shipping).replace(/,/g, '').trim());
+    const nextShipping = isPickup
+      ? 0
+      : Number(String(shipping).replace(/,/g, '').trim());
     const nextDelivery = String(deliveryTime).trim();
     if (!(nextAmount > 0)) {
       Alert.alert('Price unavailable', 'This product has no price yet. Set a price on the product first.');
       return;
     }
-    if (!Number.isFinite(nextShipping) || nextShipping < 0 || !String(shipping).trim()) {
+    if (!isPickup && (!Number.isFinite(nextShipping) || nextShipping < 0 || !String(shipping).trim())) {
       Alert.alert('Shipping required', 'Enter the shipping fee.');
       return;
     }
     if (!nextDelivery) {
-      Alert.alert('Delivery time required', 'Select how long delivery will take.');
+      Alert.alert(
+        isPickup ? 'Ready time required' : 'Delivery time required',
+        isPickup
+          ? 'Select when the order will be ready for pickup.'
+          : 'Select how long delivery will take.',
+      );
       return;
     }
     void onSubmit({
@@ -186,6 +196,7 @@ export default function ChatInvoiceModal({
       deliveryTime: deliveryTimeLabel(nextDelivery) || nextDelivery,
       deliveryTimeKey: nextDelivery,
       destination: dest,
+      fulfillment: isPickup ? 'pickup' : 'delivery',
       productId: displayLines[0]?.productId || productSnap.productId || undefined,
       itemTitle: displayLines[0]?.title || productSnap.title || undefined,
       itemImage: displayLines[0]?.image || productSnap.image || undefined,
@@ -212,12 +223,24 @@ export default function ChatInvoiceModal({
           <View style={styles.handle} />
           <Text style={styles.title}>Checkout invoice</Text>
           <Text style={styles.hint}>
-            {dest ? (
+            {isPickup ? (
+              dest ? (
+                <>
+                  Buyer will pick up at{' '}
+                  <Text style={styles.hintPlace}>“{dest.replace(/,\s*\d{4,}\s*$/, '')}”</Text>
+                  . Shipping fee is ₦0.
+                </>
+              ) : (
+                'Buyer chose pickup. Shipping fee is ₦0.'
+              )
+            ) : dest ? (
               <>
                 How much will you charge to ship to{' '}
                 <Text style={styles.hintPlace}>“{dest.replace(/,\s*\d{4,}\s*$/, '')}”</Text>?
               </>
-            ) : 'Buyer has not shared a shipping address yet.'}
+            ) : (
+              'Buyer has not shared a shipping address yet.'
+            )}
           </Text>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
             {displayLines.map((row, idx) => (
@@ -248,16 +271,31 @@ export default function ChatInvoiceModal({
             {displayLines.length > 1 && merchandiseTotal > 0 ? (
               <Text style={styles.subtotal}>Items {formatNaira(merchandiseTotal)}</Text>
             ) : null}
-            <Text style={styles.label}>Shipping (₦)</Text>
-            <TextInput
-              style={styles.input}
-              value={shipping}
-              onChangeText={setShipping}
-              keyboardType="decimal-pad"
-              placeholder="0"
-              placeholderTextColor={MUTED}
-            />
-            <Text style={styles.label}>Delivery time</Text>
+            {isPickup ? (
+              <>
+                <Text style={styles.label}>Shipping (₦)</Text>
+                <TextInput
+                  style={[styles.input, styles.inputLocked]}
+                  value="0"
+                  editable={false}
+                  placeholderTextColor={MUTED}
+                />
+                <Text style={styles.lockedHint}>Pickup orders have no shipping fee.</Text>
+              </>
+            ) : (
+              <>
+                <Text style={styles.label}>Shipping (₦)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={shipping}
+                  onChangeText={setShipping}
+                  keyboardType="decimal-pad"
+                  placeholder="0"
+                  placeholderTextColor={MUTED}
+                />
+              </>
+            )}
+            <Text style={styles.label}>{isPickup ? 'Ready for pickup' : 'Delivery time'}</Text>
             <Dropdown
               style={styles.dropdown}
               containerStyle={styles.dropdownList}
@@ -267,7 +305,7 @@ export default function ChatInvoiceModal({
               data={DELIVERY_TIMEFRAME_OPTIONS}
               labelField="label"
               valueField="value"
-              placeholder="Select delivery time"
+              placeholder={isPickup ? 'Select ready time' : 'Select delivery time'}
               value={deliveryTime || null}
               maxHeight={260}
               dropdownPosition="top"
@@ -360,6 +398,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     fontSize: 15,
     color: BLACK,
+  },
+  inputLocked: {
+    color: MUTED,
+    backgroundColor: '#EEF2F0',
+  },
+  lockedHint: {
+    marginTop: 6,
+    fontSize: 12,
+    color: MUTED,
+    fontWeight: '600',
   },
   dropdown: {
     height: 44,

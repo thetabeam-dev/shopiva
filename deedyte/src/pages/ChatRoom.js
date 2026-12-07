@@ -21,6 +21,8 @@ import { MessagePolicyViolationModal } from '../components/MessagePolicyViolatio
 import ChatShippingModal from '../components/ChatShippingModal';
 import ChatQuantityModal from '../components/ChatQuantityModal';
 import ChatInvoiceModal from '../components/ChatInvoiceModal';
+import ChatFulfillmentChoiceModal from '../components/ChatFulfillmentChoiceModal';
+import { isPickupFulfillment } from '../utils/shopLocation';
 import { MODERATION_CONFIG } from '../moderation/moderationConfig';
 import {
   logMessageModerationAttempt,
@@ -107,12 +109,13 @@ function formatShippingAddress(shipping) {
     .join(', ');
 }
 
-function ShipToBanner({ address, children }) {
+function ShipToBanner({ address, children, pickup = false }) {
   const text = String(address ?? '').trim();
   if (!text && !children) return null;
+  const label = pickup ? 'Pickup at' : 'Ship to';
   return (
-    <View style={styles.shipToBanner} accessibilityLabel={text ? `Ship to ${text}` : 'Ship to'}>
-      <Text style={styles.shipToLabel}>Ship to</Text>
+    <View style={styles.shipToBanner} accessibilityLabel={text ? `${label} ${text}` : label}>
+      <Text style={styles.shipToLabel}>{label}</Text>
       {children || <Text style={styles.shipToValue}>{text}</Text>}
     </View>
   );
@@ -238,7 +241,7 @@ function BuyerInvoiceTip({ visible, onDismiss }) {
         <View style={styles.buyerTipCopy}>
           <Text style={styles.buyerTipTitle}>How to get an invoice</Text>
           <Text style={styles.buyerTipBody}>
-            Tap Request checkout invoice above. Add your shipping address if asked, then the vendor can send your invoice to pay.
+            Tap Request checkout invoice above. Choose pickup or delivery, then the vendor can send your invoice to pay.
           </Text>
           <Pressable
             onPress={onDismiss}
@@ -254,26 +257,65 @@ function BuyerInvoiceTip({ visible, onDismiss }) {
   );
 }
 
+/** @param {unknown} raw */
+function normalizeVariantDetails(raw) {
+  let list = raw;
+  if (typeof list === 'string') {
+    try {
+      list = JSON.parse(list);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((row) => {
+      if (!row || typeof row !== 'object') return null;
+      const label = String(row.label ?? row.key ?? '').trim();
+      const value = String(row.value ?? '').trim();
+      if (!label && !value) return null;
+      return { label, value };
+    })
+    .filter(Boolean);
+}
+
+/** Split "Color: Black · Ram: 12gb" into one entry per attribute. */
+function variantLinesFromLabel(label) {
+  return String(label ?? '')
+    .split(/\s*·\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const match = part.match(/^([^:]+):\s*(.*)$/);
+      if (!match) return { label: '', value: part };
+      return { label: match[1].trim(), value: match[2].trim() };
+    })
+    .filter((row) => row.label || row.value);
+}
+
 function VariantDetails({ source }) {
-  const details = Array.isArray(source?.variantDetails) ? source.variantDetails : [];
+  const details = normalizeVariantDetails(source?.variantDetails);
   const label = String(source?.variantLabel ?? '').trim();
-  if (!details.length && !label) return null;
+  const lines = details.length ? details : variantLinesFromLabel(label);
+  if (!lines.length) return null;
   const price = Number(source?.itemAmount ?? source?.amount) || 0;
   return (
     <View style={styles.variantBox}>
       <Text style={styles.variantBoxTitle}>
         {`Selected option${source?.variantName ? ` · ${source.variantName}` : ''}`}
       </Text>
-      {details.length ? (
-        details.map((d) => (
-          <Text key={`${d?.label}-${d?.value}`} style={styles.variantBoxLine}>
-            <Text style={styles.variantBoxLabel}>{`${String(d?.label ?? '')}: `}</Text>
-            {String(d?.value ?? '')}
-          </Text>
-        ))
-      ) : (
-        <Text style={styles.variantBoxLine}>{label}</Text>
-      )}
+      {lines.map((d, idx) => (
+        <Text key={`${d.label}-${d.value}-${idx}`} style={styles.variantBoxLine}>
+          {d.label ? (
+            <>
+              <Text style={styles.variantBoxLabel}>{`${d.label}: `}</Text>
+              {d.value}
+            </>
+          ) : (
+            d.value
+          )}
+        </Text>
+      ))}
       {price > 0 ? (
         <Text style={styles.variantBoxLine}>
           <Text style={styles.variantBoxLabel}>Price: </Text>
@@ -303,7 +345,9 @@ function Bubble({
   const request = item.invoiceRequest;
   if (request) {
     const image = String(request.itemImage ?? '').trim();
-    const destination = formatShippingAddress(request.shippingAddress);
+    const requestPickup = isPickupFulfillment(request.shippingAddress);
+    const destination = formatShippingAddress(request.shippingAddress)
+      || (requestPickup ? 'Vendor will share the pickup location on the invoice' : '');
     const showVendorActions = viewerIsVendor && pendingRequest && !declined;
     return (
       <View style={[styles.bubbleRow, out ? styles.bubbleRowOut : styles.bubbleRowIn]}>
@@ -351,7 +395,7 @@ function Bubble({
             {(Array.isArray(request.items) && request.items.length > 1) ? null : (
               <VariantDetails source={request} />
             )}
-            <ShipToBanner address={destination} />
+            <ShipToBanner address={destination} pickup={requestPickup} />
             {declined ? (
               <View style={styles.invoiceOutdated}>
                 <Icon name="close-circle" size={16} color="#B91C1C" />
@@ -434,19 +478,29 @@ function Bubble({
   const invoice = item.invoice;
   const shipping = item.shipping;
   if (shipping) {
+    const pickup = isPickupFulfillment(shipping);
     const lines = shippingDetailLines(shipping);
     return (
       <View style={[styles.bubbleRow, out ? styles.bubbleRowOut : styles.bubbleRowIn]}>
         <View style={[styles.invoiceBubble, out && styles.invoiceBubbleOut]}>
-          <Text style={styles.invoiceKicker}>{out ? 'Shipping details sent' : 'Buyer shipping details'}</Text>
+          <Text style={styles.invoiceKicker}>
+            {pickup
+              ? (out ? 'Pickup selected' : 'Buyer chose pickup')
+              : (out ? 'Shipping details sent' : 'Buyer shipping details')}
+          </Text>
           {lines.length ? (
-            <ShipToBanner>
+            <ShipToBanner pickup={pickup}>
               {lines.map(([label, value]) => (
                 <Text key={label} style={styles.shipToDetailLine}>
                   {`${label}: ${value}`}
                 </Text>
               ))}
             </ShipToBanner>
+          ) : pickup ? (
+            <ShipToBanner
+              address="Vendor will share the pickup location on the invoice"
+              pickup
+            />
           ) : null}
           <Text style={[styles.bubbleMeta, styles.invoiceMeta]}>{item.timeLabel}</Text>
         </View>
@@ -473,19 +527,22 @@ function Bubble({
     const logistics = String(invoice.logistics ?? '').trim();
     const delivery = String(invoice.deliveryTime ?? invoice.delivery_time ?? '').trim();
     const destination = String(invoice.destination ?? '').trim() || formatShippingAddress(invoice.shippingAddress);
+    const invoicePickup =
+      isPickupFulfillment(invoice) || isPickupFulfillment(invoice.shippingAddress);
     const itemsValue =
       invoiceLines.length > 1
         ? formatInvoiceMoney(amount)
         : invoiceQty > 1
           ? `${invoiceQty} × ${formatInvoiceMoney(unitAmount)} = ${formatInvoiceMoney(amount)}`
           : formatInvoiceMoney(amount);
+    const placeLabel = invoicePickup ? 'Pickup at' : 'Ship to';
     const invoiceRows = [
       ['Total', formatInvoiceMoney(total)],
-      destination ? ['Ship to', destination] : null,
+      destination ? [placeLabel, destination] : null,
       ['Items', itemsValue],
       ['Shipping', formatInvoiceMoney(shippingFee)],
       logistics ? ['Logistics', logistics] : null,
-      delivery ? ['Delivery', delivery] : null,
+      delivery ? [invoicePickup ? 'Ready' : 'Delivery', delivery] : null,
     ].filter(Boolean);
     return (
       <View style={[styles.bubbleRow, out ? styles.bubbleRowOut : styles.bubbleRowIn]}>
@@ -508,8 +565,8 @@ function Bubble({
               </View>
             ))}
             {invoiceRows.map(([label, value]) =>
-              label === 'Ship to' ? (
-                <ShipToBanner key={label} address={value} />
+              label === 'Ship to' || label === 'Pickup at' ? (
+                <ShipToBanner key={label} address={value} pickup={label === 'Pickup at'} />
               ) : (
                 <View key={label} style={styles.invoiceFieldRow}>
                   <Text style={styles.invoiceFieldLabel}>{label}</Text>
@@ -657,6 +714,11 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
   const [sending, setSending] = useState(false);
   const [shippingSending, setShippingSending] = useState(false);
   const [shippingEditOpen, setShippingEditOpen] = useState(false);
+  const [fulfillmentChoiceOpen, setFulfillmentChoiceOpen] = useState(false);
+  const [vendorPickupOpen, setVendorPickupOpen] = useState(false);
+  const [vendorPickupAddress, setVendorPickupAddress] = useState(
+    /** @type {Record<string, unknown> | null} */ (null),
+  );
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [invoiceSending, setInvoiceSending] = useState(false);
   const [policyModalVisible, setPolicyModalVisible] = useState(false);
@@ -1069,11 +1131,19 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
     }
     return false;
   }, [messages, paidInvoiceIds, cancelledInvoiceIds, outdatedInvoiceIds]);
+  const buyerFulfillmentPickup = isPickupFulfillment(latestBuyerShipping);
   const buyerDestination = useMemo(
     () => formatShippingAddress(latestBuyerShipping),
     [latestBuyerShipping],
   );
   const hasBuyerShipping = Boolean(latestBuyerShipping);
+  const pendingRequestPickup =
+    isPickupFulfillment(pendingRequest?.shippingAddress)
+    || isPickupFulfillment(latestBuyerShipping);
+  const vendorPickupDestination = useMemo(
+    () => formatShippingAddress(vendorPickupAddress),
+    [vendorPickupAddress],
+  );
   const inquiryItemAmount = Number(chat?.itemAmount ?? chat?.productAmount) || 0;
   const inquiryItemTitle = String(chat?.itemTitle ?? chat?.productTitle ?? '').trim();
   const inquiryItemImage = String(chat?.itemImage ?? chat?.productImage ?? '').trim();
@@ -1296,24 +1366,68 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
     };
   }, [appRolePayload, user?.id]);
 
-  const onRequestInvoice = useCallback(() => {
-    if (requestSending) return;
-    dismissBuyerInvoiceTip();
-    if (!latestBuyerShipping) {
-      setShippingEditOpen(true);
-      return;
-    }
-    requestShippingRef.current = latestBuyerShipping;
+  const openFulfillmentChoice = useCallback(() => {
+    setFulfillmentChoiceOpen(true);
+  }, []);
+
+  const continueAfterShippingCard = useCallback(async (shippingPayload) => {
+    requestShippingRef.current = shippingPayload;
     if (inquiryOrderLines.length) {
-      void postInvoiceRequest(
-        latestBuyerShipping,
+      await postInvoiceRequest(
+        shippingPayload,
         inquiryOrderLines.reduce((sum, row) => sum + Math.max(1, Number(row.qty) || 1), 0),
         null,
       );
       return;
     }
-    setQtyOpen(true);
-  }, [requestSending, latestBuyerShipping, dismissBuyerInvoiceTip, inquiryOrderLines, postInvoiceRequest]);
+    setTimeout(() => setQtyOpen(true), Platform.OS === 'ios' ? 400 : 0);
+  }, [inquiryOrderLines, postInvoiceRequest]);
+
+  const postShippingCard = useCallback(async (payload) => {
+    const activeRoomId = await ensureRoomId();
+    if (!activeRoomId) return null;
+    const out = await emitChatSocketAck('create_message', {
+      room_id: activeRoomId,
+      type: 'system',
+      content: JSON.stringify({
+        kind: 'shipping',
+        ...payload,
+        itemAmount: inquiryItemAmount || undefined,
+        itemTitle: inquiryItemTitle || undefined,
+        itemImage: inquiryItemImage || undefined,
+        productId: inquiryProductId || undefined,
+      }),
+      app_role: 'customer',
+    });
+    if (!out.success) {
+      Alert.alert(
+        isPickupFulfillment(payload) ? 'Pickup not sent' : 'Address not sent',
+        out.message || 'Try again.',
+      );
+      return null;
+    }
+    const resultMsg =
+      out.result && typeof out.result === 'object' && 'message' in out.result
+        ? /** @type {Record<string, unknown>} */ (/** @type {{ message: unknown }} */ (out.result).message)
+        : null;
+    if (resultMsg) {
+      const mapped = mapMessage(resultMsg);
+      setMessages((prev) => (prev.some((p) => p.id === mapped.id) ? prev : [...prev, mapped]));
+    }
+    return { kind: 'shipping', ...payload };
+  }, [ensureRoomId, mapMessage, inquiryItemAmount, inquiryItemTitle, inquiryItemImage, inquiryProductId]);
+
+  const onRequestInvoice = useCallback(() => {
+    if (requestSending || shippingSending) return;
+    dismissBuyerInvoiceTip();
+    // Always choose pickup vs delivery before each new invoice request.
+    openFulfillmentChoice();
+  }, [
+    requestSending,
+    shippingSending,
+    dismissBuyerInvoiceTip,
+    openFulfillmentChoice,
+  ]);
 
   const onSubmitQty = useCallback(async (qty, variant) => {
     if (requestSending) return;
@@ -1326,52 +1440,65 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
     }
   }, [requestSending, postInvoiceRequest, latestBuyerShipping]);
 
+  const onChoosePickup = useCallback(async () => {
+    if (shippingSending) return;
+    setShippingSending(true);
+    try {
+      const card = await postShippingCard({
+        fulfillment: 'pickup',
+        label: 'Pickup at vendor',
+      });
+      if (!card) return;
+      setFulfillmentChoiceOpen(false);
+      await continueAfterShippingCard(card);
+    } finally {
+      setShippingSending(false);
+    }
+  }, [shippingSending, postShippingCard, continueAfterShippingCard]);
+
+  const onChooseDelivery = useCallback(() => {
+    setFulfillmentChoiceOpen(false);
+    setTimeout(() => setShippingEditOpen(true), Platform.OS === 'ios' ? 350 : 0);
+  }, []);
+
   const onSubmitShipping = useCallback(async (payload) => {
     if (shippingSending) return;
     setShippingSending(true);
     try {
-      const activeRoomId = await ensureRoomId();
-      if (!activeRoomId) return;
-      const out = await emitChatSocketAck('create_message', {
-        room_id: activeRoomId,
-        type: 'system',
-        content: JSON.stringify({
-          kind: 'shipping',
-          ...payload,
-          itemAmount: inquiryItemAmount || undefined,
-          itemTitle: inquiryItemTitle || undefined,
-          itemImage: inquiryItemImage || undefined,
-          productId: inquiryProductId || undefined,
-        }),
-        app_role: 'customer',
+      const card = await postShippingCard({
+        fulfillment: 'delivery',
+        ...payload,
       });
-      if (!out.success) {
-        Alert.alert('Address not sent', out.message || 'Try again.');
-        return;
-      }
-      const resultMsg =
-        out.result && typeof out.result === 'object' && 'message' in out.result
-          ? /** @type {Record<string, unknown>} */ (/** @type {{ message: unknown }} */ (out.result).message)
-          : null;
-      if (resultMsg) {
-        const mapped = mapMessage(resultMsg);
-        setMessages((prev) => (prev.some((p) => p.id === mapped.id) ? prev : [...prev, mapped]));
-      }
+      if (!card) return;
       setShippingEditOpen(false);
-      requestShippingRef.current = { kind: 'shipping', ...payload };
-      if (inquiryOrderLines.length) {
-        await postInvoiceRequest(
-          { kind: 'shipping', ...payload },
-          inquiryOrderLines.reduce((sum, row) => sum + Math.max(1, Number(row.qty) || 1), 0),
-          null,
-        );
-        return;
-      }
-      setTimeout(() => setQtyOpen(true), Platform.OS === 'ios' ? 400 : 0);
+      await continueAfterShippingCard(card);
     } finally {
       setShippingSending(false);
     }
-  }, [shippingSending, ensureRoomId, mapMessage, inquiryItemAmount, inquiryItemTitle, inquiryItemImage, inquiryProductId, inquiryOrderLines, postInvoiceRequest]);
+  }, [shippingSending, postShippingCard, continueAfterShippingCard]);
+
+  const beginCreateInvoice = useCallback(() => {
+    if (invoiceAlreadySent || !pendingRequestId) {
+      Alert.alert('No invoice request', 'You can send an invoice once the buyer requests one.');
+      return;
+    }
+    if (pendingRequestPickup) {
+      setVendorPickupOpen(true);
+      return;
+    }
+    setInvoiceOpen(true);
+  }, [invoiceAlreadySent, pendingRequestId, pendingRequestPickup]);
+
+  const onSubmitVendorPickup = useCallback((payload) => {
+    const next = {
+      fulfillment: 'pickup',
+      label: 'Pickup at vendor',
+      ...payload,
+    };
+    setVendorPickupAddress(next);
+    setVendorPickupOpen(false);
+    setTimeout(() => setInvoiceOpen(true), Platform.OS === 'ios' ? 350 : 0);
+  }, []);
 
   const onSubmitInvoice = useCallback(async (payload) => {
     if (invoiceSending) return;
@@ -1388,6 +1515,22 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
       Alert.alert('Shop unavailable', 'Could not identify your shop for this chat.');
       return;
     }
+    const isPickup =
+      payload.fulfillment === 'pickup'
+      || pendingRequestPickup
+      || isPickupFulfillment(latestBuyerShipping);
+    if (isPickup && !vendorPickupAddress) {
+      setInvoiceOpen(false);
+      setTimeout(() => setVendorPickupOpen(true), Platform.OS === 'ios' ? 350 : 0);
+      Alert.alert('Pickup location required', 'Enter where the buyer should pick up the order.');
+      return;
+    }
+    const shippingAddress = isPickup
+      ? vendorPickupAddress
+      : (latestBuyerShipping || pendingRequest?.shippingAddress || undefined);
+    const destination = isPickup
+      ? formatShippingAddress(vendorPickupAddress)
+      : (payload.destination || formatShippingAddress(shippingAddress));
     setInvoiceSending(true);
     try {
       const out = await emitChatSocketAck('create_message', {
@@ -1404,11 +1547,12 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
           variantLabel: pendingRequest?.variantLabel || undefined,
           variantName: pendingRequest?.variantName || undefined,
           variantDetails: pendingRequest?.variantDetails || undefined,
-          shipping: payload.shipping,
+          shipping: isPickup ? 0 : payload.shipping,
           deliveryTime: payload.deliveryTime,
           deliveryTimeKey: payload.deliveryTimeKey,
-          destination: payload.destination,
-          shippingAddress: latestBuyerShipping,
+          destination,
+          fulfillment: isPickup ? 'pickup' : 'delivery',
+          shippingAddress,
           productId: payload.productId || productId || undefined,
           itemTitle: payload.itemTitle || itemTitle || undefined,
           itemImage: payload.itemImage || itemImage || undefined,
@@ -1437,10 +1581,27 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
         setMessages((prev) => (prev.some((p) => p.id === mapped.id) ? prev : [...prev, mapped]));
       }
       setInvoiceOpen(false);
+      setVendorPickupAddress(null);
     } finally {
       setInvoiceSending(false);
     }
-  }, [invoiceSending, roomId, shopId, latestBuyerShipping, mapMessage, productId, itemTitle, itemImage, invoiceAlreadySent, requestedQty, pendingRequest, pendingInvoiceLines, pendingMerchandiseTotal]);
+  }, [
+    invoiceSending,
+    roomId,
+    shopId,
+    latestBuyerShipping,
+    mapMessage,
+    productId,
+    itemTitle,
+    itemImage,
+    invoiceAlreadySent,
+    requestedQty,
+    pendingRequest,
+    pendingInvoiceLines,
+    pendingMerchandiseTotal,
+    pendingRequestPickup,
+    vendorPickupAddress,
+  ]);
 
   const openInvoiceCheckout = useCallback((invoice) => {
     if (appRolePayload !== 'customer' || !invoice) return;
@@ -1724,7 +1885,7 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
         onDeclineInvoice={onDeclineInvoice}
         viewerIsVendor={appRolePayload === 'vendor'}
         pendingRequest={item.id === pendingRequestId}
-        onCreateInvoice={() => setInvoiceOpen(true)}
+        onCreateInvoice={beginCreateInvoice}
         onOpenInvoice={openInvoiceCheckout}
       />
     ),
@@ -1739,6 +1900,7 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
       onDeclineInvoice,
       onViewOrder,
       pendingRequestId,
+      beginCreateInvoice,
     ],
   );
 
@@ -1746,9 +1908,17 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
   useEffect(() => {
     if (!openShippingEditParam || appRolePayload !== 'customer') return;
     if (!hasBuyerShipping) return;
-    setShippingEditOpen(true);
+    if (buyerFulfillmentPickup) openFulfillmentChoice();
+    else setShippingEditOpen(true);
     navigation.setParams({ openShippingEdit: undefined });
-  }, [openShippingEditParam, appRolePayload, hasBuyerShipping, navigation]);
+  }, [
+    openShippingEditParam,
+    appRolePayload,
+    hasBuyerShipping,
+    buyerFulfillmentPickup,
+    openFulfillmentChoice,
+    navigation,
+  ]);
 
   const buyerNeedsInvoiceTip =
     appRolePayload === 'customer' &&
@@ -1765,7 +1935,7 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
           ? 'The buyer is waiting for an invoice'
           : 'You can send an invoice once the buyer requests one'}
         disabled={!pendingRequestId}
-        onPress={() => setInvoiceOpen(true)}
+        onPress={beginCreateInvoice}
       />
     ) : appRolePayload === 'customer' ? (
       <HeaderActionCard
@@ -1775,9 +1945,11 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
           : openInvoicePending
             ? 'Pay or cancel the invoice below first'
             : hasBuyerShipping
-              ? `Ship to ${buyerDestination}`
-              : 'Add your shipping address to get an invoice'}
-        disabled={Boolean(pendingRequestId) || openInvoicePending || requestSending}
+              ? buyerFulfillmentPickup
+                ? (buyerDestination ? `Pickup at ${buyerDestination}` : 'Pickup from vendor')
+                : `Ship to ${buyerDestination}`
+              : 'Choose pickup or delivery to get an invoice'}
+        disabled={Boolean(pendingRequestId) || openInvoicePending || requestSending || shippingSending}
         highlight={buyerNeedsInvoiceTip}
         onPress={onRequestInvoice}
       />
@@ -2065,12 +2237,33 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
         />
       </KeyboardAvoidingView>
     }
+      <ChatFulfillmentChoiceModal
+        visible={fulfillmentChoiceOpen}
+        onCancel={() => setFulfillmentChoiceOpen(false)}
+        onPickPickup={() => { void onChoosePickup(); }}
+        onPickDelivery={onChooseDelivery}
+      />
       <ChatShippingModal
         visible={shippingEditOpen}
         sending={shippingSending || requestSending}
-        initialValue={latestBuyerShipping}
+        initialValue={
+          isPickupFulfillment(latestBuyerShipping) ? null : latestBuyerShipping
+        }
         onCancel={() => setShippingEditOpen(false)}
         onSubmit={onSubmitShipping}
+      />
+      <ChatShippingModal
+        visible={vendorPickupOpen}
+        sending={false}
+        title="Pickup location"
+        hint="Where should the buyer pick up this order? This address appears on the invoice."
+        submitLabel="Continue to invoice"
+        initialValue={vendorPickupAddress}
+        onCancel={() => {
+          setVendorPickupOpen(false);
+          setVendorPickupAddress(null);
+        }}
+        onSubmit={onSubmitVendorPickup}
       />
       <ChatQuantityModal
         visible={qtyOpen}
@@ -2080,10 +2273,15 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
         itemAmount={itemAmount}
         productId={productId}
         initialVariantId={Number(productId) === Number(chat?.productId) ? Number(chat?.variantId) || 0 : 0}
-        shippingDestination={hasBuyerShipping ? buyerDestination : ''}
+        shippingDestination={
+          buyerFulfillmentPickup
+            ? (buyerDestination || 'Vendor will share location on invoice')
+            : (hasBuyerShipping ? buyerDestination : '')
+        }
+        fulfillment={buyerFulfillmentPickup ? 'pickup' : 'delivery'}
         onEditShipping={() => {
           setQtyOpen(false);
-          setTimeout(() => setShippingEditOpen(true), Platform.OS === 'ios' ? 350 : 0);
+          setTimeout(() => openFulfillmentChoice(), Platform.OS === 'ios' ? 350 : 0);
         }}
         onCancel={() => setQtyOpen(false)}
         onSubmit={onSubmitQty}
@@ -2091,7 +2289,8 @@ export default function ChatRoomScreen({ chatRoleVariant = 'customer' }) {
       <ChatInvoiceModal
         visible={invoiceOpen}
         sending={invoiceSending}
-        destination={buyerDestination}
+        destination={pendingRequestPickup ? vendorPickupDestination : buyerDestination}
+        fulfillment={pendingRequestPickup ? 'pickup' : 'delivery'}
         itemAmount={
           pendingInvoiceLines.length === 1
             ? pendingInvoiceLines[0].unit
