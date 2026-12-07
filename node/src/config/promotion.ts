@@ -73,10 +73,16 @@ export function allocateDiscount(
   const drift = Math.round((discount - roundedSum) * 100) / 100;
   if (drift !== 0 && rounded.length) {
     let maxIdx = 0;
+    let maxValue = cleaned[0] ?? 0;
     for (let i = 1; i < cleaned.length; i += 1) {
-      if (cleaned[i] > cleaned[maxIdx]) maxIdx = i;
+      const value = cleaned[i] ?? 0;
+      if (value > maxValue) {
+        maxValue = value;
+        maxIdx = i;
+      }
     }
-    rounded[maxIdx] = Math.max(0, Math.round((rounded[maxIdx] + drift) * 100) / 100);
+    const current = rounded[maxIdx] ?? 0;
+    rounded[maxIdx] = Math.max(0, Math.round((current + drift) * 100) / 100);
   }
   return rounded;
 }

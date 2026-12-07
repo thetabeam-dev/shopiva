@@ -373,7 +373,6 @@ function Bubble({
               const rowImage = String(row.itemImage ?? (idx === 0 ? image : '') ?? '').trim();
               const unit = Number(row.itemAmount ?? row.unitPrice) || 0;
               const rowQty = Math.max(1, Number(row.qty) || 1);
-              const rowVariant = String(row.variantLabel || (idx === 0 ? request.variantLabel : '') || '').trim();
               return (
                 <View key={`${row.productId ?? row.itemTitle ?? 'item'}-${idx}`} style={styles.paidProductRow}>
                   {rowImage ? <ProductCardMedia uri={rowImage} style={styles.paidProductImage} /> : null}
@@ -381,9 +380,6 @@ function Bubble({
                     <Text style={styles.paidProductTitle} numberOfLines={2}>
                       {String(row.itemTitle || request.itemTitle || 'Product')}
                     </Text>
-                    {rowVariant ? (
-                      <Text style={styles.paidProductMeta} numberOfLines={2}>{rowVariant}</Text>
-                    ) : null}
                     <Text style={styles.paidProductMeta}>
                       Qty {rowQty}
                       {unit > 0 ? ` · ${formatInvoiceMoney(unit)} each` : ''}
@@ -554,9 +550,6 @@ function Bubble({
                 {row.image ? <ProductCardMedia uri={row.image} style={styles.paidProductImage} /> : null}
                 <View style={styles.paidProductCopy}>
                   <Text style={styles.paidProductTitle} numberOfLines={2}>{row.title}</Text>
-                  {row.variantLabel ? (
-                    <Text style={styles.paidProductMeta} numberOfLines={2}>{row.variantLabel}</Text>
-                  ) : null}
                   <Text style={styles.paidProductMeta}>
                     Qty {row.qty}
                     {row.unit > 0 ? ` · ${formatInvoiceMoney(row.unit)} each` : ''}

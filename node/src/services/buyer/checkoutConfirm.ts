@@ -168,10 +168,15 @@ export async function createUnpaidCheckoutOrders(
   const discountShares = allocateDiscount(subtotals, discountNaira);
 
   for (let i = 0; i < shopEntries.length; i += 1) {
-    const [shopId, items] = shopEntries[i];
+    const entry = shopEntries[i];
+    if (!entry) continue;
+    const [shopId, items] = entry;
     const subtotal = subtotals[i] || 0;
     const orderDiscount = Math.max(0, Number(discountShares[i]) || 0);
-    const itemCount = items.reduce((sum, item) => sum + Number(item.unit || 0), 0);
+    const itemCount = items.reduce(
+      (sum: number, item: UnpaidOrderItem) => sum + Number(item.unit || 0),
+      0,
+    );
     const newOrder: NewOrder = {
       customer_id: String(buyerUserId),
       shop_id: shopId,
@@ -598,6 +603,7 @@ export async function confirmCartCheckoutAndCreateChatRoom(
         const address = persistShippingAddress(meta.shipping_address);
         for (let oi = 0; oi < metadataOrders.length; oi += 1) {
           const order = metadataOrders[oi];
+          if (!order) continue;
           const orderDiscount = Math.max(0, Number(discountShares[oi]) || 0);
           const buyerGoods = Math.max(0, Number(order.subtotal) - orderDiscount);
           const newOrder: NewOrder = {
