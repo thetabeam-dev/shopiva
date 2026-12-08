@@ -841,10 +841,15 @@ export default function VendorShopScreen({ route, navigation }) {
                   navigation={navigation}
                   vendor={{
                     ...vendor,
+                    ...shopMeta,
                     logo:
                       (typeof shopMeta.logo === 'string' && shopMeta.logo.trim()) ||
                       vendor?.logo ||
                       '',
+                    city: shopMeta.city ?? vendor?.city,
+                    state: shopMeta.state ?? vendor?.state,
+                    address: shopMeta.address ?? vendor?.address,
+                    location: shopMeta.location ?? vendor?.location,
                   }}
                   category={category}
                   shop={shopMeta}

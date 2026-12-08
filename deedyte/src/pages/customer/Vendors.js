@@ -121,6 +121,31 @@ export function normalizeVendorState(raw) {
 }
 
 /**
+ * @param {unknown} vendor
+ * @returns {string}
+ */
+export function vendorCityRaw(vendor) {
+  if (!vendor || typeof vendor !== 'object') return '';
+  const direct = String(vendor.city ?? '').trim();
+  if (direct) return direct;
+  const location = vendor.location;
+  if (location && typeof location === 'object' && location.city != null) {
+    return String(location.city).trim();
+  }
+  return '';
+}
+
+/**
+ * @param {string} city
+ */
+function normalizeTownKey(city) {
+  return String(city ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+/**
  * @param {{ state?: string | null }[]} vendors
  * @returns {{ key: string; name: string | null; count: number }[]}
  */
@@ -147,6 +172,50 @@ function buildLocationRows(vendors) {
     return a.name.localeCompare(b.name);
   });
   return [{ key: '__all__', name: null, count: vendors.length }, ...stateRows];
+}
+
+/**
+ * Town / city rows for shops inside one state.
+ * @param {{ city?: string | null; state?: string | null; location?: { city?: string | null } }[]} vendors
+ * @param {string} stateName
+ * @returns {{ key: string; name: string | null; count: number }[]}
+ */
+function buildTownLocationRows(vendors, stateName) {
+  const scoped = normalizeVendorState(stateName) || String(stateName ?? '').trim();
+  const inState = (Array.isArray(vendors) ? vendors : []).filter(v => {
+    const canon = normalizeVendorState(vendorStateRaw(v));
+    return scoped ? canon === scoped : false;
+  });
+  /** @type {Map<string, { name: string; count: number }>} */
+  const counts = new Map();
+  let other = 0;
+  for (const v of inState) {
+    const city = vendorCityRaw(v);
+    const key = normalizeTownKey(city);
+    if (!key) {
+      other += 1;
+      continue;
+    }
+    const existing = counts.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      counts.set(key, { name: city, count: 1 });
+    }
+  }
+  const townRows = [...counts.entries()].map(([key, row]) => ({
+    key: `town:${key}`,
+    name: row.name,
+    count: row.count,
+  }));
+  if (other > 0) {
+    townRows.push({ key: 'Other', name: 'Other', count: other });
+  }
+  townRows.sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;
+    return a.name.localeCompare(b.name);
+  });
+  return [{ key: '__all__', name: null, count: inState.length }, ...townRows];
 }
 const CARD_PAD = 18;
 const PRODUCT_GAP = 10;
@@ -433,9 +502,10 @@ function VendorCard({
 /**
  * @param {{
  *   visible: boolean;
- *   vendors: { id: number; state?: string | null }[];
+ *   vendors: { id: number; state?: string | null; city?: string | null }[];
  *   locationFilter: string | null;
- *   onSelectLocation: (stateName: string | null) => void;
+ *   scopedState?: string | null;
+ *   onSelectLocation: (locationName: string | null) => void;
  *   onClose: () => void;
  * }} props
  */
@@ -443,10 +513,12 @@ function VendorLocationSheet({
   visible,
   vendors,
   locationFilter,
+  scopedState = null,
   onSelectLocation,
   onClose,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
+  const townMode = Boolean(scopedState);
 
   useEffect(() => {
     if (visible) {
@@ -454,19 +526,33 @@ function VendorLocationSheet({
     }
   }, [visible]);
 
-  const rows = useMemo(() => buildLocationRows(vendors), [vendors]);
+  const rows = useMemo(() => {
+    if (townMode && scopedState) {
+      return buildTownLocationRows(vendors, scopedState);
+    }
+    return buildLocationRows(vendors);
+  }, [vendors, townMode, scopedState]);
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter(r => {
       const label =
-        r.name == null ? 'all locations' : `${r.name}`.toLowerCase();
+        r.name == null
+          ? townMode
+            ? 'all towns'
+            : 'all locations'
+          : `${r.name}`.toLowerCase();
       return label.includes(q) || String(r.count).includes(q);
     });
-  }, [rows, searchQuery]);
+  }, [rows, searchQuery, townMode]);
 
   const listMaxH = Math.min(WINDOW_H * 0.52, 420);
+  const allLabel = townMode
+    ? scopedState
+      ? `All towns in ${scopedState}`
+      : 'All towns'
+    : 'All locations';
 
   return (
     <Modal
@@ -486,7 +572,9 @@ function VendorLocationSheet({
         <View style={styles.filterSheet}>
           <View style={styles.filterHandle} />
           <View style={styles.locationSheetHeader}>
-            <Text style={styles.locationSheetTitle}>Select location</Text>
+            <Text style={styles.locationSheetTitle}>
+              {townMode ? 'Select town' : 'Select location'}
+            </Text>
             <TouchableOpacity
               onPress={onClose}
               style={styles.locationCloseHit}
@@ -502,7 +590,9 @@ function VendorLocationSheet({
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder="Search and select location"
+              placeholder={
+                townMode ? 'Search and select town' : 'Search and select location'
+              }
               placeholderTextColor="#9AA0A6"
               style={styles.locationSearchInput}
               returnKeyType="search"
@@ -529,8 +619,11 @@ function VendorLocationSheet({
             renderItem={({ item }) => {
               const selected =
                 (item.name == null && locationFilter == null) ||
-                (item.name != null && item.name === locationFilter);
-              const label = item.name == null ? 'All locations' : item.name;
+                (item.name != null &&
+                  (townMode
+                    ? normalizeTownKey(item.name) === normalizeTownKey(locationFilter)
+                    : item.name === locationFilter));
+              const label = item.name == null ? allLabel : item.name;
               return (
                 <TouchableOpacity
                   style={[
@@ -578,13 +671,16 @@ export default function VendorScreen({ route, navigation }) {
   const [menuVendor, setMenuVendor] = useState(
     /** @type {Record<string, unknown> | null} */ (null),
   );
-  /** `null` = all states. */
+  /** When set (State-shops), list is locked to this state and the filter picks towns. */
+  const scopedState = useMemo(() => {
+    const raw = route.params?.state;
+    if (typeof raw !== 'string' || !raw.trim()) return null;
+    const trimmed = raw.trim();
+    return normalizeVendorState(trimmed) || trimmed;
+  }, [route.params?.state]);
+  /** `null` = all states, or all towns within {@link scopedState}. */
   const [locationFilter, setLocationFilter] = useState(
-    /** @type {string | null} */ (
-      typeof route.params?.state === 'string' && route.params.state.trim()
-        ? route.params.state.trim()
-        : null
-    ),
+    /** @type {string | null} */ (null),
   );
   /** @type {Record<string, { loading: boolean; items: { key: string; uri: string; priceLabel: string }[] }>} */
   const [slugPreviews, setSlugPreviews] = useState({});
@@ -678,9 +774,8 @@ export default function VendorScreen({ route, navigation }) {
   }, [loadVendors]);
 
   useEffect(() => {
-    const state = route.params?.state;
-    setLocationFilter(typeof state === 'string' && state.trim() ? state.trim() : null);
-  }, [route.params?.state]);
+    setLocationFilter(null);
+  }, [scopedState]);
 
   const onRefreshVendors = useCallback(() => {
     loadVendors(true);
@@ -1002,20 +1097,36 @@ export default function VendorScreen({ route, navigation }) {
     const query = searchQuery.trim().toLowerCase();
     return kindVendors.filter(v => {
       const canon = normalizeVendorState(vendorStateRaw(v));
-      if (locationFilter === 'Other') {
+      const city = vendorCityRaw(v);
+      if (scopedState) {
+        if (canon !== scopedState) return false;
+        if (locationFilter === 'Other') {
+          if (city) return false;
+        } else if (locationFilter != null) {
+          if (normalizeTownKey(city) !== normalizeTownKey(locationFilter)) {
+            return false;
+          }
+        }
+      } else if (locationFilter === 'Other') {
         if (canon != null) return false;
       } else if (locationFilter != null && canon !== locationFilter) {
         return false;
       }
       if (!query) return true;
       const name = String(v?.name ?? '').toLowerCase();
-      const city = String(v?.city ?? v?.location?.city ?? '').toLowerCase();
-      return name.includes(query) || city.includes(query);
+      return name.includes(query) || city.toLowerCase().includes(query);
     });
-  }, [kindVendors, locationFilter, searchQuery, shopIdOrder, recentlyViewedOnly]);
+  }, [
+    kindVendors,
+    locationFilter,
+    searchQuery,
+    shopIdOrder,
+    recentlyViewedOnly,
+    scopedState,
+  ]);
 
-  const handleSelectLocation = useCallback(stateName => {
-    setLocationFilter(stateName);
+  const handleSelectLocation = useCallback(locationName => {
+    setLocationFilter(locationName);
     setFilterVisible(false);
   }, []);
 
@@ -1024,6 +1135,7 @@ export default function VendorScreen({ route, navigation }) {
       visible={filterVisible}
       vendors={kindVendors}
       locationFilter={locationFilter}
+      scopedState={scopedState}
       onSelectLocation={handleSelectLocation}
       onClose={closeFilter}
     />

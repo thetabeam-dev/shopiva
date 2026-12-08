@@ -26,9 +26,11 @@ import ShopPolicyViewerModal from '../../components/ShopPolicyViewerModal';
 import ProductVariantCardPicker from '../../components/ProductVariantCardPicker';
 import ProductReviewsSection from '../../components/ProductReviewsSection';
 import RatingRow from '../../components/RatingRow';
-import { getStorefrontProduct, getStorefrontShopDelivery } from '../../api/storefront';
+import { getStorefrontProduct, getStorefrontShop, getStorefrontShopDelivery } from '../../api/storefront';
 import { connectChatSocket } from '../../socket/chatSocket';
 import { normalizeShopDelivery, parseShopId } from '../../utils/vendorDelivery';
+import { shopPlace } from '../../utils/exploreMap';
+import { formatShopPickupLabel, parseShopLocation } from '../../utils/shopLocation';
 import {
   formatAttributeLabel,
   isVariantPurchasable,
@@ -145,6 +147,11 @@ export default function ProductScreen({ route, navigation }) {
   */
 
   const shopName = vendor?.name?.trim() || 'Shop';
+  const [shopLocationMeta, setShopLocationMeta] = useState(
+    /** @type {Record<string, unknown>} */ (
+      () => (vendor && typeof vendor === 'object' ? { ...vendor } : {})
+    ),
+  );
   const resolvedShopId = useMemo(() => {
     return (
       parseShopId(shopId) ||
@@ -152,6 +159,30 @@ export default function ProductScreen({ route, navigation }) {
       parseShopId(routeProduct?.shop_id)
     );
   }, [shopId, detailProduct?.shop_id, routeProduct?.shop_id]);
+  const storefrontShopKey = useMemo(() => {
+    const slug = String(vendor?.slug ?? shopLocationMeta?.slug ?? '').trim();
+    if (slug) return slug;
+    const sid =
+      parseShopId(resolvedShopId) ||
+      parseShopId(vendor?.id) ||
+      parseShopId(vendor?.shop_id);
+    return sid ? String(sid) : '';
+  }, [vendor, shopLocationMeta?.slug, resolvedShopId]);
+  const shopLocationLabel = useMemo(() => {
+    const loc = parseShopLocation(shopLocationMeta.location ?? vendor?.location);
+    const fromFlat = shopPlace({
+      city: shopLocationMeta.city ?? vendor?.city ?? loc?.city,
+      state: shopLocationMeta.state ?? vendor?.state ?? loc?.state,
+      address: shopLocationMeta.address ?? vendor?.address ?? loc?.address,
+      location: loc ?? shopLocationMeta.location ?? vendor?.location,
+    });
+    if (fromFlat) return fromFlat;
+    return (
+      formatShopPickupLabel(shopLocationMeta) ||
+      formatShopPickupLabel(vendor) ||
+      ''
+    );
+  }, [shopLocationMeta, vendor]);
   const productIdParam =
     routeProductId ?? routeProduct?.id ?? routeProduct?.key;
   const hasNumericProductId = useMemo(() => {
@@ -225,6 +256,33 @@ export default function ProductScreen({ route, navigation }) {
       cancelled = true;
     };
   }, [productIdParam, detailRetryToken]);
+
+  useEffect(() => {
+    if (!storefrontShopKey) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const shopRes = await getStorefrontShop(storefrontShopKey);
+        if (cancelled) return;
+        const shop = shopRes.shop && typeof shopRes.shop === 'object' ? shopRes.shop : {};
+        const incoming = vendor && typeof vendor === 'object' ? vendor : {};
+        const loc = parseShopLocation(shop.location ?? incoming.location);
+        setShopLocationMeta({
+          ...incoming,
+          ...shop,
+          location: shop.location ?? incoming.location ?? loc ?? null,
+          city: shop.city ?? loc?.city ?? incoming.city ?? null,
+          state: shop.state ?? loc?.state ?? incoming.state ?? null,
+          address: shop.address ?? loc?.address ?? incoming.address ?? null,
+        });
+      } catch {
+        /* keep route vendor location if shop fetch fails */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [storefrontShopKey, vendor]);
 
   const d = detailProduct;
   const bulkTiers = useMemo(() => parseBulkTiers(d?.bulkDiscount), [d?.bulkDiscount]);
@@ -1057,12 +1115,18 @@ export default function ProductScreen({ route, navigation }) {
     navigation.navigate('Vendor', {
       vendor: {
         ...(vendor && typeof vendor === 'object' ? vendor : {}),
-        id: sid || vendor?.id,
+        ...shopLocationMeta,
+        id: sid || vendor?.id || shopLocationMeta?.id,
         name: shopName,
+        slug: shopLocationMeta?.slug ?? vendor?.slug,
+        city: shopLocationMeta?.city ?? vendor?.city,
+        state: shopLocationMeta?.state ?? vendor?.state,
+        address: shopLocationMeta?.address ?? vendor?.address,
+        location: shopLocationMeta?.location ?? vendor?.location,
       },
       shop_id: sid || undefined,
     });
-  }, [navigation, resolvedShopId, shopId, vendor, shopName]);
+  }, [navigation, resolvedShopId, shopId, vendor, shopName, shopLocationMeta]);
 
   if (!vendor) {
     return (
@@ -1142,6 +1206,14 @@ export default function ProductScreen({ route, navigation }) {
             <Text style={styles.vendorName} numberOfLines={1}>
               {shopName}
             </Text>
+            {shopLocationLabel ? (
+              <View style={styles.vendorLocationRow}>
+                <Icon name="location-outline" size={13} color="#6B7280" />
+                <Text style={styles.vendorLocationText} numberOfLines={1}>
+                  {shopLocationLabel}
+                </Text>
+              </View>
+            ) : null}
           </View>
         </TouchableOpacity>
         {!loggedIn ? (
@@ -1766,6 +1838,19 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '700',
     color: '#111',
+  },
+  vendorLocationRow: {
+    marginTop: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minWidth: 0,
+  },
+  vendorLocationText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7280',
   },
   vendorRatingRow: {
     flexDirection: 'row',
