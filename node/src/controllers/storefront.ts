@@ -41,6 +41,13 @@ export async function GetStorefrontShopController(req: AuthRequest, res: Respons
         console.error("[shop-history] failed to record view", error);
       }
     }
+    const location =
+      row.location && typeof row.location === "object" && !Array.isArray(row.location)
+        ? (row.location as Record<string, unknown>)
+        : null;
+    const city = String(location?.city ?? row.city ?? "").trim() || null;
+    const state = String(location?.state ?? row.state ?? "").trim() || null;
+    const address = String(location?.address ?? row.address ?? "").trim() || null;
     res.status(200).json({
       shop: {
         id: row.id,
@@ -52,6 +59,10 @@ export async function GetStorefrontShopController(req: AuthRequest, res: Respons
         category: row.category,
         average_rating: row.average_rating ?? 0,
         review_count: row.review_count ?? 0,
+        location,
+        city,
+        state,
+        address,
       },
       shopPolicies: result.shopPolicies,
       shopReviewMetrics: result.shopReviewMetrics,

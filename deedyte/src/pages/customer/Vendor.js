@@ -39,6 +39,8 @@ import {
   removeVendorOrderLine,
   upsertVendorOrderLine,
 } from '../../utils/vendorOrderCart';
+import { shopPlace } from '../../utils/exploreMap';
+import { formatShopPickupLabel, parseShopLocation } from '../../utils/shopLocation';
 
 const { width: WINDOW_W, height: WINDOW_H } = Dimensions.get('window');
 const BROWN = '#00926e';
@@ -264,7 +266,9 @@ export default function VendorShopScreen({ route, navigation }) {
   const [following, setFollowing] = useState(false);
   const [filters, setFilters] = useState(() => ({ ...DEFAULT_FILTERS }));
   const [modalFilters, setModalFilters] = useState(() => ({ ...DEFAULT_FILTERS }));
-  const [shopMeta, setShopMeta] = useState(/** @type {Record<string, unknown>} */ ({}));
+  const [shopMeta, setShopMeta] = useState(/** @type {Record<string, unknown>} */ (
+    () => (vendor && typeof vendor === 'object' ? { ...vendor } : {})
+  ));
   const [apiProducts, setApiProducts] = useState(/** @type {ReturnType<typeof mapStorefrontProductToTile>[]} */ ([]));
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState('');
@@ -346,10 +350,27 @@ export default function VendorShopScreen({ route, navigation }) {
           ? shopRes.shopReviewMetrics
           : {};
         const incomingVendor = vendor && typeof vendor === 'object' ? vendor : {};
+        const loc = parseShopLocation(shop.location ?? incomingVendor.location);
         setShopMeta(/** @type {Record<string, unknown>} */ ({
           ...incomingVendor,
           ...metrics,
           ...shop,
+          location: shop.location ?? incomingVendor.location ?? loc ?? null,
+          city:
+            shop.city
+            ?? loc?.city
+            ?? incomingVendor.city
+            ?? null,
+          state:
+            shop.state
+            ?? loc?.state
+            ?? incomingVendor.state
+            ?? null,
+          address:
+            shop.address
+            ?? loc?.address
+            ?? incomingVendor.address
+            ?? null,
           average_rating: shop.average_rating
             ?? metrics.average_rating
             ?? incomingVendor.average_rating
@@ -449,6 +470,19 @@ export default function VendorShopScreen({ route, navigation }) {
   }, [shopMeta]);
   const followerCount = Number(shopMeta.follower_count ?? shopMeta.followers ?? 0) || 0;
   const displayName = String(shopMeta.name ?? shopName).trim() || shopName;
+  const shopLocationLabel = useMemo(() => {
+    const loc = parseShopLocation(shopMeta.location ?? vendor?.location);
+    const fromFlat = shopPlace({
+      city: shopMeta.city ?? vendor?.city ?? loc?.city,
+      state: shopMeta.state ?? vendor?.state ?? loc?.state,
+      address: shopMeta.address ?? vendor?.address ?? loc?.address,
+      location: loc ?? shopMeta.location ?? vendor?.location,
+    });
+    if (fromFlat) return fromFlat;
+    const fromPickup = formatShopPickupLabel(shopMeta) || formatShopPickupLabel(vendor);
+    if (fromPickup) return fromPickup;
+    return String(shopMeta.location_label ?? shopMeta.locationLabel ?? '').trim();
+  }, [shopMeta, vendor]);
 
   const addProductToVendorCart = useCallback(
     async (product, inventoryId, unitPrice, variantLabel) => {
@@ -707,6 +741,14 @@ export default function VendorShopScreen({ route, navigation }) {
           </View>
 
           <Text style={styles.profileName}>{displayName}</Text>
+          {shopLocationLabel ? (
+            <View style={styles.profileLocationRow}>
+              <Icon name="location-outline" size={16} color="#6B7280" />
+              <Text style={styles.profileLocationText} numberOfLines={2}>
+                {shopLocationLabel}
+              </Text>
+            </View>
+          ) : null}
           {about ? <Text style={styles.profileAbout}>{about}</Text> : null}
           {joinedLabel ? <Text style={styles.profileMeta}>Joined {joinedLabel}</Text> : null}
           <Text style={styles.profileCounts}>
@@ -1106,6 +1148,18 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontWeight: '800',
     color: '#111111',
+  },
+  profileLocationRow: {
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  profileLocationText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#6B7280',
   },
   profileAbout: {
     marginTop: 10,
