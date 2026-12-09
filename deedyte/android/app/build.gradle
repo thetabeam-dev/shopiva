@@ -84,6 +84,9 @@ def enableProguardInReleaseBuilds = true
  * this variant is about 6MiB larger per architecture than default.
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
+def isBundleBuild = gradle.startParameter.taskNames.any {
+    it.toLowerCase().contains("bundle")
+}
 
 def keystoreProperties = new Properties()
 def keystorePropertiesFile = rootProject.file("key.properties")
@@ -109,19 +112,20 @@ android {
         applicationId "com.thetabeam.shopiva"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 46
-        versionName "1.9.0"
+        versionCode 49
+        versionName "1.9.2"
         manifestPlaceholders = [MAPS_API_KEY: localProperties.getProperty("MAPS_API_KEY", "")]
     }
 
-    // Per-ABI APKs instead of one fat APK that embeds every .so twice.
-    // Keep both ABIs listed in gradle.properties; each output is ~half the universal size.
+    // Keep APKs split per ABI, but use one universal output for Android App Bundles.
     splits {
         abi {
             reset()
-            enable true
+            enable !isBundleBuild
             universalApk false
-            include "armeabi-v7a", "arm64-v8a"
+            if (!isBundleBuild) {
+                include "armeabi-v7a", "arm64-v8a"
+            }
         }
     }
 
@@ -166,7 +170,7 @@ android.applicationVariants.configureEach { variant ->
         def abiName = output.getFilter(com.android.build.OutputFile.ABI)
         if (abiName != null) {
             output.versionCodeOverride =
-                defaultConfig.versionCode * 10 + project.ext.abiCodes.get(abiName, 0)
+                android.defaultConfig.versionCode * 10 + project.ext.abiCodes.get(abiName, 0)
         }
     }
 }
