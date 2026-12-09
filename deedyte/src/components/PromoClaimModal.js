@@ -82,10 +82,6 @@ export default function PromoClaimModal({ visible, offer, onClaim, onDismiss }) 
           >
             <Text style={styles.claimText}>Claim Now</Text>
           </Pressable>
-
-          <View style={styles.disclaimer}>
-            <Text style={styles.disclaimerText}>{copy.disclaimer}</Text>
-          </View>
         </View>
       </View>
     </Modal>
@@ -99,9 +95,7 @@ function buildPromoCopy(offer) {
   if (!offer?.enabled) return null;
   const discountAmount = Math.max(0, Number(offer.discountAmount) || 0);
   const discountPct = Math.max(0, Number(offer.discountPercentage) || 0);
-  const promoMin = Math.max(0, Number(offer.minimumOrderAmount) || 0);
   const freeEnabled = Boolean(offer.freeShippingEnabled);
-  const freeMin = Math.max(0, Number(offer.freeShippingMinimumOrderAmount) || 0);
   const freeCap = Math.max(0, Number(offer.freeShippingMaximumSubsidy) || 0);
   const type = String(offer.type || '').toUpperCase();
 
@@ -120,13 +114,6 @@ function buildPromoCopy(offer) {
   }
   if (!lines.length) return null;
 
-  const mins = [promoMin, freeEnabled ? freeMin : 0].filter((n) => n > 0);
-  const threshold = mins.length ? Math.min(...mins) : 0;
-  const disclaimer =
-    threshold > 0
-      ? `Applies to orders from ${formatNaira(threshold)}. Escrow fees still apply.`
-      : 'Limited-time DeeDyte platform offer. Escrow fees still apply.';
-
   return {
     headline: freeEnabled && (discountAmount > 0 || discountPct > 0)
       ? 'Discount + free shipping'
@@ -134,7 +121,6 @@ function buildPromoCopy(offer) {
         ? 'Free shipping for you'
         : 'A discount for you',
     lines,
-    disclaimer,
   };
 }
 
@@ -281,18 +267,5 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 18,
     fontWeight: '800',
-  },
-  disclaimer: {
-    marginTop: 14,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-  },
-  disclaimerText: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: 12,
-    fontWeight: '500',
-    textAlign: 'center',
   },
 });

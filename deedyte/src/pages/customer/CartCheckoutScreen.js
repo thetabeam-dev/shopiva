@@ -548,6 +548,7 @@ export default function CartCheckoutScreen({ navigation }) {
   const [promoDiscount, setPromoDiscount] = useState(0);
   const [promoName, setPromoName] = useState('');
   const [promoMinOrder, setPromoMinOrder] = useState(0);
+  const [promoDisclaimer, setPromoDisclaimer] = useState('');
   const [shippingSubsidy, setShippingSubsidy] = useState(0);
   const listedShipping =
     isChatInvoice && Number.isFinite(invoiceShippingFee) && invoiceShippingFee >= 0
@@ -586,6 +587,7 @@ export default function CartCheckoutScreen({ navigation }) {
       setPromoDiscount(0);
       setPromoName('');
       setPromoMinOrder(0);
+      setPromoDisclaimer('');
       setShippingSubsidy(0);
       return undefined;
     }
@@ -597,12 +599,27 @@ export default function CartCheckoutScreen({ navigation }) {
         setPromoName(String(promo.name || '').trim());
         setPromoMinOrder(Math.max(0, Number(promo.minimumOrderAmount) || 0));
         setShippingSubsidy(Math.max(0, Number(promo.shippingSubsidy) || 0));
+        if (promo.enabled || promo.freeShippingEnabled) {
+          const mins = [
+            promo.enabled ? promo.minimumOrderAmount : 0,
+            promo.freeShippingEnabled ? promo.freeShippingMinimumOrderAmount : 0,
+          ].filter((n) => n > 0);
+          const threshold = mins.length ? Math.min(...mins) : 0;
+          setPromoDisclaimer(
+            threshold > 0
+              ? `Promo applies to orders from ${formatNaira(threshold)}. Escrow fees still apply.`
+              : 'Limited-time DeeDyte platform offer. Escrow fees still apply.',
+          );
+        } else {
+          setPromoDisclaimer('');
+        }
       })
       .catch(() => {
         if (!cancelled) {
           setPromoDiscount(0);
           setPromoName('');
           setPromoMinOrder(0);
+          setPromoDisclaimer('');
           setShippingSubsidy(0);
         }
       });
@@ -1390,6 +1407,9 @@ export default function CartCheckoutScreen({ navigation }) {
                       {walletBalance == null ? '…' : formatNaira(walletBalance)}
                     </Text>
                   </View>
+                  {promoDisclaimer ? (
+                    <Text style={styles.orderModalPromoDisclaimer}>{promoDisclaimer}</Text>
+                  ) : null}
                 </View>
               </ScrollView>
               <Pressable
@@ -2018,6 +2038,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: '#00926E',
+  },
+  orderModalPromoDisclaimer: {
+    marginTop: 10,
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#6B7280',
   },
   orderModalTotalValue: {
     fontSize: 15,

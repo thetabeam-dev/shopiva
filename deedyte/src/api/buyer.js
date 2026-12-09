@@ -118,6 +118,8 @@ export async function fetchPromotion(subtotalNaira, shippingNaira = 0) {
     customerShippingFee: Math.max(0, Number(free.customerShippingFee) || (originalShippingFee - shippingSubsidy)),
     originalShippingFee,
     freeShippingEligible: Boolean(free.eligible),
+    freeShippingEnabled: Boolean(free.enabled),
+    freeShippingMinimumOrderAmount: Math.max(0, Number(free.minimumOrderAmount) || 0),
   };
 }
 
