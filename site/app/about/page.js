@@ -260,9 +260,9 @@ export default function Dashboard() {
         <div className="hero-left">
           <div className="hero-info">
             <h1 className="page-h1 page-h1--hero">Making Commerce Safe For Everyone</h1>
-            <p style={{ color: "#fff", fontSize: "1.1rem", fontWeight: 600, margin: "12px 0 0" }}>
+            {/* <p style={{ color: "#fff", fontSize: "1.1rem", fontWeight: 600, margin: "12px 0 0" }}>
               Delivery straight to your doorstep — within minutes.
-            </p>
+            </p> */}
 
             <div>
               <p className="theme">
