@@ -18,7 +18,7 @@ WHATSAPP_WEBHOOK_VERIFY_TOKEN=
 
 `WHATSAPP_TEMPLATE_NAME` must be an approved Meta template with one text parameter in the body. Parameter 1 is the vendor's first name. The approved template must include the campaign copy and a clear opt-out instruction. Use the matching template language code. The Graph API version must be supported by the connected Meta app.
 
-Configure the Meta webhook callback as `https://<api-host>/webhooks/whatsapp`, subscribe to message events, and use the configured verify token. The webhook validates `X-Hub-Signature-256` with `WHATSAPP_APP_SECRET` and marks a matching account opted out when it receives `STOP`, `UNSUBSCRIBE`, `CANCEL`, `END`, or `QUIT`.
+Configure the Meta webhook callback as `https://<api-host>/wa-webhook` (production: `https://shopiva-1.onrender.com/wa-webhook`; `/webhooks/whatsapp` also works), subscribe to message events, and use the configured verify token. The webhook validates `X-Hub-Signature-256` with `WHATSAPP_APP_SECRET` and marks a matching account opted out when it receives `STOP`, `UNSUBSCRIBE`, `CANCEL`, `END`, or `QUIT`.
 
 ## Consent and recipients
 

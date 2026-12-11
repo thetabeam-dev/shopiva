@@ -66,9 +66,9 @@ app.post(
 );
 
 
-app.get("/webhooks/whatsapp", WhatsAppWebhookVerificationController);
+app.get(["/webhooks/whatsapp", "/wa-webhook"], WhatsAppWebhookVerificationController);
 app.post(
-  "/webhooks/whatsapp",
+  ["/webhooks/whatsapp", "/wa-webhook"],
   express.raw({ type: "application/json" }),
   WhatsAppWebhookController,
 );
