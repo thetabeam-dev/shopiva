@@ -1,4 +1,4 @@
-import AboutPage from "./about/page";
+import HomeLanding from "../components/marketing/HomeLanding";
 import { APP_STORE_URL, PLAY_STORE_URL } from "../lib/siteNavigation";
 
 export const metadata = {
@@ -12,7 +12,7 @@ export const metadata = {
 
 /**
  * Server-rendered homepage so Google indexes both store links.
- * Interactive marketing content stays in the client About page.
+ * Interactive marketing content stays in the client landing component.
  */
 export default function HomePage() {
   return (
@@ -54,7 +54,7 @@ export default function HomePage() {
           Download on the App Store
         </a>
       </nav>
-      <AboutPage />
+      <HomeLanding />
     </>
   );
 }

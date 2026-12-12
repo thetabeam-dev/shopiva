@@ -50,7 +50,6 @@ const PUBLIC_INFO_PATHS = [
   "/",
   "/privacy-policy",
   "/terms-of-use",
-  "/about",
   "/legal",
   "/contact",
   "/blogs",

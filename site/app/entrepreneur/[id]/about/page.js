@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** @deprecated Use global `/about` */
+/** @deprecated About lives on the homepage. */
 export default function AboutRedirect() {
-  redirect("/about");
+  redirect("/");
 }

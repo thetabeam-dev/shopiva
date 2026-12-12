@@ -222,7 +222,7 @@ export default function EntrepreneurFreeLayout({ children }) {
   const normalizedPath = (pathname || "").replace(/\/+$/, "") || "/";
   const isPublicInfoPage =
     normalizedPath === "/" ||
-    ["/privacy-policy", "/terms-of-use", "/about", "/legal", "/contact", "/how-it-works", "/blogs"].some(
+    ["/privacy-policy", "/terms-of-use", "/legal", "/contact", "/how-it-works", "/blogs"].some(
       (path) => normalizedPath === path || normalizedPath.startsWith(`${path}/`),
     );
 
