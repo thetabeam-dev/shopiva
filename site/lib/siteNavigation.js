@@ -34,8 +34,8 @@ export const SOCIAL_PROFILE_URLS = [
   "https://whatsapp.com/channel/0029VacobY6LY6d7M19cx90O",
   "https://www.tiktok.com/@deedyte_app",
   "https://www.linkedin.com/company/146975472/",
-  APP_STORE_URL,
   PLAY_STORE_URL,
+  APP_STORE_URL,
 ];
 
 export const ORGANIZATION_LOGO =

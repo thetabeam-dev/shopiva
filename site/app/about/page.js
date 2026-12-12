@@ -266,7 +266,7 @@ export default function Dashboard() {
 
             <div>
               <p className="theme">
-              DeeDyte is your trusted online marketplace! Discover products from different vendors, connect with sellers, and shop with confidence. With escrow payment protection and dispute resolution, we make buying and selling online safer, easier, and more reliable for everyone.
+              DeeDyte is your trusted online marketplace on Android and iOS. Discover products from different vendors, connect with sellers, and shop with confidence. With escrow payment protection and dispute resolution, we make buying and selling online safer, easier, and more reliable for everyone. Download DeeDyte on Google Play or the App Store.
               </p>
 
               {/* Order Button */}
@@ -281,21 +281,8 @@ export default function Dashboard() {
                 </button>
               </div>
 
-              {/* Download Buttons */}
+              {/* Download Buttons — Play Store first so crawlers see Android clearly */}
               <div className="download_btn">
-                <a
-                  href={APP_STORE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <img
-                    src={APP_STORE_LINKS.ios}
-                    width={32}
-                    height={32}
-                    alt="Download DeeDyte on the App Store"
-                  />
-                  <b>App Store</b>
-                </a>
                 <a
                   href={PLAY_STORE_URL}
                   target="_blank"
@@ -305,9 +292,22 @@ export default function Dashboard() {
                     src={APP_STORE_LINKS.android}
                     width={32}
                     height={32}
-                    alt="Download DeeDyte on Google Play"
+                    alt="Get DeeDyte on Google Play for Android"
                   />
-                  <b>Play Store</b>
+                  <b>Google Play</b>
+                </a>
+                <a
+                  href={APP_STORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <img
+                    src={APP_STORE_LINKS.ios}
+                    width={32}
+                    height={32}
+                    alt="Download DeeDyte on the App Store for iOS"
+                  />
+                  <b>App Store</b>
                 </a>
               </div>
             </div>

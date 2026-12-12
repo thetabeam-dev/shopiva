@@ -1,12 +1,11 @@
-// components/StructuredData.js
-"use client"
-// import Script from 'next/script';
+/** Server-rendered JSON-LD for search engines and AI Overviews. */
 export default function StructuredData({ data }) {
-    return (
-        <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }}
-        // strategy="beforeInteractive"
-        />
-    );
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{
+        __html: JSON.stringify(data).replace(/</g, "\\u003c"),
+      }}
+    />
+  );
 }

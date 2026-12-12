@@ -130,22 +130,22 @@ export default function DownloadAppGate({
           }}
         >
           <a
-            href={APP_STORE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={buttonStyle}
-          >
-            <img src="/svgs/app_store.svg" alt="" style={{ height: 32, width: 32 }} />
-            <b>App Store</b>
-          </a>
-          <a
             href={playStoreUrl}
             target="_blank"
             rel="noopener noreferrer"
             style={buttonStyle}
           >
-            <img src="/svgs/play_store.svg" alt="" style={{ height: 32, width: 32 }} />
-            <b>Play Store</b>
+            <img src="/svgs/play_store.svg" alt="Get DeeDyte on Google Play for Android" style={{ height: 32, width: 32 }} />
+            <b>Google Play</b>
+          </a>
+          <a
+            href={APP_STORE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={buttonStyle}
+          >
+            <img src="/svgs/app_store.svg" alt="Download DeeDyte on the App Store for iOS" style={{ height: 32, width: 32 }} />
+            <b>App Store</b>
           </a>
           {onClose ? (
             <button

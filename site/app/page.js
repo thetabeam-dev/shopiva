@@ -1,4 +1,60 @@
-"use client";
+import AboutPage from "./about/page";
+import { APP_STORE_URL, PLAY_STORE_URL } from "../lib/siteNavigation";
 
-/** Temporarily serve the about/marketing page at `/` so Google sitelinks prefer legal docs over category listings. */
-export { default } from "./about/page";
+export const metadata = {
+  title: "DeeDyte | Making Commerce Safe For Everyone",
+  description:
+    "DeeDyte is a Nigerian e-commerce app for safer buying and selling. Download DeeDyte on Google Play for Android and on the App Store for iOS.",
+  alternates: {
+    canonical: "https://www.deedyte.com/",
+  },
+};
+
+/**
+ * Server-rendered homepage so Google indexes both store links.
+ * Interactive marketing content stays in the client About page.
+ */
+export default function HomePage() {
+  return (
+    <>
+      <nav
+        aria-label="Download DeeDyte for Android and iOS"
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 12,
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "10px 16px",
+          background: "#F3FAF7",
+          borderBottom: "1px solid #D7EDE5",
+          fontSize: 14,
+        }}
+      >
+        <span style={{ color: "#111", fontWeight: 600 }}>
+          DeeDyte for Android and iOS:
+        </span>
+        <a
+          href={PLAY_STORE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ color: "#00926E", fontWeight: 700 }}
+        >
+          Get it on Google Play
+        </a>
+        <span aria-hidden="true" style={{ color: "#9CA3AF" }}>
+          ·
+        </span>
+        <a
+          href={APP_STORE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ color: "#00926E", fontWeight: 700 }}
+        >
+          Download on the App Store
+        </a>
+      </nav>
+      <AboutPage />
+    </>
+  );
+}

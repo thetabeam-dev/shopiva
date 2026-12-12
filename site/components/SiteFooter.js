@@ -34,13 +34,13 @@ export default function SiteFooter() {
           <h6 className="footer-heading">Get the app</h6>
           <ul className="footer-links">
             <li className="footer-link">
-              <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#fff" }}>
-                App Store
+              <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#fff" }}>
+                Google Play (Android)
               </a>
             </li>
             <li className="footer-link">
-              <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#fff" }}>
-                Google Play
+              <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#fff" }}>
+                App Store (iOS)
               </a>
             </li>
           </ul>
