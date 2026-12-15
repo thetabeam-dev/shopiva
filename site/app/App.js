@@ -50,6 +50,7 @@ const PUBLIC_INFO_PATHS = [
   "/",
   "/privacy-policy",
   "/terms-of-use",
+  "/about",
   "/legal",
   "/contact",
   "/blogs",
@@ -154,6 +155,11 @@ export default function App({ session, children }) {
   );
 }
 
+function isWhatsAppIntegrationPage(pathname) {
+  const path = ((pathname || "").split("?")[0].replace(/\/+$/, "") || "/");
+  return path === "/whatsapp" || path.startsWith("/whatsapp/");
+}
+
 function AppShell({ session, pathname, children }) {
 
   // One authoritative shell for shared legal/company pages
@@ -163,6 +169,15 @@ function AppShell({ session, pathname, children }) {
         <Provider store={store}>
           <EntrepreneurFreeLayout>{children}</EntrepreneurFreeLayout>
         </Provider>
+      </SessionProvider>
+    );
+  }
+
+  // Meta Embedded Signup handoff pages: no marketplace chrome.
+  if (isWhatsAppIntegrationPage(pathname)) {
+    return (
+      <SessionProvider session={session}>
+        <Provider store={store}>{children}</Provider>
       </SessionProvider>
     );
   }

@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "test:merchant": "node --test lib/integrations/google-merchant/__tests__/*.test.mjs",
+    "test:whatsapp": "node --test lib/integrations/whatsapp/__tests__/*.test.mjs",
     "upload:merchant": "node scripts/upload-google-merchant-products.mjs"
   },
   "dependencies": {

@@ -68,13 +68,13 @@ export default function HowItWorksPage() {
         </p>
         <ul>
           <li>
-            <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer">
-              Get DeeDyte on Google Play (Android)
+            <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer">
+              Download on the App Store
             </a>
           </li>
           <li>
-            <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer">
-              Download DeeDyte on the App Store (iOS)
+            <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer">
+              Get it on Google Play
             </a>
           </li>
         </ul>

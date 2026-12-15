@@ -135,6 +135,7 @@ const NAV_ITEMS = {
       // { link: "settings/delivery", label: "Delivery setup" },
       // { link: "settings/inventory", label: "Inventory setup" },
       { link: "settings/payout", label: "Payout setup" },
+      { link: "settings/integrations/whatsapp", label: "WhatsApp Business" },
       // { link: "settings/shop-details", label: "Shop Details" },
       // { link: "settings/locations", label: "Locations" },
       // { link: "settings/social-accounts", label: "Social Accounts" },

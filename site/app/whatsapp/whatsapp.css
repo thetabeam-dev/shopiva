@@ -1,0 +1,152 @@
+.wa-connect-shell {
+  min-height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 40px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+  background:
+    radial-gradient(900px 420px at 10% -10%, rgba(0, 146, 110, 0.16), transparent 55%),
+    linear-gradient(180deg, #f7fcfa 0%, #eef8f3 100%);
+  color: #00351c;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.wa-connect-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wa-connect-logo {
+  border-radius: 12px;
+}
+
+.wa-connect-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.wa-connect-sub {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(0, 53, 28, 0.65);
+}
+
+.wa-connect-card {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(0, 146, 110, 0.12);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 20px 60px -40px rgba(0, 53, 28, 0.45);
+}
+
+.wa-connect-card h1 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 650;
+}
+
+.wa-connect-card p {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(0, 53, 28, 0.75);
+}
+
+.wa-connect-vendor {
+  color: #00926e !important;
+  font-weight: 600;
+}
+
+.wa-connect-status {
+  color: #005741 !important;
+  font-weight: 500;
+}
+
+.wa-connect-error {
+  color: #b42318 !important;
+  font-weight: 500;
+}
+
+.wa-connect-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.wa-connect-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 10px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 146, 110, 0.35);
+  color: #005741 !important;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  background: #fff;
+}
+
+.wa-connect-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin-top: 8px;
+  background: #00926e;
+  color: #fff !important;
+  border: none;
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.wa-connect-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wa-connect-btn:hover:not(:disabled) {
+  background: #005741;
+}
+
+.wa-connect-hint {
+  margin-top: 10px !important;
+  font-size: 12px !important;
+  color: rgba(0, 53, 28, 0.55) !important;
+}
+
+.wa-success-dl {
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid rgba(0, 146, 110, 0.12);
+  border-radius: 12px;
+}
+
+.wa-success-dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.wa-success-dl dt {
+  color: rgba(0, 53, 28, 0.55);
+}
+
+.wa-success-dl dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}

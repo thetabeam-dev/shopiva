@@ -26,7 +26,7 @@ export async function generateMetadata() {
   const title =
     "DeeDyte | Making Commerce Safe For Everyone";
   const description =
-    "DeeDyte is a Nigerian e-commerce marketplace and shopping app available on Google Play (Android) and the App Store (iOS). Buy and sell with escrow protection and dispute resolution.";
+    "DeeDyte is revolutionising e-commerce in Nigeria by making buying and selling safe for everyone. Discover products, connect with trusted vendors, and enjoy a more secure shopping experience.";
 
   return {
     metadataBase: new URL("https://www.deedyte.com"),
@@ -56,10 +56,6 @@ export async function generateMetadata() {
       description,
       images: [imageUrl],
     },
-    other: {
-      "apple-itunes-app": "app-id=6792328397",
-      "google-play-app": "app-id=com.thetabeam.shopiva",
-    },
   };
 }
 
@@ -70,14 +66,6 @@ export default async function RootLayout({ children }) {
     <html lang="en">
       <head>
         <meta name="theme-color" content="#fff" />
-        <link
-          rel="alternate"
-          href="android-app://com.thetabeam.shopiva"
-        />
-        <link
-          rel="alternate"
-          href="ios-app://6792328397"
-        />
 
         <link
           rel="stylesheet"

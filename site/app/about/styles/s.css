@@ -126,6 +126,7 @@
 
     .header-auth {
         margin: 0 25px 0 0;
+        display: none; /* Start Selling lives in the mobile menu below 480px */
     }
 
     .customer-free-layout {

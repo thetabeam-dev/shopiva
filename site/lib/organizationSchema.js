@@ -2,15 +2,16 @@ import {
   APP_STORE_URL,
   ORGANIZATION_LOGO,
   PLAY_STORE_URL,
-  PRIMARY_SITELINKS,
   SITE_ORIGIN,
   SOCIAL_PROFILE_URLS,
   absoluteUrl,
+  sitelinkSections,
 } from "./siteNavigation";
 
 export async function buildSearchAppearanceSchema() {
   const organizationId = `${SITE_ORIGIN}/#organization`;
   const websiteId = `${SITE_ORIGIN}/#website`;
+  const sitelinks = sitelinkSections();
 
   const organization = {
     "@type": "OnlineStore",
@@ -32,12 +33,12 @@ export async function buildSearchAppearanceSchema() {
       name: "Akpulu Fabian",
       jobTitle: "Chief Executive Officer",
     },
-    foundingDate: "October 1, 2026",
+    foundingDate: "2026",
     legalName: "THETABEAM",
     telephone: "+2349125636960",
     image: ORGANIZATION_LOGO,
     description:
-      "DeeDyte is a Nigerian online marketplace and shopping app for Android and iOS, designed to make buying and selling safe for everyone with escrow protection and dispute resolution.",
+      "DeeDyte is a Nigerian online marketplace designed to make buying and selling safer, more secure, and more trustworthy for everyone.",
     email: "admin@deedyte.com",
     areaServed: {
       "@type": "Country",
@@ -58,49 +59,41 @@ export async function buildSearchAppearanceSchema() {
     sameAs: SOCIAL_PROFILE_URLS,
   };
 
-  // List Android first so crawlers do not treat DeeDyte as iOS-only.
-  const softwareApplications = [
-    {
-      "@type": "SoftwareApplication",
-      name: "DeeDyte for Android",
-      alternateName: "DeeDyte",
-      operatingSystem: "Android",
-      applicationCategory: "ShoppingApplication",
-      applicationSubCategory: "Marketplace",
-      url: PLAY_STORE_URL,
-      installUrl: PLAY_STORE_URL,
-      downloadUrl: PLAY_STORE_URL,
-      sameAs: [PLAY_STORE_URL],
-      description:
-        "Download DeeDyte on Google Play for Android. Shop From Nigerian vendors with escrow-protected payments.",
-      publisher: { "@id": organizationId },
-      offers: {
-        "@type": "Offer",
-        price: 0,
-        priceCurrency: "NGN",
+  // Google SoftwareApplication rich results require offers + aggregateRating|review.
+  // Only emit app nodes when we have a real marketplace rating.
+  const softwareApplications = 
+    [
+      {
+        "@type": "SoftwareApplication",
+        name: "DeeDyte",
+        operatingSystem: "iOS",
+        applicationCategory: "ShoppingApplication",
+        url: APP_STORE_URL,
+        installUrl: APP_STORE_URL,
+        downloadUrl: APP_STORE_URL,
+        publisher: { "@id": organizationId },
+        offers: {
+          "@type": "Offer",
+          price: 0,
+          priceCurrency: "NGN",
+        }
       },
-    },
-    {
-      "@type": "SoftwareApplication",
-      name: "DeeDyte for iOS",
-      alternateName: "DeeDyte",
-      operatingSystem: "iOS",
-      applicationCategory: "ShoppingApplication",
-      applicationSubCategory: "Marketplace",
-      url: APP_STORE_URL,
-      installUrl: APP_STORE_URL,
-      downloadUrl: APP_STORE_URL,
-      sameAs: [APP_STORE_URL],
-      description:
-        "Download DeeDyte on the App Store for iPhone and iPad. Shop From Nigerian vendors with escrow-protected payments.",
-      publisher: { "@id": organizationId },
-      offers: {
-        "@type": "Offer",
-        price: 0,
-        priceCurrency: "NGN",
+      {
+        "@type": "SoftwareApplication",
+        name: "DeeDyte",
+        operatingSystem: "ANDROID",
+        applicationCategory: "ShoppingApplication",
+        url: PLAY_STORE_URL,
+        installUrl: PLAY_STORE_URL,
+        downloadUrl: PLAY_STORE_URL,
+        publisher: { "@id": organizationId },
+        offers: {
+          "@type": "Offer",
+          price: 0,
+          priceCurrency: "NGN",
+        }
       },
-    },
-  ];
+    ];
 
   return {
     "@context": "https://schema.org",
@@ -115,7 +108,7 @@ export async function buildSearchAppearanceSchema() {
         inLanguage: "en-NG",
         description:
           "Making Commerce Safe For Everyone",
-        hasPart: PRIMARY_SITELINKS.map((link, index) => ({
+        hasPart: sitelinks.map((link, index) => ({
           "@type": "WebPage",
           "@id": `${absoluteUrl(link.path)}#webpage`,
           name: link.title,
@@ -124,7 +117,7 @@ export async function buildSearchAppearanceSchema() {
           isPartOf: { "@id": websiteId },
         })),
       },
-      ...PRIMARY_SITELINKS.map((link) => ({
+      ...sitelinks.map((link) => ({
         "@type": "SiteNavigationElement",
         name: link.title,
         url: absoluteUrl(link.path),

@@ -13,7 +13,6 @@ import {
 } from "@/lib/storefrontCategories";
 import CustomerHeader from "@/components/customers/Header";
 import CustomerHeaderHead from "@/components/customers/HeaderHead";
-import HeaderCategories from "@/components/customers/HeaderCategories";
 import CustomerHome from "@/components/customers/Home";
 import ProcessLoader from "@/components/ProcessLoader";
 import "@/app/styles/xxl.css";
@@ -76,6 +75,7 @@ export async function generateMetadata({ params }) {
       title: `${category.title} | DeeDyte Nigeria`,
       description: `Shop ${category.title} from nearby vendors on DeeDyte with buyer protection.`,
       alternates: { canonical: `https://www.deedyte.com/${encodeURIComponent(category.key)}` },
+      robots: { index: false, follow: false },
     };
   }
 
@@ -173,7 +173,6 @@ export default async function ProductPage({ params }) {
         <div className="buyer-head">
           <CustomerHeaderHead />
           <CustomerHeader />
-          <HeaderCategories />
         </div>
         <CustomerHome categoryKey={category.key} categoryTitle={category.title} />
       </>

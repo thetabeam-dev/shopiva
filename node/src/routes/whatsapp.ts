@@ -1,0 +1,43 @@
+import express from "express";
+import { optionalVerifyToken, verifyToken } from "../middleware/auth.js";
+import {
+  CreateWhatsAppConnectTicketController,
+  DisconnectWhatsAppController,
+  EmbeddedSignupController,
+  ValidateWhatsAppConnectTicketController,
+  WhatsAppStatusController,
+} from "../controllers/whatsappConnect.js";
+
+export const WhatsAppConnectRouter = express.Router();
+
+/** Authenticated vendor mints a single-use ticket (mobile or web dashboard). */
+WhatsAppConnectRouter.post(
+  "/api/whatsapp/connect-ticket",
+  verifyToken,
+  CreateWhatsAppConnectTicketController,
+);
+
+/** Public ticket validation for the browser connect page (no vendor id from client). */
+WhatsAppConnectRouter.post(
+  "/api/whatsapp/validate-ticket",
+  ValidateWhatsAppConnectTicketController,
+);
+
+/** Submit Meta Embedded Signup authorization result. */
+WhatsAppConnectRouter.post(
+  "/api/whatsapp/embedded-signup",
+  EmbeddedSignupController,
+);
+
+/** Status: cookie auth for dashboard, or ticket/connectionId for handoff pages. */
+WhatsAppConnectRouter.get(
+  "/api/whatsapp/status",
+  optionalVerifyToken,
+  WhatsAppStatusController,
+);
+
+WhatsAppConnectRouter.post(
+  "/api/whatsapp/disconnect",
+  verifyToken,
+  DisconnectWhatsAppController,
+);

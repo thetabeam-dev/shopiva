@@ -1,0 +1,22 @@
+@media (max-width: 480px) {
+  .wa-settings-page {
+    padding: 12px;
+  }
+
+  .wa-settings-header h5 {
+    font-size: 20px;
+  }
+
+  .wa-settings-card {
+    padding: 14px;
+  }
+
+  .wa-settings-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .wa-btn-primary,
+  .wa-btn-danger {
+    width: 100%;
+  }
+}

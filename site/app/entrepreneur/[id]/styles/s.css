@@ -117,6 +117,10 @@
         align-items: center;
         justify-content: space-between;
     }
+
+    .header-auth{
+        display: none; /* Start Selling is in the mobile menu below 480px */
+    }
     
     
     main{

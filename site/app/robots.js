@@ -11,6 +11,8 @@ export default function robots() {
         "/account/",
         "/user-profile",
         "/entrepreneur/",
+        "/whatsapp/",
+        "/dashboard/",
         "/store/cart",
         "/store/checkouts",
         "/store/orders",

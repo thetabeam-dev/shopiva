@@ -8,6 +8,7 @@
  */
 
 import React from "react";
+import "./style.css";
 
 // ============================================================================
 // MENU FLOATER COMPONENT
@@ -68,11 +69,10 @@ export default function MenuComp({ updateClickOpt, logged_in }) {
           <li onClick={handlePricingClick}>Pricing</li>
         </ul>
 
-        {/* Login Button (shown only when logged in) */}
         <div>
-          {logged_in && (
-            <button onClick={handleLoginClick}>Log in</button>
-          )}
+          <button type="button" onClick={handleLoginClick}>
+            {logged_in ? "Continue Selling" : "Start Selling"}
+          </button>
         </div>
       </div>
     </div>

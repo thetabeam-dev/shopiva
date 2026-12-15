@@ -222,7 +222,7 @@ export default function EntrepreneurFreeLayout({ children }) {
   const normalizedPath = (pathname || "").replace(/\/+$/, "") || "/";
   const isPublicInfoPage =
     normalizedPath === "/" ||
-    ["/privacy-policy", "/terms-of-use", "/legal", "/contact", "/how-it-works", "/blogs"].some(
+    ["/privacy-policy", "/terms-of-use", "/about", "/legal", "/contact", "/how-it-works", "/blogs"].some(
       (path) => normalizedPath === path || normalizedPath.startsWith(`${path}/`),
     );
 
@@ -435,8 +435,8 @@ export default function EntrepreneurFreeLayout({ children }) {
         {/* Desktop Navigation */}
         {screenWidth > DESKTOP_NAV_BREAKPOINT && renderDesktopNav()}
 
-        {/* Auth Buttons */}
-        <section>
+        {/* Auth Buttons — hidden on small screens via CSS; mobile menu has Start Selling */}
+        <section className="header-auth">
           <ul style={{
              background: "transparent"
           }}>
@@ -444,7 +444,6 @@ export default function EntrepreneurFreeLayout({ children }) {
               <li onClick={() => { window.location.href = "/auth/login?role=entrepreneur"; }}>Continue Selling</li>
             )}
             <li onClick={() => { window.location.href = "/auth/login?role=entrepreneur"; }}>Start Selling</li>
-            {/* <li onClick={() => { window.location.href = "/auth/login?role=entrepreneur"; }}>Start Free Trial</li> */}
           </ul>
         </section>
 
