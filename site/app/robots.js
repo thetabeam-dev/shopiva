@@ -4,7 +4,7 @@ export default function robots() {
   return {
     rules: {
       userAgent: "*",
-      allow: "/",
+      allow: ["/", "/account/delete"],
       disallow: [
         "/api/",
         "/auth/",

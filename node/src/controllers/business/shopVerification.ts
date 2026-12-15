@@ -1,10 +1,10 @@
 import type { Request, Response } from "express";
-import { v2 as cloudinary } from "cloudinary";
 import multer from "multer";
 import type { AuthRequest } from "../../middleware/auth.js";
 import type { ShopDocument } from "../../types/business.js";
 import { GetShopService, UpdateShopService } from "../../services/business/shop.js";
 import { shopRowToUpdatePayload } from "../../utils/shopRowToUpdatePayload.js";
+import { uploadMediaFile } from "../../media/storage.js";
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const ALLOWED_MIMES = new Set([
@@ -111,16 +111,6 @@ export async function UploadShopVerificationDocumentController(req: Request, res
       return;
     }
 
-    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-    const apiKey = process.env.CLOUDINARY_API_KEY;
-    const apiSecret = process.env.CLOUDINARY_API_SECRET;
-    if (!cloudName || !apiKey || !apiSecret) {
-      res.status(503).json({
-        error: "Uploads require CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.",
-      });
-      return;
-    }
-
     const file = (req as ReqWithFile).file;
     if (!file?.buffer?.length) {
       res.status(400).json({ error: "Missing file." });
@@ -140,21 +130,15 @@ export async function UploadShopVerificationDocumentController(req: Request, res
       return;
     }
 
-    cloudinary.config({
-      cloud_name: cloudName,
-      api_key: apiKey,
-      api_secret: apiSecret,
-    });
-
-    const b64 = file.buffer.toString("base64");
-    const dataUri = `data:${mime};base64,${b64}`;
-    const uploaded = await cloudinary.uploader.upload(dataUri, {
+    const uploaded = await uploadMediaFile({
+      buffer: file.buffer,
+      mime,
       folder: "deedyte/verification",
-      resource_type: "auto",
+      originalName: file.originalname,
     });
 
     res.status(200).json({
-      url: uploaded.secure_url,
+      url: uploaded.url,
       publicId: uploaded.public_id,
     });
   } catch (err) {

@@ -38,7 +38,7 @@ import connect_svg from "../../svgs/target-audience-svgrepo-com.svg";
 import Solution from "../../components/floaters.js/Solution";
 import Resources from "../../components/floaters.js/Resources";
 import MenuComp from "../../components/floaters.js/Menu";
-import { LEGAL_AND_DOC_LINKS } from "../../lib/siteNavigation";
+import { LEGAL_AND_DOC_LINKS, PRIMARY_SITELINKS } from "../../lib/siteNavigation";
 
 // ============================================================================
 // CONSTANTS
@@ -222,7 +222,18 @@ export default function EntrepreneurFreeLayout({ children }) {
   const normalizedPath = (pathname || "").replace(/\/+$/, "") || "/";
   const isPublicInfoPage =
     normalizedPath === "/" ||
-    ["/privacy-policy", "/terms-of-use", "/about", "/legal", "/contact", "/how-it-works", "/blogs"].some(
+    [
+      "/privacy-policy",
+      "/terms-of-use",
+      "/about",
+      "/legal",
+      "/contact",
+      "/how-it-works",
+      "/blogs",
+      "/download",
+      "/partner",
+      "/pricing",
+    ].some(
       (path) => normalizedPath === path || normalizedPath.startsWith(`${path}/`),
     );
 
@@ -296,13 +307,13 @@ export default function EntrepreneurFreeLayout({ children }) {
           objectFit: "cover",
           zIndex: "1000",
         }}
-        src="https://res.cloudinary.com/jh7nqlrd/video/upload/v1791224952/WhatsApp_Video_2026-10-05_at_19.11.49.mp4"
+        src="https://pub-202deb1e2b0548a1bcc1e3ff1928ef61.r2.dev/WhatsApp_Video_2026-10-05_at_19.11.49.mp4"
         autoPlay
         loop
         muted
         playsInline
       >
-        <source src="https://res.cloudinary.com/jh7nqlrd/video/upload/v1791224952/WhatsApp_Video_2026-10-05_at_19.11.49.mp4" type="video/mp4" />
+        <source src="https://pub-202deb1e2b0548a1bcc1e3ff1928ef61.r2.dev/WhatsApp_Video_2026-10-05_at_19.11.49.mp4" type="video/mp4" />
       </video>
 
       {/* Headline Overlay */}
@@ -492,17 +503,26 @@ export default function EntrepreneurFreeLayout({ children }) {
           </div>
 
           <div className="footer-column">
+            <h6 className="footer-heading">Explore</h6>
+            <ul className="footer-links">
+              {PRIMARY_SITELINKS.map((link) => (
+                <li className="footer-link" key={link.path}>
+                  <a href={link.path} style={{ color: "#fff" }}>
+                    {link.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="footer-column">
             <h6 className="footer-heading">Legal & docs</h6>
             <ul className="footer-links">
               {LEGAL_AND_DOC_LINKS.map((link) => (
-                <li
-                  className="footer-link"
-                  key={link.path}
-                  onClick={() => {
-                    window.location.href = link.path;
-                  }}
-                >
-                  {link.title}
+                <li className="footer-link" key={link.path}>
+                  <a href={link.path} style={{ color: "#fff" }}>
+                    {link.title}
+                  </a>
                 </li>
               ))}
             </ul>

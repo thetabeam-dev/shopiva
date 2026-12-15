@@ -5,6 +5,7 @@ import {
   APP_STORE_URL,
   LEGAL_AND_DOC_LINKS,
   PLAY_STORE_URL,
+  PRIMARY_SITELINKS,
 } from "../lib/siteNavigation";
 
 export default function SiteFooter() {
@@ -31,8 +32,26 @@ export default function SiteFooter() {
         </div>
 
         <div className="footer-column">
+          <h6 className="footer-heading">Explore</h6>
+          <ul className="footer-links">
+            {PRIMARY_SITELINKS.map((link) => (
+              <li className="footer-link" key={link.path}>
+                <a href={link.path} style={{ color: "#fff" }}>
+                  {link.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="footer-column">
           <h6 className="footer-heading">Get the app</h6>
           <ul className="footer-links">
+            <li className="footer-link">
+              <a href="/download" style={{ color: "#fff" }}>
+                Download DeeDyte
+              </a>
+            </li>
             <li className="footer-link">
               <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" style={{ color: "#fff" }}>
                 App Store
@@ -50,14 +69,10 @@ export default function SiteFooter() {
           <h6 className="footer-heading">Legal & docs</h6>
           <ul className="footer-links">
             {LEGAL_AND_DOC_LINKS.map((link) => (
-              <li
-                className="footer-link"
-                key={link.path}
-                onClick={() => {
-                  window.location.href = link.path;
-                }}
-              >
-                {link.title}
+              <li className="footer-link" key={link.path}>
+                <a href={link.path} style={{ color: "#fff" }}>
+                  {link.title}
+                </a>
               </li>
             ))}
           </ul>

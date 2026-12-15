@@ -255,7 +255,7 @@ export async function verifyShopBvn(shopId, bvnDigits) {
 }
 
 /**
- * Upload ID / CAC / proof-of-address file to Cloudinary via API (requires server env).
+ * Upload ID / CAC / proof-of-address file to R2 via API (requires server env).
  * POST /shop/:shopId/verification-upload (multipart field `file`)
  * @param {number | string} shopId
  * @param {{ uri: string; name: string; type: string }} file
@@ -291,7 +291,7 @@ export async function uploadProductImage(shopId, file, productId) {
 }
 
 /**
- * Upload a shop logo or banner. Deletes `previousUrl` on Cloudinary before storing the new file.
+ * Upload a shop logo or banner. Deletes `previousUrl` on R2 (or legacy Cloudinary) before storing the new file.
  * @param {number | string} shopId
  * @param {'logo' | 'banner'} kind
  * @param {{ uri: string; name: string; type: string }} file
@@ -310,7 +310,7 @@ export async function uploadShopMedia(shopId, kind, file, previousUrl) {
 }
 
 /**
- * Upload delivery proof image to Cloudinary via API.
+ * Upload delivery proof image to R2 via API.
  * POST /shop/delivery-evidence-upload (multipart field `file`)
  * @param {{ uri: string; name: string; type: string }} file
  * @returns {Promise<{ url: string; image?: { url: string; public_id?: string } }>}

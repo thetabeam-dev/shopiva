@@ -24,7 +24,11 @@
     "update:shops-half-anambra": "npx dotenv-cli -e ./.env -- npx --yes tsx src/database/update-half-shops-anambra.ts",
     "seed:cart-user": "npx dotenv-cli -e ./.env -- npx --yes tsx src/database/seed-cart-for-user.ts",
     "seed:disputes-shop": "npx dotenv-cli -e ./.env -- npx --yes tsx src/database/seed-disputes-for-shop.ts",
-    "seed:disputes-shop:local": "SEED_TARGET=local npx --yes tsx src/database/seed-disputes-for-shop.ts"
+    "seed:disputes-shop:local": "SEED_TARGET=local npx --yes tsx src/database/seed-disputes-for-shop.ts",
+    "media:dry-run": "npx dotenv-cli -e ./.env -o -- npx --yes tsx src/scripts/migrate-cloudinary-to-r2.ts --dry-run",
+    "media:migrate": "npx dotenv-cli -e ./.env -o -- npx --yes tsx src/scripts/migrate-cloudinary-to-r2.ts --migrate",
+    "media:verify": "npx dotenv-cli -e ./.env -o -- npx --yes tsx src/scripts/migrate-cloudinary-to-r2.ts --verify",
+    "media:update-db": "npx dotenv-cli -e ./.env -o -- npx --yes tsx src/scripts/migrate-cloudinary-to-r2.ts --update-database --mapping-approved"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
@@ -44,6 +48,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
     "@sentry/node": "^10.31.0",
     "@types/cors": "^2.8.19",
     "axios": "^1.20.0",

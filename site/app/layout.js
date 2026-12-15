@@ -24,9 +24,9 @@ import { buildSearchAppearanceSchema } from "../lib/organizationSchema";
 export async function generateMetadata() {
   const imageUrl = ORGANIZATION_LOGO;
   const title =
-    "DeeDyte | Making Commerce Safe For Everyone";
+    "DeeDyte — Making Commerce Safe For Everyone";
   const description =
-    "DeeDyte is revolutionising e-commerce in Nigeria by making buying and selling safe for everyone. Discover products, connect with trusted vendors, and enjoy a more secure shopping experience.";
+    "DeeDyte is a Nigerian marketplace for safer buying and selling. Escrow protection, vendor chat, and dispute tools. Available on Google Play and the App Store.";
 
   return {
     metadataBase: new URL("https://www.deedyte.com"),

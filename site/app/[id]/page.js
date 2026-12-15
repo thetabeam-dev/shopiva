@@ -25,11 +25,20 @@ const ProductDetail = nextDynamic(() => import("./product"), {
 /** JPEG 1200×630 so WhatsApp can preview the link. Facebook accepts WebP; WhatsApp does not. */
 function whatsappOgImage(url) {
   const raw = String(url ?? "").trim();
-  if (!raw.includes("/image/upload/")) return raw;
+  // Legacy Cloudinary delivery transforms only. R2 / Cloudflare Image Resizing can be added later.
+  if (!raw.includes("res.cloudinary.com") || !raw.includes("/image/upload/")) return raw;
   return raw.replace(
     "/image/upload/",
     "/image/upload/f_jpg,c_fill,w_1200,h_630,q_auto/",
   );
+}
+
+function isLikelyImageUrl(url) {
+  const raw = String(url ?? "").trim();
+  if (!raw) return false;
+  if (raw.includes("/image/upload/")) return true;
+  const ext = raw.split(".").pop()?.split("?")[0]?.toLowerCase();
+  return ["jpg", "jpeg", "png", "gif", "webp"].includes(ext || "");
 }
 
 async function readRouteParams(params) {
@@ -70,12 +79,25 @@ export async function generateMetadata({ params }) {
 
   if (!isProductIdParam(id)) {
     const category = await resolveCategory(id);
-    if (!category) return { title: "Category Not Found" };
+    if (!category) {
+      return {
+        title: "Category Not Found",
+        robots: {
+          index: false,
+          follow: false,
+          googleBot: { index: false, follow: false },
+        },
+      };
+    }
     return {
       title: `${category.title} | DeeDyte Nigeria`,
       description: `Shop ${category.title} from nearby vendors on DeeDyte with buyer protection.`,
       alternates: { canonical: `https://www.deedyte.com/${encodeURIComponent(category.key)}` },
-      robots: { index: false, follow: false },
+      robots: {
+        index: false,
+        follow: false,
+        googleBot: { index: false, follow: false },
+      },
     };
   }
 
@@ -93,12 +115,7 @@ export async function generateMetadata({ params }) {
       ? product.videos[0]
       : "";
     const ogImage = whatsappOgImage(thumbnail);
-    const isImg = Boolean(ogImage) && (
-      ogImage.includes("/image/upload/") ||
-      ["jpg", "jpeg", "png", "gif"].includes(
-        String(thumbnail).split(".").pop()?.split("?")[0]?.toLowerCase()
-      )
-    );
+    const isImg = Boolean(ogImage) && isLikelyImageUrl(ogImage);
 
     const formattedTitle = `${product?.name ?? product?.title ?? id} - ₦${new Intl.NumberFormat(
       "en-US"
@@ -170,6 +187,7 @@ export default async function ProductPage({ params }) {
     if (!category) notFound();
     return (
       <>
+        <meta name="robots" content="noindex, follow" />
         <div className="buyer-head">
           <CustomerHeaderHead />
           <CustomerHeader />

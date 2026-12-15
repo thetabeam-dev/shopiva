@@ -1,9 +1,9 @@
 import type { Request, Response } from "express";
-import { v2 as cloudinary } from "cloudinary";
 import multer from "multer";
 import type { AuthRequest } from "../../middleware/auth.js";
 import { GetShopService } from "../../services/business/shop.js";
 import Cloudinary from "../../utils/cloudinary.js";
+import { isVideoMediaUrl } from "../../media/storage.js";
 
 const MAX_BYTES = 15 * 1024 * 1024;
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES } });
@@ -44,16 +44,6 @@ export async function UploadProductImageController(req: Request, res: Response):
       return;
     }
 
-    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-    const apiKey = process.env.CLOUDINARY_API_KEY;
-    const apiSecret = process.env.CLOUDINARY_API_SECRET;
-    if (!cloudName || !apiKey || !apiSecret) {
-      res.status(503).json({
-        error: "Uploads require CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.",
-      });
-      return;
-    }
-
     const shop = await GetShopService(shopId);
     const row = shop as Record<string, unknown>;
     const ownerId = Number(row.ownerid ?? row.ownerId);
@@ -73,8 +63,6 @@ export async function UploadProductImageController(req: Request, res: Response):
       res.status(400).json({ error: `Unsupported file type: ${mime}` });
       return;
     }
-
-    cloudinary.config({ cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret });
 
     const uploadResult = await Cloudinary.uploadAsset({
       file,
@@ -103,8 +91,8 @@ export async function DeleteProductImageController(req: Request, res: Response):
     }
 
     const url = String(req.body?.url ?? "").trim();
-    if (!url.startsWith("https://res.cloudinary.com/")) {
-      res.status(400).json({ error: "A Cloudinary image URL is required." });
+    if (!url.startsWith("http")) {
+      res.status(400).json({ error: "A media URL is required." });
       return;
     }
 
@@ -116,18 +104,10 @@ export async function DeleteProductImageController(req: Request, res: Response):
       return;
     }
 
-    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-    const apiKey = process.env.CLOUDINARY_API_KEY;
-    const apiSecret = process.env.CLOUDINARY_API_SECRET;
-    if (!cloudName || !apiKey || !apiSecret) {
-      res.status(503).json({ error: "Cloudinary is not configured." });
-      return;
-    }
-    cloudinary.config({ cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret });
-
-    const type = String(req.body?.type ?? "").toLowerCase().includes("video") || url.includes("/video/upload/")
-      ? "video"
-      : "image";
+    const type =
+      String(req.body?.type ?? "").toLowerCase().includes("video") || isVideoMediaUrl(url)
+        ? "video"
+        : "image";
     try {
       await Cloudinary.deleteAsset({ url, type });
     } catch (error) {

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
-import { v2 as cloudinary } from "cloudinary";
 import { getJwtSecret } from "../../lib/jwt";
+import { uploadToR2 } from "@/lib/r2";
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const ALLOWED = new Set([
@@ -26,25 +26,6 @@ export async function POST(request: NextRequest) {
     }
     jwt.verify(token, secret);
 
-    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-    const apiKey = process.env.CLOUDINARY_API_KEY;
-    const apiSecret = process.env.CLOUDINARY_API_SECRET;
-    if (!cloudName || !apiKey || !apiSecret) {
-      return NextResponse.json(
-        {
-          error:
-            "Uploads require CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.",
-        },
-        { status: 503 }
-      );
-    }
-
-    cloudinary.config({
-      cloud_name: cloudName,
-      api_key: apiKey,
-      api_secret: apiSecret,
-    });
-
     const form = await request.formData();
     const file = form.get("file");
     if (!file || typeof file === "string") {
@@ -67,17 +48,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const b64 = buf.toString("base64");
-    const dataUri = `data:${mime};base64,${b64}`;
-
-    const uploaded = await cloudinary.uploader.upload(dataUri, {
+    const uploaded = await uploadToR2({
+      buffer: buf,
+      mime,
       folder: "deedyte/verification",
-      resource_type: "auto",
+      originalName: typeof file.name === "string" ? file.name : undefined,
     });
 
     return NextResponse.json({
-      url: uploaded.secure_url,
-      publicId: uploaded.public_id,
+      url: uploaded.url,
+      publicId: uploaded.publicId,
     });
   } catch (err) {
     if (err instanceof Error && err.name === "JsonWebTokenError") {
