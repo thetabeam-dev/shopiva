@@ -147,7 +147,7 @@ export async function fetchBuyerOrder(orderId) {
 }
 
 /**
- * Upload dispute evidence image to Cloudinary via API.
+ * Upload dispute evidence image to R2 via API.
  * POST /buyer/disputes/evidence-upload (multipart field `file`)
  * @param {{ uri: string; name: string; type: string }} file
  * @returns {Promise<{ url: string; image?: { url: string; public_id?: string } }>}

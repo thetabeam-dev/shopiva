@@ -1,12 +1,13 @@
 import {
-  PRIMARY_SITELINKS,
+  sitelinkSections,
   SITE_ORIGIN,
 } from "../lib/siteNavigation";
 
-const STATIC_PATHS = Array.from(new Set([
-  "/",
-  ...PRIMARY_SITELINKS.map((link) => link.path),
-]));
+const SITELINKS = sitelinkSections();
+
+const STATIC_PATHS = Array.from(
+  new Set(["/", ...SITELINKS.map((link) => link.path), "/vendors"]),
+);
 
 function entry(path, lastModified = new Date(), priority = 0.6) {
   return {
@@ -18,7 +19,11 @@ function entry(path, lastModified = new Date(), priority = 0.6) {
 }
 
 export default async function sitemap() {
-  return STATIC_PATHS.map((path) =>
-    entry(path, new Date(), path === "/" ? 1 : 0.8),
-  );
+  return STATIC_PATHS.map((path) => {
+    if (path === "/") return entry(path, new Date(), 1);
+    if (SITELINKS.some((link) => link.path === path)) {
+      return entry(path, new Date(), 0.9);
+    }
+    return entry(path, new Date(), 0.7);
+  });
 }

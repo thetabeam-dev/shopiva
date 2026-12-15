@@ -58,7 +58,9 @@ export default function LegalHubContent() {
           <div className="legal-page__card" key={doc.href}>
             <h3>{doc.title}</h3>
             <p>{doc.description}</p>
-            <Link href={doc.href}>View {doc.title}</Link>
+            <Link href={doc.href} rel={doc.href === "/account/delete" ? "nofollow" : undefined}>
+              View {doc.title}
+            </Link>
           </div>
         ))}
       </div>

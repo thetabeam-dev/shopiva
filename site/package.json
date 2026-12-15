@@ -12,6 +12,7 @@
     "upload:merchant": "node scripts/upload-google-merchant-products.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1189.0",
     "@cloudinary/react": "^1.13.0",
     "@cloudinary/url-gen": "^1.20.0",
     "@ffmpeg/ffmpeg": "^0.12.10",

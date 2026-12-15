@@ -54,6 +54,9 @@ const PUBLIC_INFO_PATHS = [
   "/contact",
   "/blogs",
   "/how-it-works",
+  "/download",
+  "/partner",
+  "/pricing",
 ];
 
 // ============================================================================

@@ -885,7 +885,7 @@ export default function VendorCreateProductScreen() {
       setMediaUploading(false);
     };
     const url = String(item.url ?? '');
-    if (!url.includes('res.cloudinary.com') || !resolvedShopId) {
+    if (!url.startsWith('http') || !resolvedShopId) {
       finish();
       return;
     }

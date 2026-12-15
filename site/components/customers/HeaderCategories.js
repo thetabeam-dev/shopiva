@@ -61,6 +61,7 @@ export default function Categories() {
                 <Link
                     key={category.path}
                     href={category.path}
+                    rel="nofollow"
                     className={pathname === category.path ? "is-active" : undefined}
                 >
                     {category.title}
@@ -88,6 +89,7 @@ export default function Categories() {
                                 <Link
                                     key={category.path}
                                     href={category.path}
+                                    rel="nofollow"
                                     role="menuitem"
                                     className={pathname === category.path ? "is-active" : undefined}
                                     onClick={() => setMoreOpen(false)}

@@ -2,9 +2,9 @@ import HomeLanding from "../components/marketing/HomeLanding";
 import { APP_STORE_URL, PLAY_STORE_URL } from "../lib/siteNavigation";
 
 export const metadata = {
-  title: "DeeDyte | Making Commerce Safe For Everyone",
+  title: "DeeDyte — Making Commerce Safe For Everyone",
   description:
-    "DeeDyte is a Nigerian e-commerce app for safer buying and selling. Download DeeDyte on Google Play for Android and on the App Store for iOS.",
+    "DeeDyte is a Nigerian marketplace for safer buying and selling. Escrow protection, vendor chat, and dispute tools. Download on Google Play and the App Store.",
   alternates: {
     canonical: "https://www.deedyte.com/",
   },

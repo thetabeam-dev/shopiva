@@ -2,13 +2,14 @@ import {
   APP_STORE_URL,
   ORGANIZATION_LOGO,
   PLAY_STORE_URL,
-  PRIMARY_SITELINKS,
+  sitelinkSections,
   SITE_ORIGIN,
   SOCIAL_PROFILE_URLS,
   absoluteUrl,
 } from "./siteNavigation";
 
 export async function buildSearchAppearanceSchema() {
+  const sitelinks = sitelinkSections();
   const organizationId = `${SITE_ORIGIN}/#organization`;
   const websiteId = `${SITE_ORIGIN}/#website`;
 
@@ -114,19 +115,22 @@ export async function buildSearchAppearanceSchema() {
         publisher: { "@id": organizationId },
         inLanguage: "en-NG",
         description:
-          "Making Commerce Safe For Everyone",
-        hasPart: PRIMARY_SITELINKS.map((link, index) => ({
+          "DeeDyte — Making Commerce Safe For Everyone. Nigerian marketplace app for safer buying and selling with escrow protection. Available on Google Play and the App Store.",
+        hasPart: sitelinks.map((link, index) => ({
           "@type": "WebPage",
           "@id": `${absoluteUrl(link.path)}#webpage`,
           name: link.title,
+          description: link.description,
           url: absoluteUrl(link.path),
           position: index + 1,
           isPartOf: { "@id": websiteId },
         })),
       },
-      ...PRIMARY_SITELINKS.map((link) => ({
+      ...sitelinks.map((link, index) => ({
         "@type": "SiteNavigationElement",
+        position: index + 1,
         name: link.title,
+        description: link.description,
         url: absoluteUrl(link.path),
       })),
       ...softwareApplications,

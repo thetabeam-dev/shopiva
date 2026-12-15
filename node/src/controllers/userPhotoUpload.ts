@@ -1,5 +1,4 @@
 import type { Request, Response } from "express";
-import { v2 as cloudinary } from "cloudinary";
 import multer from "multer";
 import type { AuthRequest } from "../middleware/auth.js";
 import Cloudinary from "../utils/cloudinary.js";
@@ -36,16 +35,6 @@ export async function UploadUserPhotoController(req: Request, res: Response): Pr
       return;
     }
 
-    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-    const apiKey = process.env.CLOUDINARY_API_KEY;
-    const apiSecret = process.env.CLOUDINARY_API_SECRET;
-    if (!cloudName || !apiKey || !apiSecret) {
-      res.status(503).json({
-        error: "Uploads require CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.",
-      });
-      return;
-    }
-
     const file = (req as ReqWithFile).file;
     if (!file?.buffer?.length) {
       res.status(400).json({ error: "No file uploaded." });
@@ -58,14 +47,8 @@ export async function UploadUserPhotoController(req: Request, res: Response): Pr
       return;
     }
 
-    cloudinary.config({
-      cloud_name: cloudName,
-      api_key: apiKey,
-      api_secret: apiSecret,
-    });
-
     const previousUrl = typeof req.body?.previousUrl === "string" ? req.body.previousUrl.trim() : "";
-    if (previousUrl.startsWith("https://res.cloudinary.com/")) {
+    if (previousUrl) {
       try {
         await Cloudinary.deleteAsset({ url: previousUrl, type: "image" });
       } catch (deleteErr) {
