@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { API_BACKEND, buyerAuthHeaders } from "@/reusables/shopBackendAuth";
 import "./assets/dispute-modal.css";
+import Image from "next/image";
 
 // ============================================================================
 // CONSTANTS + HELPERS
@@ -555,10 +556,13 @@ export default function OpenDisputeModal({ orderId, orderNumber, onClose, onSubm
                   {disputeEvidenceAttachments.map((a) => (
                     <li key={a.id} className="act-dm-evidence-preview-item">
                       <div className="act-dm-evidence-preview-frame">
-                        <img
+                        <Image
                           src={a.data_url}
                           alt={`Preview: ${a.name}`}
                           className="act-dm-evidence-preview-img"
+                          unoptimized
+                          width={400}
+                          height={400}
                         />
                       </div>
                       <span className="act-dm-evidence-preview-name">{a.name}</span>

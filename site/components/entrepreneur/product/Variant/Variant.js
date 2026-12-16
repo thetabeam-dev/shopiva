@@ -3,6 +3,7 @@ import Select from 'react-select'
 import './style.css'
 import ui_image from '../../../../svgs/add-circle-svgrepo-com (3).svg'
 import colors from '../../../../json/color.json'
+import Image from "next/image";
 
 const colorOptions = colors.map(({ name, code }) => ({
   value: name.toLowerCase(),
@@ -444,8 +445,8 @@ export default function Variant({
         }}
       >
         <span>
-          <img
-            src={ui_image.src}
+          <Image
+            src={ui_image}
             style={{ height: '20px', width: '20px', borderRadius: '10px' }}
             alt=""
           />

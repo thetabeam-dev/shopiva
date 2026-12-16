@@ -17,6 +17,7 @@ import EditBtn from "../../../../reusables/EditBtn"
 import { humanizeCategoryKey } from "../../../../reusables/getCategoryOptions";
 import { useSelector } from "react-redux";
 import { getOrdersByShop, getProducts } from "../../../../lib/productApi";
+import Image from "next/image";
 
 function shopProp(obj, ...keys) {
   if (!obj) return null;
@@ -752,7 +753,7 @@ export default function ShopByIdPage() {
         <div className="shop-cnt">
           {/* <div className="shop-cnt-head">
             <div className="shop-cnt-head-profile-cnt">
-              <img className="shop-cnt-head-user-img" src="" alt="User profile image" />
+              <Image className="shop-cnt-head-user-img" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="User profile image" unoptimized width={400} height={400} />
               &nbsp;
               &nbsp;
               <div>
@@ -1010,7 +1011,7 @@ export default function ShopByIdPage() {
                   />
                   <div className="logo-cnt">
                     {shopProp(dShop, "logo", "Logo") ? (
-                      <img src={shopProp(dShop, "logo", "Logo")} alt="" />
+                      <Image src={shopProp(dShop, "logo", "Logo")} alt="" unoptimized width={400} height={400} />
                     ) : null}
                   </div>
                 </div>
@@ -1105,10 +1106,10 @@ export default function ShopByIdPage() {
                               borderBottom: "1px solid #f0f0f0",
                             }}
                           >
-                            <img src="" style={{
+                            <Image src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" style={{
                               height: "120px",
                               width: "100%"
-                            }} alt="" />
+                            }} alt="" unoptimized width={400} height={400} />
                             <div style={{
                               padding: "0px 5px"
                             }}>
@@ -1154,10 +1155,10 @@ export default function ShopByIdPage() {
                             key={String(orderRowId(o))}
                             className="order-card-item"
                           >
-                            <img src="" style={{
+                            <Image src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" style={{
                               height: "120px",
                               width: "100%"
-                            }} alt="" />
+                            }} alt="" unoptimized width={400} height={400} />
                             <span style={{ fontWeight: 600, whiteSpace: "nowrap" }}>
                               #{orderRowId(o)}
                             </span>
@@ -1206,7 +1207,7 @@ export default function ShopByIdPage() {
                   />
                   <div className="logo-cnt">
                     {shopProp(dShop, "logo", "Logo") ? (
-                      <img src={shopProp(dShop, "logo", "Logo")} alt="" />
+                      <Image src={shopProp(dShop, "logo", "Logo")} alt="" unoptimized width={400} height={400} />
                     ) : null}
                   </div>
 

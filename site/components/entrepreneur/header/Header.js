@@ -19,6 +19,7 @@ import { handleFloater } from "../../../reusables/anitmation";
 
 // Redux Actions
 import { set_floater_src } from "../../../redux/entrepreneur/floater_src";
+import Image from "next/image";
 
 // ============================================================================
 // CONSTANTS
@@ -105,7 +106,7 @@ export default function Header() {
         display: "flex"
       }}>
         <a href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
-          <img src={logo.src} style={{
+          <Image src={logo} style={{
             height: "28px",
             width: "28px"
           }} alt="" />
@@ -130,8 +131,8 @@ export default function Header() {
       <section className="header-section">
         {/* Notification Button */}
         {/* <button onClick={handleNotificationClick} style={{background: "#000"}}>
-          <img
-            src={bell_svg.src}
+          <Image
+            src={bell_svg}
             style={{ height: "20px", width: "20px" }}
             alt="Notifications"
           />

@@ -15,6 +15,7 @@ import {
   buyerStateMatchesVendorState,
 } from "../geoUtils";
 import { useRegisterVendorLocationFilter } from "../../layouts/Customer/vendorLocationFilterContext";
+import Image from "next/image";
 
 
 function EmptyVendorsIcon() {
@@ -199,11 +200,14 @@ function VendorsDiscoverContent() {
               const product = Array.isArray(vendor.products) ? vendor.products[imageIndex] : null;
               if (product?.thumbnail_url) {
                 return (
-                  <img
+                  <Image
                     key={`${vendor.id}-${imageIndex}`}
                     src={product.thumbnail_url}
                     alt=""
                     className="product-img"
+                    unoptimized
+                    width={400}
+                    height={400}
                   />
                 );
               }

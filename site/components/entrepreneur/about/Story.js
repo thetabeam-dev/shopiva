@@ -8,6 +8,7 @@
 
 import React from "react";
 import plus_image from "../../../images/FEATURES_Integration.webp";
+import Image from "next/image";
 
 // ============================================================================
 // STORY COMPONENT
@@ -28,8 +29,8 @@ export default function Story() {
       <div className="deedyte-story-cnt" style={{ height: "auto" }}>
         {/* Story Image */}
         <div className="deedyte-story-img-cnt">
-          <img
-            src={plus_image.src}
+          <Image
+            src={plus_image}
             style={{ height: "100%", borderRadius: "10px" }}
             alt="DeeDyte story"
           />

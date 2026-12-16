@@ -28,6 +28,7 @@ import shop_img1 from "../../../images/Online-Shop_n7.webp";
 import InventorySvg from "../../../svgs/list.svg";
 import PhoneSvg from "../../../svgs/phone.svg";
 import EarnSvg from "../../../svgs/earn.svg";
+import Image from "next/image";
 
 // ============================================================================
 // RENDER HELPERS
@@ -41,7 +42,7 @@ import EarnSvg from "../../../svgs/earn.svg";
  */
 const renderHowItWorksStep = (step, index) => (
   <div key={index} className="card about-card" id="about-card" style={{ border: "none" }}>
-    <img src={step.icon.src} alt={step.title} />
+    <Image src={step.icon} alt={step.title} />
     <div className="content">
       <div className="title">{step.title}</div>
       <div className="summary">{step.summary}</div>
@@ -176,8 +177,8 @@ export default function Dashboard() {
   const renderFeatureCard = (feature, index) => (
     <li key={index} style={{ padding: "10px" }}>
       <div>
-        <img
-          src={feature.image.src}
+        <Image
+          src={feature.image}
           style={{ height: "160px", width: "100%", borderRadius: "10px" }}
           alt={feature.title}
         />

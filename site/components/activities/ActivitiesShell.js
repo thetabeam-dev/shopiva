@@ -30,6 +30,7 @@ import ActivityDetailPanel from "./ActivityDetailPanel";
 import logo_img from "../../images/Deedyte.png";
 import "./assets/xxl.css";
 import "./assets/s.css";
+import Image from "next/image";
 
 // ============================================================================
 // CONSTANTS
@@ -162,7 +163,7 @@ function ActivitiesFrame({ children }) {
       >
         <div className="act-sidebar__top">
           <Link href="/" className="act-brand" aria-label="DeeDyte home">
-            <img src={logo_img.src} alt="" className="act-brand__logo" />
+            <Image src={logo_img} alt="" className="act-brand__logo" />
             <span className="act-brand__name">DeeDyte</span>
           </Link>
           <button

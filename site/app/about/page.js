@@ -30,6 +30,7 @@ import BasketSvg from "../../svgs/basket.svg";
 import PhoneSvg from "../../svgs/phone.svg";
 import BikeSvg from "../../svgs/bike.svg";
 import { APP_STORE_URL, PLAY_STORE_URL } from "../../lib/siteNavigation";
+import Image from "next/image";
 
 // ============================================================================
 // CONSTANTS
@@ -190,7 +191,7 @@ export default function Dashboard() {
    */
   const renderHowItWorksStep = (step, index) => (
     <div key={index} className="card about-card" id="about-card" style={{ border: "none" }}>
-      <img src={step.icon.src} alt={step.title} />
+      <Image src={step.icon} alt={step.title} />
       <div className="content">
         <div className="title">{step.title}</div>
         <div className="summary">{step.summary}</div>
@@ -206,7 +207,7 @@ export default function Dashboard() {
    */
   const renderWhyFeature = (feature, index) => (
     <div key={index} className="card" id="why-card" style={{ border: "none" }}>
-      <img src={feature.image.src} alt={feature.title} />
+      <Image src={feature.image} alt={feature.title} />
       <div className="content">
         <div className="title">{feature.title}</div>
         <div className="summary">{feature.summary}</div>
@@ -242,7 +243,7 @@ export default function Dashboard() {
         <div className="hero-right">
           <div className="emulator-frame">
             <div className="emulator-screen">
-              <img
+              <Image
                 src={APP_SCREENSHOT_URL}
                 alt="App Screenshot"
                 style={{
@@ -251,6 +252,9 @@ export default function Dashboard() {
                   objectFit: "cover",
                   borderRadius: "22px",
                 }}
+                unoptimized
+                width={400}
+                height={400}
               />
             </div>
           </div>
@@ -288,11 +292,12 @@ export default function Dashboard() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <img
+                  <Image
                     src={APP_STORE_LINKS.ios}
                     width={32}
                     height={32}
                     alt="Download DeeDyte on the App Store"
+                    unoptimized
                   />
                   <b>App Store</b>
                 </a>
@@ -301,11 +306,12 @@ export default function Dashboard() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <img
+                  <Image
                     src={APP_STORE_LINKS.android}
                     width={32}
                     height={32}
                     alt="Download DeeDyte on Google Play"
+                    unoptimized
                   />
                   <b>Play Store</b>
                 </a>

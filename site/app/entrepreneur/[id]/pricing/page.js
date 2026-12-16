@@ -19,6 +19,7 @@ import summary_2_svg from '../../../../svgs/a0160a9073ac18b083d8d3ab2fd63866.svg
 import summary_3_svg from '../../../../svgs/9a0ec4dfb7a774bb3666745a58609900.svg'
 import summary_4_svg from '../../../../svgs/6068938a5623e730c29fff2fbac436e4.svg'
 import summary_5_svg from '../../../../svgs/3dff791cdf4e8c1a94c8df91a5531c48.svg'
+import Image from "next/image";
 
 export default function Pricing() { 
 
@@ -85,7 +86,7 @@ export default function Pricing() {
                         <ul>
                             <li>
                                 <span>
-                                    <img src={ui_svg.src} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
+                                    <Image src={ui_svg} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
 
                                 </span>
                                 &nbsp;                                &nbsp;
@@ -93,7 +94,7 @@ export default function Pricing() {
                             </li>
                             <li>
                                 <span>
-                                    <img src={ui_svg.src} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
+                                    <Image src={ui_svg} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
 
                                 </span>
                                 &nbsp;                                &nbsp;
@@ -101,7 +102,7 @@ export default function Pricing() {
                             </li>
                             <li>
                                 <span>
-                                    <img src={ui_svg.src} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
+                                    <Image src={ui_svg} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
 
                                 </span>
                                 &nbsp;                                &nbsp;
@@ -109,7 +110,7 @@ export default function Pricing() {
                             </li>
                             <li>
                                 <span>
-                                    <img src={ui_svg.src} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
+                                    <Image src={ui_svg} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
 
                                 </span>
                                 &nbsp;                                &nbsp;
@@ -152,7 +153,7 @@ export default function Pricing() {
                         <ul>
                             <li>
                                 <span>
-                                    <img src={ui_svg.src} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
+                                    <Image src={ui_svg} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
 
                                 </span>
                                 &nbsp;                                &nbsp;
@@ -160,7 +161,7 @@ export default function Pricing() {
                             </li>
                             <li>
                                 <span>
-                                    <img src={ui_svg.src} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
+                                    <Image src={ui_svg} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
 
                                 </span>
                                 &nbsp;                                &nbsp;
@@ -168,7 +169,7 @@ export default function Pricing() {
                             </li>
                             <li>
                                 <span>
-                                    <img src={ui_svg.src} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
+                                    <Image src={ui_svg} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
 
                                 </span>
                                 &nbsp;                                &nbsp;
@@ -176,7 +177,7 @@ export default function Pricing() {
                             </li>
                             <li>
                                 <span>
-                                    <img src={ui_svg.src} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
+                                    <Image src={ui_svg} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
 
                                 </span>
                                 &nbsp;                                &nbsp;
@@ -219,7 +220,7 @@ export default function Pricing() {
                         <ul>
                             <li>
                                 <span>
-                                    <img src={ui_svg.src} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
+                                    <Image src={ui_svg} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
 
                                 </span>
                                 &nbsp;                                &nbsp;
@@ -227,7 +228,7 @@ export default function Pricing() {
                             </li>
                             <li>
                                 <span>
-                                    <img src={ui_svg.src} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
+                                    <Image src={ui_svg} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
 
                                 </span>
                                 &nbsp;                                &nbsp;
@@ -235,7 +236,7 @@ export default function Pricing() {
                             </li>
                             <li>
                                 <span>
-                                    <img src={ui_svg.src} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
+                                    <Image src={ui_svg} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
 
                                 </span>
                                 &nbsp;                                &nbsp;
@@ -243,7 +244,7 @@ export default function Pricing() {
                             </li>
                             <li>
                                 <span>
-                                    <img src={ui_svg.src} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
+                                    <Image src={ui_svg} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
 
                                 </span>
                                 &nbsp;                                &nbsp;
@@ -286,7 +287,7 @@ export default function Pricing() {
                         <ul>
                             <li>
                                 <span>
-                                    <img src={ui_svg.src} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
+                                    <Image src={ui_svg} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
 
                                 </span>
                                 &nbsp;                                &nbsp;
@@ -294,7 +295,7 @@ export default function Pricing() {
                             </li>
                             <li>
                                 <span>
-                                    <img src={ui_svg.src} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
+                                    <Image src={ui_svg} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
 
                                 </span>
                                 &nbsp;                                &nbsp;
@@ -302,7 +303,7 @@ export default function Pricing() {
                             </li>
                             <li>
                                 <span>
-                                    <img src={ui_svg.src} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
+                                    <Image src={ui_svg} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
 
                                 </span>
                                 &nbsp;                                &nbsp;
@@ -310,7 +311,7 @@ export default function Pricing() {
                             </li>
                             <li>
                                 <span>
-                                    <img src={ui_svg.src} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
+                                    <Image src={ui_svg} style={{height: '20px', width: '20px', borderRadius: '10px'}} alt="" />
 
                                 </span>
                                 &nbsp;                                &nbsp;
@@ -334,7 +335,7 @@ export default function Pricing() {
             <ul>
                 <li className='shadow' style={{justifyContent: 'flex-start'}}>
                     <div>
-                        <img src={summary_1_svg.src} alt="" />
+                        <Image src={summary_1_svg} alt="" />
                     </div>
 
                     <h5 style={{textAlign: 'left', paddingLeft: '5px', width: '100%'}}>World&apos;s best checkout</h5>
@@ -345,7 +346,7 @@ export default function Pricing() {
 
                 <li className='shadow' style={{justifyContent: 'flex-start'}}>
                     <div>
-                        <img src={summary_2_svg.src} alt="" />
+                        <Image src={summary_2_svg} alt="" />
                     </div>
 
                     <h5 style={{textAlign: 'left', paddingLeft: '5px', width: '100%'}}>In-person selling</h5>
@@ -356,7 +357,7 @@ export default function Pricing() {
 
                 <li className='shadow' style={{justifyContent: 'flex-start'}}>
                     <div>
-                        <img src={summary_3_svg.src} alt="" />
+                        <Image src={summary_3_svg} alt="" />
                     </div>
 
                     <h5 style={{textAlign: 'left', paddingLeft: '5px', width: '100%'}}>Multiple sales channels</h5>
@@ -367,7 +368,7 @@ export default function Pricing() {
 
                 <li className='shadow' style={{justifyContent: 'flex-start'}}>
                     <div>
-                        <img src={summary_4_svg.src} alt="" />
+                        <Image src={summary_4_svg} alt="" />
                     </div>
 
                     <h5 style={{textAlign: 'left', paddingLeft: '5px', width: '100%'}}>In-depth analytics</h5>
@@ -378,7 +379,7 @@ export default function Pricing() {
                 
                 <li className='shadow' style={{justifyContent: 'flex-start'}}>
                     <div>
-                        <img src={summary_5_svg.src} alt="" />
+                        <Image src={summary_5_svg} alt="" />
                     </div>
 
                     <h5 style={{textAlign: 'left', paddingLeft: '5px', width: '100%'}}>Commerce apps</h5>
@@ -513,7 +514,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>What is Deedyte and how does it work?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <div style={{color: '#fff', textAlign: 'left'}}>
@@ -528,7 +529,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>How much does Deedyte cost?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -542,7 +543,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>How long are your contracts?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -556,7 +557,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>Can I cancel my account at any time?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -570,7 +571,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>Can I change my plan later on?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -584,7 +585,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>Do you offer any discounts?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -598,7 +599,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>In what countries can I use Deedyte?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -612,7 +613,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>Is Deedyte PCI Compliant or PCI Certified?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -634,7 +635,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>Are there third-party transaction fees?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -648,7 +649,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>What is a third-party payment provider?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -662,7 +663,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>Are there any credit card fees?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -685,7 +686,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>Is there a setup fee?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -699,7 +700,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>I&apos;m looking to switch to Deedyte. How do I get my data over?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -713,7 +714,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>Can I use my own domain name with Deedyte?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -727,7 +728,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>Do I get free web hosting when I open an online store?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -741,7 +742,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>What are your bandwidth fees?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -763,7 +764,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>What is Deedyte POS?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -777,7 +778,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>What kinds of businesses use Deedyte POS?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>
@@ -791,7 +792,7 @@ export default function Pricing() {
                             <div style={{height: 'auto', width: '100%', fontSize: 'large', fontWeight: '500', textAlign: 'left'}}>
                                 <span style={{color: '#fff', width: '90%'}}>Does my online store integrate with Deedyte POS?</span>
                                 <span>
-                                    <img src={plus_svg.src} className='faq-svg' alt="" />
+                                    <Image src={plus_svg} className='faq-svg' alt="" />
                                 </span>
                             </div>
                             <hr/>

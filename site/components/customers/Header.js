@@ -14,6 +14,7 @@ import AccountMenu from "./AccountMenu";
 import { getCookie } from "../../reusables/verifyAuth";
 import { saveCustomerAccountHint } from "../../reusables/customerAccountHint";
 import { VENDOR_CART_EVENT, fetchVendorCartLines } from "../../lib/vendorCart";
+import Image from "next/image";
 
 function displayNameFromSession(data) {
     if (!data || typeof data !== "object") return "Account";
@@ -99,7 +100,7 @@ export default function CustomerHeader() {
         <>
             <header className="buyer-header">
                 <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex", flex: "0 0 auto" }}>
-                    <img src="/Deedyte.png" alt="DeeDyte" className="buyer-header__logo" />
+                    <Image src="/Deedyte.png" alt="DeeDyte" className="buyer-header__logo" unoptimized width={400} height={400} />
                 </Link>
 
                 <form

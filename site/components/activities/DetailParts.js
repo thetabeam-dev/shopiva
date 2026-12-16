@@ -20,6 +20,7 @@ import {
 } from "react-icons/io5";
 import { formatNaira } from "../../app/orders/orderDemoData";
 import { initialsOf } from "../../lib/orderDetailUi";
+import Image from "next/image";
 
 // ============================================================================
 // HELPERS
@@ -241,7 +242,7 @@ export function ItemsCard({ lines }) {
       {lines.map((line) => (
         <div key={line.id} className="act-od-item">
           <span className="act-od-item__thumb">
-            <img src={line.thumb} alt="" width={56} height={56} />
+            <Image src={line.thumb} alt="" width={56} height={56} unoptimized />
           </span>
           <p className="act-od-item__name">{line.name}</p>
           <div className="act-od-item__right">

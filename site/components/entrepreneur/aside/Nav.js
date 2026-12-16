@@ -11,6 +11,7 @@ import walletSvg from "../../../svgs/wallet-svgrepo-com.svg";
 import dispute_svg from "../../../svgs/domestic-dispute-svgrepo-com.svg";
 
 import "./assets/s.css";
+import Image from "next/image";
 
 function normalizePath(p) {
   const raw = (p || "").split("?")[0];
@@ -65,8 +66,8 @@ function Nav() {
             aria-current={active ? "page" : undefined}
           >
             <span>
-              <img
-                src={svg.src}
+              <Image
+                src={svg}
                 alt={title}
                 width={20}
                 height={20}

@@ -11,6 +11,7 @@ import React, { useState } from "react";
 import "./style.css";
 import colors from "../../json/color.json";
 import bk from "../../svgs/backward-arrow-svgrepo-com.svg";
+import Image from "next/image";
 
 const VARIANT_OPTIONS = ["Color", "Size"];
 
@@ -466,8 +467,8 @@ export default function VariantFloater({
                   style={{ ...baseRowStyle, textTransform: "capitalize" }}
                 >
                   <span>{item}</span>
-                  <img
-                    src={bk.src}
+                  <Image
+                    src={bk}
                     style={{ height: "15px", width: "15px", transform: "rotate(180deg)" }}
                     alt={`Open ${item} options`}
                   />
@@ -558,8 +559,8 @@ export default function VariantFloater({
                     {item.label}
                     {item.key === recommendedClothingSubType ? " (recommended)" : ""}
                   </span>
-                  <img
-                    src={bk.src}
+                  <Image
+                    src={bk}
                     style={{ height: "15px", width: "15px", transform: "rotate(180deg)" }}
                     alt={`Open ${item.label}`}
                   />
@@ -592,8 +593,8 @@ export default function VariantFloater({
                     {item.label}
                     {item.key === sizeConfig.key ? " (recommended)" : ""}
                   </span>
-                  <img
-                    src={bk.src}
+                  <Image
+                    src={bk}
                     style={{ height: "15px", width: "15px", transform: "rotate(180deg)" }}
                     alt={`Open ${item.label}`}
                   />
@@ -797,8 +798,8 @@ export default function VariantFloater({
                   flexShrink: 0,
                 }}
               >
-                <img
-                  src={bk.src}
+                <Image
+                  src={bk}
                   style={{ height: "15px", width: "15px" }}
                   alt="Go back"
                 />

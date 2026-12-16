@@ -12,6 +12,7 @@ import { formatDisplayDate } from "../../lib/formatDisplayDate";
 import { describeOrderDate, orderStatusLabel } from "../../lib/buyerActivities";
 import { disputeThemeFor } from "../../lib/orderDetailUi";
 import { formatNaira } from "../../app/orders/orderDemoData";
+import Image from "next/image";
 
 // ============================================================================
 // ORDER CARD
@@ -40,7 +41,7 @@ export function OrderCard({ order, selected = false, onOpen }) {
       </div>
 
       <div className="act-card__main">
-        <img className="act-card__thumb" src={order.thumb} alt="" width={64} height={64} />
+        <Image className="act-card__thumb" src={order.thumb} alt="" width={64} height={64} unoptimized />
         <div className="act-card__text">
           <p className="act-card__title">{order.title}</p>
           {order.variation ? <p className="act-card__note">Variation: {order.variation}</p> : null}
@@ -98,7 +99,7 @@ export function ReturnCard({ item, selected = false, onOpen }) {
       </div>
 
       <div className="act-card__main">
-        <img className="act-card__thumb" src={item.thumb} alt="" width={64} height={64} />
+        <Image className="act-card__thumb" src={item.thumb} alt="" width={64} height={64} unoptimized />
         <div className="act-card__text">
           <p className="act-card__title">{item.title}</p>
           {item.orderNo ? <p className="act-card__note">Order #{item.orderNo}</p> : null}
@@ -162,7 +163,7 @@ export function DisputeCard({ dispute, selected = false, onOpen }) {
       </div>
 
       <div className="act-card__main">
-        <img className="act-card__thumb" src={dispute.thumb} alt="" width={64} height={64} />
+        <Image className="act-card__thumb" src={dispute.thumb} alt="" width={64} height={64} unoptimized />
         <div className="act-card__text">
           <p className="act-card__title">{dispute.title}</p>
           <p className="act-card__note">Order #{dispute.orderNo || "—"}</p>

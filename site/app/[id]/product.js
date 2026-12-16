@@ -19,6 +19,7 @@ import {
     fetchVendorCartLines,
     removeVendorCartLine,
 } from "@/lib/vendorCart";
+import Image from "next/image";
 
 const PaystackBinder = dynamic(() => import("./paystackBinder"), { ssr: false });
 
@@ -685,7 +686,7 @@ export default function ProductDetail({ product }) {
                                 {isVideoFile(img.url) ? (
                                     <video src={img.url} muted playsInline preload="metadata" />
                                 ) : (
-                                    <img src={img.url} alt="" />
+                                    <Image src={img.url} alt="" unoptimized width={400} height={400} />
                                 )}
                             </button>
                         ))}
@@ -716,10 +717,13 @@ export default function ProductDetail({ product }) {
                                     playsInline
                                 />
                             ) : (
-                                <img
+                                <Image
                                     src={activeImage.url}
                                     alt={activeImage.alt ?? "Product"}
                                     className="pdp-gallery__main"
+                                    unoptimized
+                                    width={400}
+                                    height={400}
                                 />
                             )}
                         </div>

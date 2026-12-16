@@ -11,6 +11,7 @@ import React from "react";
 import "./style.css";
 import filter_svg from "../../svgs/filter-svgrepo-com (1).svg";
 import search_svg from "../../svgs/search-alt-svgrepo-com (1).svg";
+import Image from "next/image";
 
 // ============================================================================
 // CONSTANTS
@@ -47,8 +48,8 @@ export default function SearchFloater() {
       <section style={{ zIndex: "100000" }}>
         {/* Search Icon */}
         <span>
-          <img
-            src={search_svg.src}
+          <Image
+            src={search_svg}
             style={{ height: "18px", width: "20px" }}
             alt="Search"
           />
@@ -68,8 +69,8 @@ export default function SearchFloater() {
 
         {/* Filter Icon */}
         <span>
-          <img
-            src={filter_svg.src}
+          <Image
+            src={filter_svg}
             style={{ height: "18px", width: "20px" }}
             alt="Filter"
           />
@@ -86,8 +87,8 @@ export default function SearchFloater() {
       {/* Empty State */}
       <section style={{ zIndex: "100000" }}>
         <div style={{ width: "auto" }}>
-          <img
-            src={search_svg.src}
+          <Image
+            src={search_svg}
             style={{ height: "40px", width: "40px" }}
             alt="Search illustration"
           />

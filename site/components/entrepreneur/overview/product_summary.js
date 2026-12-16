@@ -1,4 +1,5 @@
 import React from 'react'
+import Image from "next/image";
 
 export default function ProductSummary({data}) {
   return (
@@ -24,7 +25,7 @@ function ProductCard({product_thumbnail, product_title, product_stock, product_p
     <>
         <div className="product_card" key={ind}>
             <div className="product_card_left">
-                <img src={product_thumbnail} alt="" />
+                <Image src={product_thumbnail} alt="" unoptimized width={400} height={400} />
             </div>
             <div className="product_card_right">
                 <span className='product_card_title_cnt'>

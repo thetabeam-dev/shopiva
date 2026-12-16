@@ -10,6 +10,7 @@ import {
 } from "react-icons/io5";
 import DownloadAppGate from "../DownloadAppGate";
 import { APP_STORE_URL, PLAY_STORE_URL } from "../../lib/siteNavigation";
+import Image from "next/image";
 
 function storeOpenUrl() {
   if (typeof navigator === "undefined") return PLAY_STORE_URL;
@@ -62,12 +63,13 @@ export default function CustomerHeaderHead() {
           >
             <IoClose size={18} color="#8A8A8A" />
           </button> */}
-          <img
+          <Image
             className="deedyte-app-banner__icon"
             src="/Deedyte.png"
             alt=""
             width={40}
             height={40}
+            unoptimized
           />
           <div className="deedyte-app-banner__copy">
             <strong>DeeDyte: Shop Safe Online</strong>

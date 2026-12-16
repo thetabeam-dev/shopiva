@@ -7,6 +7,7 @@ import { formatDeliveryWindow, formatDisplayDate } from "@/lib/formatDisplayDate
 import { API_BACKEND, buyerAuthHeaders } from "@/reusables/shopBackendAuth";
 import "./styles/xxl.css";
 import "./styles/s.css";
+import Image from "next/image";
 
 const ONGOING_STATUSES = new Set(["waiting", "delivered"]);
 
@@ -114,7 +115,7 @@ export default function OrdersPage() {
     <div className="ord-page">
       <header className="ord-mheader" aria-label="Orders">
         <Link href="/" className="ord-mheader__back" aria-label="Back">
-          <img src={backSvg.src} alt="" width={20} height={20} />
+          <Image src={backSvg} alt="" width={20} height={20} />
         </Link>
         <h1 className="ord-mheader__title">Protected orders</h1>
       </header>
@@ -151,12 +152,13 @@ export default function OrdersPage() {
               window.location.href=`/store/orders/${order.id}`;
             }}>
               <div className="ord-card__thumb-wrap">
-                <img
+                <Image
                   className="ord-card__thumb"
                   src={order.thumb}
                   alt=""
                   width={96}
                   height={96}
+                  unoptimized
                 />
               </div>
               <div className="ord-card__body">

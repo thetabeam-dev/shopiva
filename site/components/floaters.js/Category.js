@@ -13,6 +13,7 @@ import "./style.css";
 import items from "../../reusables/items.json";
 import categories_json from "../../json/mvp_category.json";
 import bk from "../../svgs/backward-arrow-svgrepo-com.svg";
+import Image from "next/image";
 
 // ============================================================================
 // CATEGORY FLOATER COMPONENT
@@ -266,8 +267,8 @@ export default function CategoryFloater({ close_floater }) {
             >
               <span>{item}</span>
               <span>
-                <img
-                  src={bk.src}
+                <Image
+                  src={bk}
                   style={{ height: "15px", width: "15px", rotate: "180deg" }}
                   alt="Navigate to subcategories"
                 />
@@ -449,8 +450,8 @@ export default function CategoryFloater({ close_floater }) {
                   gap: "5px"
                 }}
               >
-                <img
-                  src={bk.src}
+                <Image
+                  src={bk}
                   style={{ height: "15px", width: "15px" }}
                   alt="Go back"
                 />

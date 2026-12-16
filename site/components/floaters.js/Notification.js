@@ -11,6 +11,7 @@ import React from "react";
 import "./style.css";
 import filter_svg from "../../svgs/filter-svgrepo-com (1).svg";
 import markasread_svg from "../../svgs/web-mark-as-favorite-star-svgrepo-com.svg";
+import Image from "next/image";
 
 // ============================================================================
 // MOCK DATA
@@ -140,8 +141,8 @@ export default function NotificationFloater() {
         <span>
           {/* Filter Button */}
           <span>
-            <img
-              src={filter_svg.src}
+            <Image
+              src={filter_svg}
               style={{ height: "18px", width: "20px" }}
               alt="Filter notifications"
             />
@@ -149,8 +150,8 @@ export default function NotificationFloater() {
           &nbsp;&nbsp;&nbsp;
           {/* Mark as Read Button */}
           <span>
-            <img
-              src={markasread_svg.src}
+            <Image
+              src={markasread_svg}
               style={{ height: "15px", width: "18px" }}
               alt="Mark as read"
             />

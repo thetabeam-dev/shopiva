@@ -12,6 +12,7 @@ import {
   listBlogCategories,
   listBlogPosts,
 } from "../../lib/blogPosts";
+import Image from "next/image";
 
 export default function BlogsContent() {
   const [category, setCategory] = useState("all");
@@ -53,7 +54,7 @@ export default function BlogsContent() {
           <Link className="blog-card" href={`/blogs/${post.slug}`} key={post.slug}>
             <div className="blog-card__media">
               {post.image ? (
-                <img src={post.image} alt={post.imageAlt || post.title} loading="lazy" />
+                <Image src={post.image} alt={post.imageAlt || post.title} loading="lazy" unoptimized width={400} height={400} />
               ) : null}
             </div>
             <div className="blog-card__body">

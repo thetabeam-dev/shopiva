@@ -7,6 +7,7 @@ import VerificationDocumentModal from "./VerificationDocumentModal";
 import BvnVerificationModal from "./BvnVerificationModal";
 import PolicyClauseModal from "./PolicyClauseModal";
 import BusinessAvailabilityModal from "./BusinessAvailabilityModal";
+import Image from "next/image";
 
 /**
  * Same modal modes as {@link AddBtn}; renders edit icon instead of +.
@@ -118,8 +119,8 @@ export default function EditBtn({
           cursor: "pointer",
         }}
       >
-        <img
-          src={editSvg.src}
+        <Image
+          src={editSvg}
           style={{
             height: "20px",
             width: "20px",

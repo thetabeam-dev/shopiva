@@ -12,6 +12,7 @@ import PageH1 from "@/components/PageH1";
 import ProcessLoader from "@/components/ProcessLoader";
 import { buyerAuthHeaders } from "@/reusables/shopBackendAuth";
 import { notifyCartUpdated } from "@/reusables/cartEvents";
+import Image from "next/image";
 
 function formatMoney(n) {
   return `₦${Number(n || 0).toLocaleString("en-NG", {
@@ -361,7 +362,7 @@ export default function CartPage() {
                               {row.thumbnailIsVideo && thumb ? (
                                 <video src={thumb} muted loop playsInline autoPlay preload="metadata" />
                               ) : thumb ? (
-                                <img src={thumb} alt="" />
+                                <Image src={thumb} alt="" unoptimized width={400} height={400} />
                               ) : null}
                               {lowStock ? <span className="crt-line__badge">Almost sold out</span> : null}
                             </Link>

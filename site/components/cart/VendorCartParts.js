@@ -14,6 +14,7 @@ import CustomerHeader from "../customers/Header";
 import { isVideoUrl } from "../../lib/vendorCart";
 import "../../app/styles/xxl.css";
 import "./vendorCart.css";
+import Image from "next/image";
 
 /** @param {{ children: React.ReactNode }} props */
 export function VendorCartShell({ children }) {
@@ -34,7 +35,7 @@ export function ShopAvatar({ name, logo, size = "md" }) {
   const letter = String(name || "V").trim().charAt(0).toUpperCase() || "V";
   return (
     <div className={`vc-avatar vc-avatar--${size}`} aria-hidden>
-      {logo ? <img src={logo} alt="" /> : <span>{letter}</span>}
+      {logo ? <Image src={logo} alt="" unoptimized width={400} height={400} /> : <span>{letter}</span>}
     </div>
   );
 }
@@ -56,7 +57,7 @@ export function CartMedia({ uri, className = "" }) {
       />
     );
   }
-  return <img className={`vc-media ${className}`} src={uri} alt="" loading="lazy" />;
+  return <Image className={`vc-media ${className}`} src={uri} alt="" loading="lazy" unoptimized width={400} height={400} />;
 }
 
 /**

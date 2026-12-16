@@ -12,6 +12,7 @@
 
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 
 // ============================================================================
 // CONSTANTS
@@ -47,11 +48,14 @@ export default function SubcategoryShowcase({ cards = [] }) {
           // Video-only products have no still image: show the first frame
           <video src={`${tile.image}#t=0.1`} muted playsInline preload="metadata" aria-label={`${tile.label}: ${tile.productName}`} />
         ) : (
-          <img
+          <Image
             src={tile.image}
             alt={`${tile.label}: ${tile.productName}`}
             loading="lazy"
             decoding="async"
+            unoptimized
+            width={400}
+            height={400}
           />
         )}
       </span>

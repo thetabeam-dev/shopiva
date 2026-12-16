@@ -23,6 +23,7 @@ import {
   set_entrepreneur_shop_details,
   reset_entrepreneur_shop,
 } from "../../../redux/entrepreneur/entrepreneur_shop";
+import Image from "next/image";
 
 const REGISTRATION_ENDPOINT = "/api/user/signup";
 
@@ -179,7 +180,7 @@ export default function AuthSignupPage() {
         <section>
           <section style={{ marginLeft: "0px", marginBottom: "10px", flexDirection: "row", display: "flex", alignItems: "flex-start" }}>
             <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
-              <img src={logo_img.src} style={{ height: "40px", width: "40px", borderRadius: "7px" }} alt="DeeDyte" />
+              <Image src={logo_img} style={{ height: "40px", width: "40px", borderRadius: "7px" }} alt="DeeDyte" />
             </Link>
           </section>
           <p style={{ margin: "8px 0 0", fontSize: "12px", color: "#666" }}>
@@ -188,13 +189,13 @@ export default function AuthSignupPage() {
           {/* Passport OAuth (temporarily disconnected)
           <div style={{ display: "flex", width: "auto", gap: "10px", marginTop: 12 }}>
             <button type="button" className="shadow-sm" onClick={() => startOAuth("google")} style={{ padding: "2px 15px", height: "40px", background: "#fff", border: "none", borderRadius: "7px" }}>
-              <span><img src={gg_svg.src} style={{ height: "20px", width: "20px" }} alt="Google" /></span>
+              <span><Image src={gg_svg} style={{ height: "20px", width: "20px" }} alt="Google" /></span>
             </button>
             <button type="button" className="shadow-sm" onClick={() => startOAuth("apple")} style={{ padding: "2px 15px", height: "40px", background: "#fff", border: "none", borderRadius: "7px" }}>
-              <span><img src={a_svg.src} style={{ height: "25px", width: "25px" }} alt="Apple" /></span>
+              <span><Image src={a_svg} style={{ height: "25px", width: "25px" }} alt="Apple" /></span>
             </button>
             <button type="button" className="shadow-sm" onClick={() => startOAuth("facebook")} style={{ padding: "2px 15px", height: "40px", background: "#fff", border: "none", borderRadius: "7px" }}>
-              <span><img src={fb_svg.src} style={{ height: "20px", width: "20px" }} alt="Facebook" /></span>
+              <span><Image src={fb_svg} style={{ height: "20px", width: "20px" }} alt="Facebook" /></span>
             </button>
           </div>
           */}

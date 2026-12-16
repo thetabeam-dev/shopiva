@@ -11,6 +11,7 @@ import vid from "../../../../svgs/video-library-svgrepo-com (1).svg";
 import ol from "../../../../svgs/ordered-list-svgrepo-com (2).svg";
 import ul from "../../../../svgs/list-pointers-svgrepo-com (1).svg";
 import { v4 as uuidv4 } from 'uuid';
+import Image from "next/image";
 
 export default function Tools() {
 
@@ -48,24 +49,24 @@ export default function Tools() {
         <div className="tools-cnt" style={{background: '#fff'}}>
 
             <button style={{height: '20px', margin: '0px 6px', width: '20px'}} onClick={() => {document.querySelector(".editor").focus(); document.execCommand("bold", false, "")}}>
-                <img src={bold.src} style={{height: "15px", width: "15px"}} alt="bold" />
+                <Image src={bold} style={{height: "15px", width: "15px"}} alt="bold" />
             </button>
 
             <button style={{height: '20px', margin: '0px 6px', width: '20px'}} onClick={() => {document.querySelector(".editor").focus(); document.execCommand("underline", false, "")}}>
-                <img src={underline.src} style={{height: "15px", width: "15px"}} alt="underline" />
+                <Image src={underline} style={{height: "15px", width: "15px"}} alt="underline" />
             </button>
 
             <button style={{height: '20px', margin: '0px 6px', width: '20px'}} onClick={() => {document.querySelector(".editor").focus(); document.execCommand("italic", false, "")}}>
-                <img src={italic.src} style={{height: "15px", width: "15px"}} alt="italic" />
+                <Image src={italic} style={{height: "15px", width: "15px"}} alt="italic" />
             </button>
             &nbsp;
 
             <button style={{height: '20px', margin: '0px 6px', width: '20px', margin: "0 20px 0 20px"}} onClick={() => {document.querySelector(".editor").focus(); document.execCommand("undo", false, "")}}>
-                <img src={undo.src} style={{height: "20px", width: "20px"}} alt="undo" />
+                <Image src={undo} style={{height: "20px", width: "20px"}} alt="undo" />
             </button>
 
             <button style={{height: '20px', margin: '0px 6px', width: '20px', margin: "0 20px 0 20px"}} onClick={() => {document.querySelector(".editor").focus();  document.execCommand("redo", false, "")}}>
-                <img src={redo.src} style={{height: "20px", width: "20px"}} alt="redo" />
+                <Image src={redo} style={{height: "20px", width: "20px"}} alt="redo" />
             </button>
         </div>
     </>

@@ -26,6 +26,7 @@ import { SUPPORT_PHONE, disputeThemeFor } from "../../lib/orderDetailUi";
 import { formatNaira } from "../../app/orders/orderDemoData";
 import { StatusPill } from "./DetailParts";
 import DetailSheet from "./DetailSheet";
+import Image from "next/image";
 
 // ============================================================================
 // HELPERS
@@ -157,7 +158,7 @@ export default function DisputeDetailPanel({ id, onClose }) {
                       {ev.kind === "video" ? (
                         <video src={ev.url} preload="metadata" muted />
                       ) : (
-                        <img src={ev.url} alt={ev.caption || "Dispute evidence"} />
+                        <Image src={ev.url} alt={ev.caption || "Dispute evidence"} unoptimized width={400} height={400} />
                       )}
                       <span className="act-dd-gallery__badge">{ev.kind === "video" ? "VIDEO" : "IMAGE"}</span>
                     </a>

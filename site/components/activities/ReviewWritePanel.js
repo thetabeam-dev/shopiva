@@ -24,6 +24,7 @@ import {
 import { submitProductReview } from "../../lib/buyerActivities";
 import DetailSheet from "./DetailSheet";
 import "./assets/review.css";
+import Image from "next/image";
 
 // ============================================================================
 // CONSTANTS
@@ -121,7 +122,7 @@ export default function ReviewWritePanel({ data, onClose }) {
         <>
           <div className="act-rv-product">
             {item.thumb ? (
-              <img className="act-rv-product__image" src={item.thumb} alt="" width={72} height={72} />
+              <Image className="act-rv-product__image" src={item.thumb} alt="" width={72} height={72} unoptimized />
             ) : (
               <span className="act-rv-product__image act-rv-product__image--empty">
                 <IoCubeOutline size={28} aria-hidden="true" />

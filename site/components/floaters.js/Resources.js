@@ -10,6 +10,7 @@
 import React from "react";
 import start_svg from "../../svgs/security-protection-shield-start-svgrepo-com.svg";
 import sell_svg from "../../svgs/coin-vector-svgrepo-com.svg";
+import Image from "next/image";
 
 // ============================================================================
 // CONSTANTS
@@ -86,8 +87,8 @@ export default function Resources() {
         {/* Section Header */}
         <h5>
           <span>
-            <img
-              src={section.icon.src}
+            <Image
+              src={section.icon}
               style={{ height: "30px", width: "30px" }}
               alt={section.title}
             />

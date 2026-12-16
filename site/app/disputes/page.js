@@ -7,6 +7,7 @@ import { formatDisplayDate } from "@/lib/formatDisplayDate";
 import { API_BACKEND, buyerAuthHeaders } from "@/reusables/shopBackendAuth";
 import "./styles/s.css";
 import "./styles/xxl.css";
+import Image from "next/image";
 
 const DISPUTE_THUMB =
   "data:image/svg+xml," +
@@ -128,7 +129,7 @@ export default function BuyerDisputesPage() {
     <div className="ord-page" style={{background: "#f9f9f9", height: "100%", overflow: "auto"}}>
       <header className="ord-mheader" aria-label="Disputes">
         <Link href="/" className="ord-mheader__back" aria-label="Back">
-          <img src={backSvg.src} alt="" width={20} height={20} />
+          <Image src={backSvg} alt="" width={20} height={20} />
         </Link>
         <h1 className="ord-mheader__title">Safe dispute resolution</h1>
       </header>
@@ -147,12 +148,13 @@ export default function BuyerDisputesPage() {
           {openDisputes.map((d) => (
             <li key={d.id} className="ord-card" id={`dispute-${d.id}`}>
               <div className="ord-card__thumb-wrap">
-                <img
+                <Image
                   className="ord-card__thumb"
                   src={d.thumb}
                   alt=""
                   width={96}
                   height={96}
+                  unoptimized
                 />
               </div>
               <div className="ord-card__body">

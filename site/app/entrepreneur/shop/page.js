@@ -13,6 +13,7 @@ import {
   getTopLevelCategoryOptions,
   humanizeCategoryKey,
 } from "../../../reusables/getCategoryOptions";
+import Image from "next/image";
 
 const NAME_MAX = 255;
 const SLUG_MAX = 255;
@@ -364,7 +365,7 @@ export default function ShopCreate() {
       <div className="shop-cnt">
         <div className="left">
           <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
-            <img src={logo_img.src} alt="Deedyte" style={{ height: 50, width: 50 }} />
+            <Image src={logo_img} alt="Deedyte" style={{ height: 50, width: 50 }} />
           </Link>
           <h2 className="shop-header">Create your shop</h2>
           <p className="shop-body">
@@ -391,7 +392,7 @@ export default function ShopCreate() {
     <div className="shop-cnt">
       <div className="left">
         <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
-            <img src={logo_img.src} alt="Deedyte" style={{ height: 50, width: 50 }} />
+            <Image src={logo_img} alt="Deedyte" style={{ height: 50, width: 50 }} />
           </Link>
         <h2 className="shop-header">Create your shop</h2>
         <p className="shop-body">
@@ -411,8 +412,8 @@ export default function ShopCreate() {
           >
             {screenWidth > 0 && screenWidth <= 480 ? (
               <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex", flexShrink: 0 }}>
-                <img
-                  src={logo_img.src}
+                <Image
+                  src={logo_img}
                   alt="Deedyte"
                   width={50}
                   height={50}

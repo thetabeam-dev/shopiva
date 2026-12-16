@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { IoStar } from "react-icons/io5";
+import Image from "next/image";
 
 function compactCount(value) {
   const n = Number(value) || 0;
@@ -34,7 +35,7 @@ export default function ShopDetails({ shop }) {
     <div className="pdp-shop-card">
       <div className="pdp-shop-card__row">
         {shop.logo ? (
-          <img className="pdp-shop-card__logo" src={shop.logo} alt="" />
+          <Image className="pdp-shop-card__logo" src={shop.logo} alt="" unoptimized width={400} height={400} />
         ) : (
           <span className="pdp-shop-card__logo pdp-shop-card__logo--fallback">{name.slice(0, 1)}</span>
         )}

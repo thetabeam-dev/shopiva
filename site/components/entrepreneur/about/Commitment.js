@@ -8,6 +8,7 @@
 
 import React from "react";
 import plus_image from "../../../images/FEATURES_Integration.webp";
+import Image from "next/image";
 
 // ============================================================================
 // COMMITMENT COMPONENT
@@ -23,8 +24,8 @@ export default function Commitment() {
     <section id="commitment-cnt" style={{ background: "#00b688" }}>
       {/* Commitment Image */}
       <div>
-        <img
-          src={plus_image.src}
+        <Image
+          src={plus_image}
           style={{ height: "400px", borderRadius: "10px" }}
           alt="Sustainability commitment"
         />

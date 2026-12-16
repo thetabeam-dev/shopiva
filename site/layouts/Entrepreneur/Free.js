@@ -44,6 +44,7 @@ import { LEGAL_AND_DOC_LINKS, PRIMARY_SITELINKS,
   COMPANY_PHONE_DISPLAY,
   COMPANY_PHONE_TEL,
 } from "../../lib/siteNavigation";
+import Image from "next/image";
 
 // ============================================================================
 // CONSTANTS
@@ -326,8 +327,8 @@ export default function EntrepreneurFreeLayout({ children }) {
    */
   const renderMobileMenuButton = () => (
     <section style={{ marginRight: "10px" }} onClick={handleMenu}>
-      <img
-        src={menuActive ? close_img.src : menu_img.src}
+      <Image
+        src={menuActive ? close_img : menu_img}
         style={{ height: "35px", width: "35px", borderRadius: "7px" }}
         alt="Menu toggle"
       />
@@ -430,8 +431,8 @@ export default function EntrepreneurFreeLayout({ children }) {
                 borderRadius: "7px",
               }}
             >
-              <img
-                src={feature.icon.src}
+              <Image
+                src={feature.icon}
                 style={{ height: "50px", width: "50px", borderRadius: "7px" }}
                 alt={feature.title}
               />
@@ -485,8 +486,8 @@ export default function EntrepreneurFreeLayout({ children }) {
           }}
         >
           <a href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
-            <img
-              src={logo_img.src}
+            <Image
+              src={logo_img}
               style={{ borderRadius: "7px" }}
               alt="Deedyte logo"
             />
@@ -546,10 +547,10 @@ export default function EntrepreneurFreeLayout({ children }) {
           <div className="footer-brand">
             <div className="footer-logo-row">
               <a href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
-                <img
+                <Image
                   className="footer-logo"
                   style={{ borderRadius: "7px" }}
-                  src={logo_img.src}
+                  src={logo_img}
                   alt="Deedyte logo"
                 />
               </a>

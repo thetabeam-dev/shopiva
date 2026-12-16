@@ -19,6 +19,7 @@ import { APP_STORE_URL, PLAY_STORE_URL, SITE_VISION } from "../../lib/siteNaviga
 // Assets
 import heroImage from "../../images/Online-Shop_12.webp";
 import paystackLogo from "../../images/paystack-logo.png";
+import Image from "next/image";
 
 // ============================================================================
 // CONSTANTS
@@ -149,7 +150,7 @@ export default function HomeHero() {
       target="_blank"
       rel="noopener noreferrer"
     >
-      <img src={badge.src} width={28} height={28} alt={badge.alt} />
+      <Image src={badge.src} width={28} height={28} alt={badge.alt} unoptimized />
       <b>{badge.label}</b>
     </a>
   );
@@ -198,16 +199,16 @@ export default function HomeHero() {
         {/* Right: lifestyle image with floating order card */}
         <div className="home-hero-visual">
           <div className="home-hero-image-frame">
-            <img
+            <Image
               className="home-hero-image"
-              src={heroImage.src}
+              src={heroImage}
               alt="DeeDyte vendors preparing orders in their shop"
             />
           </div>
 
           <div className="home-order-card">
             <span className="home-order-logo">
-              <img src={paystackLogo.src} alt="Paystack" />
+              <Image src={paystackLogo} alt="Paystack" />
             </span>
             <div className="home-order-info">
               <span className="home-order-status">

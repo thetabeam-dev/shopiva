@@ -17,6 +17,7 @@ import {
 } from "../../reusables/customerAccountHint";
 // import gg_svg from "../../svgs/google-color-svgrepo-com (1).svg";
 import "./assets/customer-auth-modal.css";
+import Image from "next/image";
 
 const LOGIN_ENDPOINT = "/api/user/signin";
 const SIGNUP_ENDPOINT = "/api/user/signup";
@@ -177,7 +178,7 @@ export default function CustomerAuthModal({ onAuthenticated, onClose }) {
             <div className="customer-auth-modal__actions">
               {/* Passport OAuth (temporarily disconnected)
               <button type="button" className="customer-auth-modal__btn" onClick={startGoogle} disabled={busy}>
-                <img src={gg_svg.src} alt="" />
+                <Image src={gg_svg} alt="" />
                 Continue with Google
               </button>
               */}

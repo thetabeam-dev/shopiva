@@ -9,6 +9,7 @@
 
 import React from "react";
 import ui_image from "../../../images/about-hero-small-2a2faf4cb65f77ff8a7957d0f3f5c335a0d13a328f773d30ae252d81e8475dce.webp";
+import Image from "next/image";
 
 // ============================================================================
 // HEAD COMPONENT
@@ -51,8 +52,8 @@ export default function Head() {
 
       {/* Hero Image */}
       <div>
-        <img
-          src={ui_image.src}
+        <Image
+          src={ui_image}
           style={{ height: "100%", width: "100%", borderRadius: "10px" }}
           alt="About DeeDyte hero"
         />

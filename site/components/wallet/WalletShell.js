@@ -24,6 +24,7 @@ import WalletHistory from "./WalletHistory";
 import WalletPayout from "./WalletPayout";
 import { WalletPinChange, WalletPinCreate, WalletPinRecovery, WalletSettings } from "./WalletSettings";
 import "./wallet.css";
+import Image from "next/image";
 
 /** Sub-path → screen (same names as the app's wallet stack) */
 const VIEWS = {
@@ -56,7 +57,7 @@ export default function WalletShell({ role, base }) {
           {role === "customer" ? (
             <div className="wl-topbar">
               <Link href="/" className="wl-brand" aria-label="DeeDyte home">
-                <img src={logo_img.src} alt="" />
+                <Image src={logo_img} alt="" />
                 <span>DeeDyte</span>
               </Link>
               <div className="wl-topbar__nav" role="navigation" aria-label="Wallet navigation">

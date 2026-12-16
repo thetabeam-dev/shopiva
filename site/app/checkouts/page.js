@@ -16,6 +16,7 @@ import {
   normalizeShopDelivery,
   parseShopId,
 } from "@/lib/vendorDelivery";
+import Image from "next/image";
 
 const AUTH_URL = "/api/user/authorization";
 
@@ -627,7 +628,7 @@ export default function CheckoutPage() {
                           {thumb && (item.thumbnailIsVideo || isVideoUrl(thumb)) ? (
                             <video src={thumb} muted loop playsInline autoPlay preload="metadata" />
                           ) : thumb ? (
-                            <img src={thumb} alt="" />
+                            <Image src={thumb} alt="" unoptimized width={400} height={400} />
                           ) : null}
                         </div>
                         <p className="co-item__was">

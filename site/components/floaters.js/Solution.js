@@ -12,6 +12,7 @@ import start_svg from "../../svgs/security-protection-shield-start-svgrepo-com.s
 import sell_svg from "../../svgs/coin-vector-svgrepo-com.svg";
 import market_svg from "../../svgs/market-stand-svgrepo-com.svg";
 import manage_svg from "../../svgs/package-alt-svgrepo-com.svg";
+import Image from "next/image";
 
 // ============================================================================
 // CONSTANTS
@@ -94,8 +95,8 @@ export default function Solution() {
       {/* Section Header */}
       <h5>
         <span>
-          <img
-            src={section.icon.src}
+          <Image
+            src={section.icon}
             style={{ height: "30px", width: "30px" }}
             alt={section.title}
           />

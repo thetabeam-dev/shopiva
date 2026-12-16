@@ -15,6 +15,7 @@ import { reset_entrepreneur_shop } from "../../redux/entrepreneur/entrepreneur_s
 import { signOut } from "next-auth/react";
 import "./style.css";
 import shop_svg from "../../svgs/shop-svgrepo-com.svg";
+import Image from "next/image";
 
 // ============================================================================
 // CONSTANTS
@@ -208,11 +209,11 @@ export default function ProfileFloater() {
           style={{ cursor: entrepreneurShop?.id != null ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "flex-start" }}
         >
           
-          <img src={
+          <Image src={
             (
               entrepreneurShop?.logo ?
               entrepreneurShop?.logo
-              :shop_svg.src
+              :shop_svg
 
             )
           } alt="shop logo" style={{
@@ -227,8 +228,8 @@ export default function ProfileFloater() {
         {/* All Stores Link */}
         {/* <li onClick={handleAllStores} style={{ cursor: "pointer" }}>
           <span>
-            <img
-              src={shop_svg.src}
+            <Image
+              src={shop_svg}
               alt="All stores"
               style={{ height: "20px", width: "20px" }}
             />

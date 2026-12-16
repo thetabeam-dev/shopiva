@@ -11,6 +11,7 @@
  */
 
 import "./assets/review.css";
+import Image from "next/image";
 
 /**
  * @param {Object} props
@@ -28,7 +29,7 @@ export default function ReviewCard({ item, selected = false, onOpen }) {
       onClick={() => onOpen(item)}
     >
       <span className="act-rv-card__top">
-        <img className="act-rv-card__image" src={item.thumb} alt="" width={44} height={44} />
+        <Image className="act-rv-card__image" src={item.thumb} alt="" width={44} height={44} unoptimized />
         <span className="act-rv-card__body">
           <span className="act-rv-card__order">ORD-{item.orderId}</span>
           <span className="act-rv-card__meta">

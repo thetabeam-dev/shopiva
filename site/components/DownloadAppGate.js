@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { APP_STORE_URL, PLAY_STORE_URL } from "../lib/siteNavigation";
+import Image from "next/image";
 
 /**
  * Play Store link that carries the current page as `deeplink` in the install
@@ -135,7 +136,7 @@ export default function DownloadAppGate({
             rel="noopener noreferrer"
             style={buttonStyle}
           >
-            <img src="/svgs/app_store.svg" alt="" style={{ height: 32, width: 32 }} />
+            <Image src="/svgs/app_store.svg" alt="" style={{ height: 32, width: 32 }} unoptimized width={32} height={32} />
             <b>App Store</b>
           </a>
           <a
@@ -144,7 +145,7 @@ export default function DownloadAppGate({
             rel="noopener noreferrer"
             style={buttonStyle}
           >
-            <img src="/svgs/play_store.svg" alt="" style={{ height: 32, width: 32 }} />
+            <Image src="/svgs/play_store.svg" alt="" style={{ height: 32, width: 32 }} unoptimized width={32} height={32} />
             <b>Play Store</b>
           </a>
           {onClose ? (

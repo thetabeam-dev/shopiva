@@ -9,6 +9,7 @@ import "./styles/m.css";
 import "./styles/l.css";
 import "./styles/xxl.css";
 import logo_img from "../../../images/Deedyte.png";
+import Image from "next/image";
 
 const NIGERIAN_NATIONAL_LENGTH = 10; // digits only (e.g. 8012345678)
 const E164_PREFIX = "+234";
@@ -119,9 +120,9 @@ export default function WaitList() {
       <div className="wait-list-cnt">
         <div className="left">
           <a href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
-            <img
+            <Image
               className="img"
-              src={logo_img.src}
+              src={logo_img}
               style={{ height: "50px", width: "50px" }}
               alt=""
             />

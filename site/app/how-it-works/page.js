@@ -7,6 +7,7 @@ import BasketSvg from "../../svgs/basket.svg";
 import PhoneSvg from "../../svgs/phone.svg";
 import BikeSvg from "../../svgs/bike.svg";
 import { APP_STORE_URL, PLAY_STORE_URL } from "../../lib/siteNavigation";
+import Image from "next/image";
 
 const STEPS = [
   {
@@ -44,8 +45,8 @@ export default function HowItWorksPage() {
         <div className="legal-page__card-grid" style={{ marginTop: 8 }}>
           {STEPS.map((step) => (
             <div className="legal-page__card" key={step.title}>
-              <img
-                src={step.icon.src}
+              <Image
+                src={step.icon}
                 alt=""
                 width={48}
                 height={48}

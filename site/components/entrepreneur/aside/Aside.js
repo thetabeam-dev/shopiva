@@ -43,6 +43,7 @@ import support_svg from "../../../svgs/support-help-headset-svgrepo-com.svg";
 import tutorials_svg from "../../../svgs/transaction-minus-svgrepo-com.svg";
 import { useSelector } from "react-redux";
 import { getStoredEntrepreneurShopId } from "../../../lib/entrepreneurDefaultShop";
+import Image from "next/image";
 
 function normalizeEntrepreneurPath(pathname) {
   const raw = (pathname || "").split("?")[0];
@@ -282,8 +283,8 @@ export default function Aside() {
           aria-current={simpleActive ? "page" : undefined}
         >
           <span>
-            <img
-              src={item.icon.src}
+            <Image
+              src={item.icon}
               style={{ height: "20px", width: "20px" }}
               alt={item.label}
             />
@@ -316,8 +317,8 @@ export default function Aside() {
           aria-expanded={isOpen}
         >
           <span>
-            <img
-              src={item.icon.src}
+            <Image
+              src={item.icon}
               style={{ height: "20px", width: "20px" }}
               alt={item.label}
             />
@@ -325,8 +326,8 @@ export default function Aside() {
           &nbsp;&nbsp;
           <span>{item.label}</span>
           <span style={{ position: "absolute", right: "5px", top: "5px" }}>
-            <img
-              src={arrow_svg.src}
+            <Image
+              src={arrow_svg}
               style={{ height: "20px", width: "20px", rotate: "-90deg" }}
               alt="Expand"
             />
@@ -394,8 +395,8 @@ export default function Aside() {
         aria-current={resourceActive ? "page" : undefined}
       >
         <span>
-          <img
-            src={item.icon.src}
+          <Image
+            src={item.icon}
             style={{ height: "20px", width: "20px" }}
             alt={item.label}
           />

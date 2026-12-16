@@ -6,6 +6,7 @@
 import React from "react";
 import Link from "next/link";
 import { formatBlogDate } from "../../lib/blogPosts";
+import Image from "next/image";
 
 /**
  * @param {{ post: import("../../lib/blogPosts").BlogPost }} props
@@ -15,7 +16,7 @@ export default function BlogPostContent({ post }) {
     <article className="blog-post">
       <div className="blog-post__media">
         {post.image ? (
-          <img src={post.image} alt={post.imageAlt || post.title} />
+          <Image src={post.image} alt={post.imageAlt || post.title} unoptimized width={400} height={400} />
         ) : null}
       </div>
       <div className="blog-post__content">

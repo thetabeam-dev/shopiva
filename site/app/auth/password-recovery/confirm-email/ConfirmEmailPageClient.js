@@ -6,6 +6,7 @@ import Link from "next/link";
 
 import "../../styles/xxl.css";
 import logo_img from "../../../../images/Deedyte.png";
+import Image from "next/image";
 
 const ROLES = { entrepreneur: "entrepreneur", customer: "customer" };
 
@@ -70,7 +71,7 @@ export default function ConfirmEmailPage() {
         }}>
           <section style={{ marginLeft: "0px", flexDirection: "row", display: "flex", alignItems: "flex-start", justifyContent: "flex-start", width: "100%"}}>
             <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
-              <img src={logo_img.src} style={{ height: "40px", width: "40px", borderRadius: "7px" }} alt="Deedyte" />
+              <Image src={logo_img} style={{ height: "40px", width: "40px", borderRadius: "7px" }} alt="Deedyte" />
             </Link>
             &nbsp;
             &nbsp;

@@ -10,6 +10,7 @@ import {
   PLAY_STORE_URL,
   PRIMARY_SITELINKS,
 } from "../lib/siteNavigation";
+import Image from "next/image";
 
 export default function SiteFooter() {
   return (
@@ -20,9 +21,9 @@ export default function SiteFooter() {
         <div className="footer-brand">
           <div className="footer-logo-row">
             <a href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
-              <img
+              <Image
                 className="footer-logo"
-                src={logo_img.src}
+                src={logo_img}
                 alt="Deedyte logo"
                 width={48}
                 height={48}

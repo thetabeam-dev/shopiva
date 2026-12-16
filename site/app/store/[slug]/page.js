@@ -10,6 +10,7 @@ import { IoSearchOutline, IoShareOutline, IoStar } from "react-icons/io5";
 import { SITE_ORIGIN } from "@/lib/siteNavigation";
 import { recordShopView } from "@/lib/explore";
 import "./vendor-store.css";
+import Image from "next/image";
 
 function formatNgn(n) {
   return `₦${Number(n || 0).toLocaleString("en-NG", { maximumFractionDigits: 0 })}`;
@@ -151,7 +152,7 @@ export default function PublicShopPage() {
       <div className="vendor-store__profile">
         <div className="vendor-store__identity">
           {shop?.logo ? (
-            <img className="vendor-store__logo" src={shop.logo} alt="" />
+            <Image className="vendor-store__logo" src={shop.logo} alt="" unoptimized width={400} height={400} />
           ) : (
             <span className="vendor-store__logo--fallback">{name.slice(0, 1)}</span>
           )}
@@ -253,7 +254,7 @@ export default function PublicShopPage() {
                     {product.thumbnail && isVideoFile(product.thumbnail) ? (
                       <video src={product.thumbnail} muted playsInline preload="metadata" />
                     ) : product.thumbnail ? (
-                      <img src={product.thumbnail} alt="" />
+                      <Image src={product.thumbnail} alt="" unoptimized width={400} height={400} />
                     ) : null}
                     <p className="vendor-store-card__title">{product.name}</p>
                   </div>

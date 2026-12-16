@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useParams, usePathname } from "next/navigation"
 import "./styles/s.css"
 import "./styles/xxl.css"
+import Image from "next/image";
 
 /** Placeholder detail — replace with API by dispute id */
 const MOCK_DETAIL = {
@@ -478,12 +479,15 @@ export default function DisputeDetailPage() {
                               </div>
                             ) : (
                               <div className="dispute-detail-media-thumb-img-wrap">
-                                <img
+                                <Image
                                   src={item.url}
                                   alt=""
                                   className="dispute-detail-media-thumb-img"
                                   loading="lazy"
                                   decoding="async"
+                                  unoptimized
+                                  width={400}
+                                  height={400}
                                 />
                               </div>
                             )}
@@ -685,11 +689,14 @@ export default function DisputeDetailPage() {
                   <a href={evidenceViewer.url}>Download this video</a>
                 </video>
               ) : (
-                <img
+                <Image
                   key={evidenceViewer.id ?? evidenceViewer.url}
                   src={evidenceViewer.url}
                   alt=""
                   className="dispute-detail-evidence-modal-img"
+                  unoptimized
+                  width={400}
+                  height={400}
                 />
               )}
             </div>

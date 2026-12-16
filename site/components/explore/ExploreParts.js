@@ -22,6 +22,7 @@ import {
 } from "react-icons/io5";
 import { COMMERCE_KIND_OPTIONS } from "../../lib/commerceKind";
 import { recordShopView, searchPlaces, shopCover, shopLogo, shopPlace, shopRating } from "../../lib/explore";
+import Image from "next/image";
 
 // ============================================================================
 // SHOP CARD
@@ -54,7 +55,7 @@ export function ShopCard({ shop, className = "", onOpen }) {
     >
       <div className="ex-card__cover">
         {cover ? (
-          <img src={cover} alt="" loading="lazy" className="ex-card__img" />
+          <Image src={cover} alt="" loading="lazy" className="ex-card__img" unoptimized width={400} height={400} />
         ) : (
           <div className="ex-card__img ex-card__img--fallback">
             <span>{letter}</span>
@@ -66,7 +67,7 @@ export function ShopCard({ shop, className = "", onOpen }) {
         </div>
         <div className="ex-card__logo">
           {logo ? (
-            <img src={logo} alt="" loading="lazy" />
+            <Image src={logo} alt="" loading="lazy" unoptimized width={400} height={400} />
           ) : (
             <div className="ex-card__logo-fallback">{letter}</div>
           )}

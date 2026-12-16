@@ -7,6 +7,7 @@ import { deleteProduct, getShopsByOwner, getProducts } from "../../../lib/produc
 import { set_entrepreneur_shop_details } from "../../../redux/entrepreneur/entrepreneur_shop"
 import "./styles/xxl.css"
 import "./styles/s.css"
+import Image from "next/image";
 
 function shopRowId(s) {
   return s?.id ?? s?.shop_id
@@ -88,7 +89,7 @@ function ProductTableRow({
         <div className="product-list-cell-product">
           {thumb ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img className="product-list-thumb" src={thumb} alt="" width={44} height={44} />
+            <Image className="product-list-thumb" src={thumb} alt="" width={44} height={44} unoptimized />
           ) : (
             <span className="product-list-thumb-placeholder" aria-hidden />
           )}

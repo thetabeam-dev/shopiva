@@ -41,6 +41,7 @@ import Solution from "../../components/floaters.js/Solution";
 import Resources from "../../components/floaters.js/Resources";
 import MenuComp from "../../components/floaters.js/Menu";
 import SiteFooter from "../../components/SiteFooter";
+import Image from "next/image";
 
 // ============================================================================
 // CONSTANTS
@@ -275,8 +276,8 @@ function CustomerFreeLayout({ children }) {
    */
   const renderMobileMenuButton = () => (
     <section style={{ marginRight: "10px" }} onClick={handleMenu}>
-      <img
-        src={menuActive ? close_img.src : menu_img.src}
+      <Image
+        src={menuActive ? close_img : menu_img}
         style={{ height: "35px", width: "35px", borderRadius: "10px" }}
         alt="Menu toggle"
       />
@@ -297,9 +298,9 @@ function CustomerFreeLayout({ children }) {
       > */}
         {/* Logo Section */}
         {/* <section id="header-logo-cnt" style={{ width: "fit-content", flex: "0 0 auto" }}>
-          <img
+          <Image
             className="inscription"
-            src={logo_img.src}
+            src={logo_img}
             alt="DeeDyte"
             width={40}
             height={40}
