@@ -9,6 +9,7 @@ export interface EmailOptions {
     html?: string;
     cc?: string | string[];
     bcc?: string | string[];
+    replyTo?: string;
     attachments?: EmailAttachment[];
 }
 

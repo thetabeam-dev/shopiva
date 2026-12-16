@@ -38,7 +38,12 @@ import connect_svg from "../../svgs/target-audience-svgrepo-com.svg";
 import Solution from "../../components/floaters.js/Solution";
 import Resources from "../../components/floaters.js/Resources";
 import MenuComp from "../../components/floaters.js/Menu";
-import { LEGAL_AND_DOC_LINKS, PRIMARY_SITELINKS } from "../../lib/siteNavigation";
+import HomeAccountMenu from "../../components/home/HomeAccountMenu";
+import { LEGAL_AND_DOC_LINKS, PRIMARY_SITELINKS,
+  COMPANY_EMAIL,
+  COMPANY_PHONE_DISPLAY,
+  COMPANY_PHONE_TEL,
+} from "../../lib/siteNavigation";
 
 // ============================================================================
 // CONSTANTS
@@ -99,6 +104,10 @@ export default function EntrepreneurFreeLayout({ children }) {
   // ============================================================================
 
   const pathname = usePathname();
+  const normalizedPath = (pathname || "").replace(/\/+$/, "") || "/";
+  /** Pages with a full-screen hero: the header stays pinned and turns solid once the hero scrolls away. */
+  const hasPinnedHeader =
+    normalizedPath === "/" || /^\/(entrepreneur|customer)\/[a-z]{2}$/i.test(normalizedPath);
   const { entrepreneur_id } = useSelector((state) => state.entrepreneur_id);
 
   // UI State
@@ -108,6 +117,7 @@ export default function EntrepreneurFreeLayout({ children }) {
   const [resourcesMenu, setResourcesMenu] = useState(false);
   const [headlineIndex, setHeadlineIndex] = useState(0);
   const [screenWidth, setScreenWidth] = useState(0);
+  const [pastHero, setPastHero] = useState(false);
 
   // ============================================================================
   // EFFECTS
@@ -131,6 +141,32 @@ export default function EntrepreneurFreeLayout({ children }) {
   useEffect(() => {
     setScreenWidth(window.innerWidth);
   }, []);
+
+  // Hero pages only: track whether the hero has scrolled out of view so the
+  // pinned header can switch from transparent to a solid bar.
+  useEffect(() => {
+    if (!hasPinnedHeader) {
+      setPastHero(false);
+      return undefined;
+    }
+
+    const updatePastHero = () => {
+      // `/` uses `.home-hero`; the locale landing pages use the <header> hero element.
+      const hero = document.querySelector(".home-hero") || document.querySelector("header");
+      const header = document.querySelector(".header");
+      if (!hero) return;
+      const headerHeight = header ? header.offsetHeight : 0;
+      setPastHero(hero.getBoundingClientRect().bottom <= headerHeight);
+    };
+
+    updatePastHero();
+    window.addEventListener("scroll", updatePastHero, { passive: true });
+    window.addEventListener("resize", updatePastHero);
+    return () => {
+      window.removeEventListener("scroll", updatePastHero);
+      window.removeEventListener("resize", updatePastHero);
+    };
+  }, [hasPinnedHeader]);
 
   // Unlock document scroll (globals.css locks html/body to 100vh + overflow hidden)
   useEffect(() => {
@@ -219,7 +255,8 @@ export default function EntrepreneurFreeLayout({ children }) {
     );
   };
 
-  const normalizedPath = (pathname || "").replace(/\/+$/, "") || "/";
+  /** About-page stylesheets are scoped to `.about-page` so they never leak into other routes. */
+  const isAboutPage = normalizedPath === "/about" || normalizedPath.startsWith("/about/");
   const isPublicInfoPage =
     normalizedPath === "/" ||
     [
@@ -264,13 +301,18 @@ export default function EntrepreneurFreeLayout({ children }) {
 
       <ul>
 
-        <li onClick={() => {
-          // setSolutionMenu(false);
-          // setResourcesMenu(!resourcesMenu);
-          window.open("/contact")
-        }}>
-          Contacts
-        </li>
+        {normalizedPath === "/" ? (
+          // Homepage: customer account dropdown (signed-in only) replaces the Contacts link
+          <HomeAccountMenu />
+        ) : (
+          <li style={{ borderRadius: "7px" }} onClick={() => {
+            // setSolutionMenu(false);
+            // setResourcesMenu(!resourcesMenu);
+            window.open("/contact")
+          }}>
+            Contacts
+          </li>
+        )}
 
         {/* <li onClick={() => window.open("/about")}>
           About
@@ -286,7 +328,7 @@ export default function EntrepreneurFreeLayout({ children }) {
     <section style={{ marginRight: "10px" }} onClick={handleMenu}>
       <img
         src={menuActive ? close_img.src : menu_img.src}
-        style={{ height: "35px", width: "35px", borderRadius: "10px" }}
+        style={{ height: "35px", width: "35px", borderRadius: "7px" }}
         alt="Menu toggle"
       />
     </section>
@@ -339,7 +381,7 @@ export default function EntrepreneurFreeLayout({ children }) {
             fontWeight: "500",
             color: "#fff",
             background: "rgba(0, 146, 110, 1)",
-            borderRadius: "15px",
+            borderRadius: "7px",
             width: "fit-content",
             padding: "10px",
           }}
@@ -385,12 +427,12 @@ export default function EntrepreneurFreeLayout({ children }) {
                 marginLeft: "5px",
                 boxShadow: "0 4px 30px rgba(0, 0, 0, 0.1)",
                 width: "fit-content",
-                borderRadius: "8px",
+                borderRadius: "7px",
               }}
             >
               <img
                 src={feature.icon.src}
-                style={{ height: "50px", width: "50px", borderRadius: "10px" }}
+                style={{ height: "50px", width: "50px", borderRadius: "7px" }}
                 alt={feature.title}
               />
             </div>
@@ -410,18 +452,25 @@ export default function EntrepreneurFreeLayout({ children }) {
   // ============================================================================
 
   return (
-    <>
+    <div className={isAboutPage ? "about-page" : undefined} style={{ display: "contents" }}>
       {/* Header */}
       <div
         className="header"
         style={{
-          position: "absolute",
+          // Hero pages: header stays pinned; it turns solid once the hero is out of view.
+          position: hasPinnedHeader ? "fixed" : "absolute",
           top: "0",
           left: "0",
           zIndex: "10000",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          // The homepage account dropdown hangs below the header bar
+          ...(normalizedPath === "/" ? { overflow: "visible" } : {}),
+          ...(pastHero
+            ? { background: "#fff", boxShadow: "0 2px 14px rgba(0, 53, 28, 0.12)" }
+            : {}),
+          transition: "background 0.2s ease, box-shadow 0.2s ease",
         }}
         
       >
@@ -435,11 +484,13 @@ export default function EntrepreneurFreeLayout({ children }) {
             alignItems: "flex-end",
           }}
         >
-          <img
-            src={logo_img.src}
-            style={{ borderRadius: "10px" }}
-            alt="Deedyte logo"
-          />
+          <a href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
+            <img
+              src={logo_img.src}
+              style={{ borderRadius: "7px" }}
+              alt="Deedyte logo"
+            />
+          </a>
           &nbsp;
         </section>
 
@@ -452,9 +503,9 @@ export default function EntrepreneurFreeLayout({ children }) {
              background: "transparent"
           }}>
             {loggedIn && (
-              <li onClick={() => { window.location.href = "/auth/login?role=entrepreneur"; }}>Continue Selling</li>
+              <li style={{ borderRadius: "7px" }} onClick={() => { window.location.href = "/entrepreneur/ng"; }}>Continue Selling</li>
             )}
-            <li onClick={() => { window.location.href = "/auth/login?role=entrepreneur"; }}>Start Selling</li>
+            <li style={{ borderRadius: "7px" }} onClick={() => { window.location.href = "/entrepreneur/ng"; }}>Start Selling</li>
           </ul>
         </section>
 
@@ -494,18 +545,32 @@ export default function EntrepreneurFreeLayout({ children }) {
           {/* Logo */}
           <div className="footer-brand">
             <div className="footer-logo-row">
-              <img
-                className="footer-logo"
-                src={logo_img.src}
-                alt="Deedyte logo"
-              />
+              <a href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
+                <img
+                  className="footer-logo"
+                  style={{ borderRadius: "7px" }}
+                  src={logo_img.src}
+                  alt="Deedyte logo"
+                />
+              </a>
             </div>
+            <span className="footer-contact-spacer" aria-hidden="true" />
+            <h6 className="footer-contact">
+              <a href={`mailto:${COMPANY_EMAIL}`} style={{ color: "#fff", textDecoration: "none" }}>
+                {COMPANY_EMAIL}
+              </a>
+            </h6>
+            <h6 className="footer-contact" style={{ marginTop: 8 }}>
+              <a href={`tel:${COMPANY_PHONE_TEL}`} style={{ color: "#fff", textDecoration: "none" }}>
+                {COMPANY_PHONE_DISPLAY}
+              </a>
+            </h6>
           </div>
 
           <div className="footer-column">
             <h6 className="footer-heading">Explore</h6>
             <ul className="footer-links">
-              {PRIMARY_SITELINKS.map((link) => (
+              {PRIMARY_SITELINKS.filter((link) => link.path !== "/pricing").map((link) => (
                 <li className="footer-link" key={link.path}>
                   <a href={link.path} style={{ color: "#fff" }}>
                     {link.title}
@@ -582,6 +647,6 @@ export default function EntrepreneurFreeLayout({ children }) {
         </section>
       </footer>
       ) : null}
-    </>
+    </div>
   );
 }

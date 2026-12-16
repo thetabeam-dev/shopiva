@@ -32,6 +32,7 @@ import report_svg from "../../../svgs/report-flag-1420-svgrepo-com.svg";
 import inventory_svg from "../../../svgs/store-inventory-inventory-stock-supply-svgrepo-com (1).svg";
 import settings_svg from "../../../svgs/settings-svgrepo-com (7).svg";
 import transaction_svg from "../../../svgs/transaction-minus-svgrepo-com.svg";
+import wallet_svg from "../../../svgs/wallet-svgrepo-com.svg";
 import referral_svg from "../../../svgs/transaction-minus-svgrepo-com.svg";
 import arrow_svg from "../../../svgs/back-svgrepo-com (3).svg";
 import marketing_svg from "../../../svgs/marketing-svgrepo-com.svg";
@@ -112,10 +113,10 @@ const NAV_ITEMS = {
     hasSubmenu: false,
     submenu: [
       { link: "transaction/balance", label: "Balance" },
-      { link: "transaction/wallet", label: "Wallet" },
       { link: "payout", label: "Payout Details" },
     ],
   },
+  wallet: { icon: wallet_svg, label: "Wallet", hasSubmenu: false },
   // reports: {
   //   icon: report_svg,
   //   label: "Reports",

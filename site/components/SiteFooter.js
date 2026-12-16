@@ -3,6 +3,9 @@
 import logo_img from "../images/Deedyte.png";
 import {
   APP_STORE_URL,
+  COMPANY_EMAIL,
+  COMPANY_PHONE_DISPLAY,
+  COMPANY_PHONE_TEL,
   LEGAL_AND_DOC_LINKS,
   PLAY_STORE_URL,
   PRIMARY_SITELINKS,
@@ -16,25 +19,36 @@ export default function SiteFooter() {
       <section className="footer-main">
         <div className="footer-brand">
           <div className="footer-logo-row">
-            <img
-              className="footer-logo"
-              src={logo_img.src}
-              alt="Deedyte logo"
-              width={48}
-              height={48}
-              style={{ width: 48, height: 48, objectFit: "contain" }}
-            />
+            <a href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
+              <img
+                className="footer-logo"
+                src={logo_img.src}
+                alt="Deedyte logo"
+                width={48}
+                height={48}
+                style={{ width: 48, height: 48, objectFit: "contain" }}
+              />
+            </a>
           </div>
           <span className="footer-contact-spacer" aria-hidden="true" />
           <div>
-            <h6 className="footer-contact">admin@deedyte.com</h6>
+            <h6 className="footer-contact">
+              <a href={`mailto:${COMPANY_EMAIL}`} style={{ color: "#fff", textDecoration: "none" }}>
+                {COMPANY_EMAIL}
+              </a>
+            </h6>
+            <h6 className="footer-contact" style={{ marginTop: 8 }}>
+              <a href={`tel:${COMPANY_PHONE_TEL}`} style={{ color: "#fff", textDecoration: "none" }}>
+                {COMPANY_PHONE_DISPLAY}
+              </a>
+            </h6>
           </div>
         </div>
 
         <div className="footer-column">
           <h6 className="footer-heading">Explore</h6>
           <ul className="footer-links">
-            {PRIMARY_SITELINKS.map((link) => (
+            {PRIMARY_SITELINKS.filter((link) => link.path !== "/pricing").map((link) => (
               <li className="footer-link" key={link.path}>
                 <a href={link.path} style={{ color: "#fff" }}>
                   {link.title}

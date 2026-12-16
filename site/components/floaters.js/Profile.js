@@ -183,11 +183,11 @@ export default function ProfileFloater() {
       await signOut({ redirect: false });
       
       // Redirect to login page
-      window.location.href = "/auth/login?role=entrepreneur";
+      window.location.href = "/auth/login";
     } catch (error) {
       console.error("Logout error:", error);
       // Still redirect even if there's an error
-      window.location.href = "/auth/login?role=entrepreneur";
+      window.location.href = "/auth/login";
     }
   };
 

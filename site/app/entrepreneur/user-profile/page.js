@@ -153,7 +153,7 @@ export default function UserProfile() {
         <div className="up-content">
           <div className="up-content__inner">
             <h1 className="up-content__heading">
-              {active_panel ? "Vendor account settings" : "Vendor security settings"} — Making Commerce Safe For Everyone
+              {active_panel ? "Vendor account settings" : "Vendor security settings"}
             </h1>
             {profileError ? <p className="up-alert up-alert--error">{profileError}</p> : null}
             {active_panel ? (

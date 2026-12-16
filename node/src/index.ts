@@ -18,6 +18,7 @@ import passport from "passport";
 import { configurePassport } from "./config/passport.js";
 import { OAuthRouter } from "./routes/oauth.js";
 import { WhatsAppConnectRouter } from "./routes/whatsapp.js";
+import { ContactRouter } from "./routes/contact.js";
 import jwt from "jsonwebtoken";
 import { getJwtSecret } from "./middleware/auth.js";
 import handleSocketConnection from "./services/socket.js";
@@ -447,6 +448,7 @@ app.use(BusinessRouter);
 app.use(BuyerRouter);
 app.use(StorefrontRouter);
 app.use(WhatsAppConnectRouter);
+app.use(ContactRouter);
 
 
 

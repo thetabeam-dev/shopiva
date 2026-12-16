@@ -118,12 +118,14 @@ export default function WaitList() {
     <>
       <div className="wait-list-cnt">
         <div className="left">
-          <img
-            className="img"
-            src={logo_img.src}
-            style={{ height: "50px", width: "50px" }}
-            alt=""
-          />
+          <a href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
+            <img
+              className="img"
+              src={logo_img.src}
+              style={{ height: "50px", width: "50px" }}
+              alt=""
+            />
+          </a>
           <label className="launch-date" htmlFor="">
             Launching September 8th, 2026.
           </label>

@@ -1,0 +1,357 @@
+/* Product reviews: pending list + write-review panel (mirrors the mobile app) */
+
+/* ---------- List ---------- */
+
+.act-page .act-rv-card {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 7px;
+  background: #fff;
+  color: #111;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.act-page .act-rv-card:hover {
+  border-color: #0d9488;
+}
+
+.act-page .act-rv-card.is-selected {
+  border-color: #0d9488;
+  box-shadow: 0 0 0 1px #0d9488;
+}
+
+.act-page .act-rv-card__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.act-page .act-rv-card__image {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 7px;
+  background: #e5e7eb;
+  object-fit: cover;
+}
+
+.act-page .act-rv-card__body {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+.act-page .act-rv-card__order {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #111;
+}
+
+.act-page .act-rv-card__meta {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.8125rem;
+  color: #333;
+  overflow-wrap: anywhere;
+}
+
+.act-page .act-rv-card__action {
+  flex: 0 0 auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #0d9488;
+}
+
+.act-page .act-rv-card__shop {
+  display: block;
+  margin-top: 12px;
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+.act-page .act-rv-state {
+  margin: 40px 0;
+  font-size: 0.875rem;
+  color: #6b7280;
+  text-align: center;
+}
+
+.act-page .act-rv-state--error {
+  color: #c62828;
+}
+
+.act-page .act-rv-empty {
+  margin: 40px 0;
+  padding: 0 18px;
+  text-align: center;
+}
+
+.act-page .act-rv-empty__title {
+  margin: 0 0 8px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #111;
+}
+
+.act-page .act-rv-empty__text {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 20px;
+  color: #6b7280;
+}
+
+.act-page .act-rv-notice {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 1px solid #b8e6d9;
+  border-radius: 7px;
+  background: #e0f6ef;
+  font-size: 0.875rem;
+  color: #065f46;
+}
+
+/* ---------- Write-review panel ---------- */
+
+.act-page .act-rv-product {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 12px;
+  padding: 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.act-page .act-rv-product__image {
+  flex: 0 0 72px;
+  width: 72px;
+  height: 72px;
+  border-radius: 7px;
+  background: #eef2f0;
+  object-fit: cover;
+}
+
+.act-page .act-rv-product__image--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+}
+
+.act-page .act-rv-product__meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.act-page .act-rv-product__eyebrow {
+  margin: 0 0 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #00926e;
+}
+
+.act-page .act-rv-product__name {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 22px;
+  color: #111;
+  overflow-wrap: anywhere;
+}
+
+.act-page .act-rv-product__shop {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.act-page .act-rv-box {
+  margin: 0 0 12px;
+  padding: 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.act-page .act-rv-box__title {
+  margin: 0 0 14px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #111;
+  text-align: center;
+}
+
+.act-page .act-rv-box__hint {
+  margin: -8px 0 12px;
+  font-size: 0.8125rem;
+  color: #6b7280;
+  text-align: center;
+}
+
+.act-page .act-rv-stars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.act-page .act-rv-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 4px 3px;
+  border: 0;
+  background: transparent;
+  color: #d1d5db;
+  cursor: pointer;
+}
+
+.act-page .act-rv-star.is-on {
+  color: #00926e;
+}
+
+.act-page .act-rv-stars__label {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #6b7280;
+  text-align: center;
+}
+
+.act-page .act-rv-stars__label.is-on {
+  font-weight: 700;
+  color: #00926e;
+}
+
+.act-page .act-rv-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 0;
+}
+
+.act-page .act-rv-tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 48%;
+  height: auto;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 7px;
+  background: #fafafa;
+  color: #111;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.act-page .act-rv-tag.is-on {
+  color: #fff;
+}
+
+.act-page .act-rv-input {
+  display: block;
+  width: 100%;
+  min-height: 140px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 7px;
+  background: #fafafa;
+  color: #111;
+  font: inherit;
+  font-size: 1rem;
+  resize: vertical;
+  outline: none;
+}
+
+.act-page .act-rv-input:focus {
+  border-color: #00926e;
+  background: #fff;
+}
+
+.act-page .act-rv-count {
+  margin: 8px 0 0;
+  font-size: 0.75rem;
+  color: #6b7280;
+  text-align: right;
+}
+
+.act-page .act-rv-error {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #fdecec;
+  font-size: 0.8125rem;
+  line-height: 20px;
+  color: #b42318;
+}
+
+/* Bottom bar: Submit Review / Cancel */
+.act-page .act-rv-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.act-page .act-rv-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: auto;
+  min-height: 54px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: #00926e;
+  color: #fff;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+
+.act-page .act-rv-submit.is-dim {
+  opacity: 0.55;
+}
+
+.act-page .act-rv-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #6b7280;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}

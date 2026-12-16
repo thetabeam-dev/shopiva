@@ -72,7 +72,9 @@ export default function SuccessClient() {
   return (
     <div className="wa-connect-shell">
       <div className="wa-connect-brand">
-        <Image src={logoImg} alt="DeeDyte" width={48} height={48} priority />
+        <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
+          <Image src={logoImg} alt="DeeDyte" width={48} height={48} priority />
+        </Link>
         <p className="wa-connect-title">DeeDyte</p>
       </div>
       <div className="wa-connect-card">

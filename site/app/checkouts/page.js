@@ -8,7 +8,6 @@ import "./styles/s.css";
 import "../styles/xxl.css";
 import CustomerHeader from "@/components/customers/Header";
 import PageH1 from "@/components/PageH1";
-import { SITE_VISION } from "@/lib/siteNavigation";
 import { API_BACKEND, buyerAuthHeaders } from "@/reusables/shopBackendAuth";
 import {
   estimateLocationShipping,
@@ -420,7 +419,7 @@ export default function CheckoutPage() {
         </nav>
 
         <PageH1 className="page-h1--compact">
-          Secure checkout — {SITE_VISION}
+          Secure checkout
         </PageH1>
 
         {cartLoading || profileLoading ? (
@@ -604,7 +603,7 @@ export default function CheckoutPage() {
               <section className="co-items" aria-labelledby="co-items-title">
                 <div className="co-panel__head">
                   <h2 id="co-items-title">Item details ({totals.units})</h2>
-                  <Link href="/cart">View all ›</Link>
+                  <Link href="/cart/items">View all ›</Link>
                 </div>
                 {cartError ? (
                   <p className="co-status" role="alert">
@@ -621,7 +620,7 @@ export default function CheckoutPage() {
                     const thumb =
                       item.thumbnail ||
                       (Array.isArray(item.images) && item.images[0] ? item.images[0] : "");
-                    const href = item.productId ? `/${item.productId}` : "/cart";
+                    const href = item.productId ? `/${item.productId}` : "/cart/items";
                     return (
                       <Link key={String(item.id)} href={href} className="co-item">
                         <div className="co-item__thumb">

@@ -363,7 +363,9 @@ export default function ShopCreate() {
     return (
       <div className="shop-cnt">
         <div className="left">
-          <img src={logo_img.src} alt="Deedyte" style={{ height: 50, width: 50 }} />
+          <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
+            <img src={logo_img.src} alt="Deedyte" style={{ height: 50, width: 50 }} />
+          </Link>
           <h2 className="shop-header">Create your shop</h2>
           <p className="shop-body">
             Sign in or sign up as a vendor to create your shop and start selling on Deedyte.
@@ -388,7 +390,9 @@ export default function ShopCreate() {
   return (
     <div className="shop-cnt">
       <div className="left">
-        <img src={logo_img.src} alt="Deedyte" style={{ height: 50, width: 50 }} />
+        <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
+            <img src={logo_img.src} alt="Deedyte" style={{ height: 50, width: 50 }} />
+          </Link>
         <h2 className="shop-header">Create your shop</h2>
         <p className="shop-body">
           Give your store a name and a short URL. You can add more details and verification later.
@@ -406,13 +410,15 @@ export default function ShopCreate() {
             }}
           >
             {screenWidth > 0 && screenWidth <= 480 ? (
-              <img
-                src={logo_img.src}
-                alt="Deedyte"
-                width={50}
-                height={50}
-                style={{ height: 50, width: 50, flexShrink: 0 }}
-              />
+              <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex", flexShrink: 0 }}>
+                <img
+                  src={logo_img.src}
+                  alt="Deedyte"
+                  width={50}
+                  height={50}
+                  style={{ height: 50, width: 50, flexShrink: 0 }}
+                />
+              </Link>
             ) : null}
             <b>New shop</b>
           </h4>

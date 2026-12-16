@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { IoSearchOutline, IoShareOutline, IoStar } from "react-icons/io5";
 import { SITE_ORIGIN } from "@/lib/siteNavigation";
+import { recordShopView } from "@/lib/explore";
 import "./vendor-store.css";
 
 function formatNgn(n) {
@@ -64,6 +65,8 @@ export default function PublicShopPage() {
         }
         if (!cancelled) {
           setShop(data.shop && typeof data.shop === "object" ? data.shop : null);
+          // feeds "Recently viewed shops" on Explore (no-op when signed out)
+          if (data.shop?.id) recordShopView(data.shop.id);
           setCatalogAll(Array.isArray(data.products) ? data.products : []);
           setCatalogError("");
         }

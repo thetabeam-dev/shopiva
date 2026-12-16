@@ -1,7 +1,7 @@
 /**
  * Unified auth verification for restricted layouts.
  * Verifies JWT with the same API for both entrepreneur and customer;
- * redirects to /auth/login?role=... if token is missing or invalid.
+ * redirects to /auth/login (with `next`) if token is missing or invalid.
  *
  * @module reusables/verifyAuth
  */
@@ -23,6 +23,8 @@ const CUSTOMER_AUTH_PREFIXES = [
   "/cart",
   "/checkouts",
   "/orders",
+  "/activities",
+  "/wallet",
   "/user-profile",
   "/account",
   "/disputes",
@@ -88,12 +90,14 @@ export function authRoleForPath(pathname) {
 }
 
 function loginPathFor(role, pathname) {
-  const params = new URLSearchParams({ role });
+  // Login is general (not role based); `role` only decides which session was checked
+  const params = new URLSearchParams();
   const next = String(pathname || "").split("?")[0];
   if (next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/auth")) {
     params.set("next", next);
   }
-  return `/auth/login?${params.toString()}`;
+  const query = params.toString();
+  return query ? `/auth/login?${query}` : "/auth/login";
 }
 
 /**
@@ -106,7 +110,7 @@ function cookieNameForRole(role) {
 
 /**
  * Unified auth verification hook.
- * Verifies token with /api/user/authorization; redirects to /auth/login?role=... if invalid
+ * Verifies token with /api/user/authorization; redirects to /auth/login if invalid
  * unless `redirectOnFail` is false (customer in-page sign-in modal).
  *
  * @param {"entrepreneur"|"customer"} role

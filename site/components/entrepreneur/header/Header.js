@@ -104,10 +104,12 @@ export default function Header() {
       <section style={{
         display: "flex"
       }}>
-        <img src={logo.src} style={{
-          height: "28px",
-          width: "28px"
-        }} alt="" />
+        <a href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
+          <img src={logo.src} style={{
+            height: "28px",
+            width: "28px"
+          }} alt="" />
+        </a>
         &nbsp;
         {/* &nbsp; */}
         {/* <h5 style={{margin: "0px"}}>Deedyte</h5> */}

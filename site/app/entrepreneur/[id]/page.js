@@ -288,7 +288,7 @@ export default function Dashboard() {
                 textTransform: "capitalize",
               }}
             >
-              Making Commerce Safe For Everyone
+              Safe selling
               <br />
               for entrepreneurs to enterprise
             </h1>
@@ -465,7 +465,7 @@ export default function Dashboard() {
 
                 <button
                   type="button"
-                  onClick={() => { window.location.href = "/auth/login?role=entrepreneur"; }}
+                  onClick={() => { window.location.href = "/auth/login"; }}
                   style={{
                     background: "#fff",
                     color: "#00926E",

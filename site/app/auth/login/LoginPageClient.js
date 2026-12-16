@@ -16,7 +16,7 @@ import logo_img from "../../../images/Deedyte.png";
 
 import { entrepreneur_overlay_setup } from "../../../reusables/overlay";
 import { setNewCookie } from "../../actions/auth-cookies";
-import { resolvePostLoginNavigation } from "../../../reusables/redirectAfterVendorLogin";
+import { resolveLoginNavigation } from "../../../reusables/redirectAfterVendorLogin";
 import { saveCustomerAccountHint } from "../../../reusables/customerAccountHint";
 // import { startPassportOAuth } from "../../../reusables/passportOAuth";
 import {
@@ -27,12 +27,11 @@ import {
 
 const LOGIN_ENDPOINT = "/api/user/signin";
 
-const ROLES = { entrepreneur: "entrepreneur", customer: "customer" };
-
-function authQuery(role) {
-  const r = role === ROLES.customer ? "customer" : "entrepreneur";
-  return `?role=${r}`;
-}
+/** Signup stays role based; login is general and works for every account */
+const SIGNUP_LINKS = [
+  { role: "entrepreneur", label: "Sign up as a Vendor" },
+  { role: "customer", label: "Sign up as a Customer" },
+];
 
 function safeNextPath(raw) {
   const next = String(raw || "").trim();
@@ -44,21 +43,19 @@ export default function AuthLoginPage() {
   const router = useRouter();
   const dispatch = useDispatch();
   const searchParams = useSearchParams();
-  const roleParam = searchParams.get("role");
-  const role = roleParam === "customer" ? ROLES.customer : ROLES.entrepreneur;
   const nextPath = safeNextPath(searchParams.get("next"));
-  const cookieRole = role === ROLES.entrepreneur ? 1 : 0;
   // const oauthError = searchParams.get("oauth_error");
 
-  async function applyPostLoginNavigation(loginRole) {
-    const nav = await resolvePostLoginNavigation(loginRole);
-    if (loginRole === ROLES.entrepreneur) {
-      if (nav.hasShop !== null) dispatch(set_entrepreneur_has_shop(nav.hasShop));
+  /** Shop owners go back to where they came from; everyone else lands on the index page. */
+  async function applyPostLoginNavigation() {
+    const nav = await resolveLoginNavigation({ next: nextPath });
+    if (nav.hasShop === true) {
+      dispatch(set_entrepreneur_has_shop(true));
       dispatch(set_entrepreneur_shop_details(nav.shop));
     } else {
       dispatch(reset_entrepreneur_shop());
     }
-    router.replace(nextPath || nav.path);
+    router.replace(nav.path);
   }
   const [email, setEmail] = useState("");
   const [pwd, setPwd] = useState("");
@@ -148,11 +145,9 @@ export default function AuthLoginPage() {
         .then(async (result) => {
           const response = await result.json();
           if (response.bool) {
-            await setNewCookie(response.cookie, cookieRole);
-            if (role === ROLES.customer) {
-              saveCustomerAccountHint({ email, name: "" });
-            }
-            await applyPostLoginNavigation(role);
+            await setNewCookie(response.cookie);
+            saveCustomerAccountHint({ email, name: "" });
+            await applyPostLoginNavigation();
           } else {
             handleLoginError(response.data);
             e.target.disabled = false;
@@ -175,23 +170,22 @@ export default function AuthLoginPage() {
       <div className="form-cnt">
         <section>
           <section style={{ marginLeft: "0px", flexDirection: "row", display: "flex", alignItems: "flex-start" }}>
-            <img src={logo_img.src} style={{ height: "40px", width: "40px", borderRadius: "10px" }} alt="DeeDyte" />
+            <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
+              <img src={logo_img.src} style={{ height: "40px", width: "40px", borderRadius: "7px" }} alt="DeeDyte" />
+            </Link>
           </section>
           <h1 className="page-h1 page-h1--auth">
             Sign in to DeeDyte
           </h1>
-          <p style={{ margin: "8px 0 0", fontSize: "12px", color: "#666" }}>
-            {role === ROLES.entrepreneur ? "For Vendors" : "For Customers"}
-          </p>
           {/* Passport OAuth (temporarily disconnected)
           <div style={{ display: "flex", width: "auto", gap: "10px", marginTop: 12 }}>
-            <button type="button" className="shadow-sm" onClick={() => startOAuth("google")} style={{ padding: "2px 15px", height: "40px", background: "#fff", border: "none", borderRadius: "5px" }}>
+            <button type="button" className="shadow-sm" onClick={() => startOAuth("google")} style={{ padding: "2px 15px", height: "40px", background: "#fff", border: "none", borderRadius: "7px" }}>
               <span><img src={gg_svg.src} style={{ height: "20px", width: "20px" }} alt="Google" /></span>
             </button>
-            <button type="button" className="shadow-sm" onClick={() => startOAuth("apple")} style={{ padding: "2px 15px", height: "40px", background: "#fff", border: "none", borderRadius: "5px" }}>
+            <button type="button" className="shadow-sm" onClick={() => startOAuth("apple")} style={{ padding: "2px 15px", height: "40px", background: "#fff", border: "none", borderRadius: "7px" }}>
               <span><img src={a_svg.src} style={{ height: "25px", width: "25px" }} alt="Apple" /></span>
             </button>
-            <button type="button" className="shadow-sm" onClick={() => startOAuth("facebook")} style={{ padding: "2px 15px", height: "40px", background: "#fff", border: "none", borderRadius: "5px" }}>
+            <button type="button" className="shadow-sm" onClick={() => startOAuth("facebook")} style={{ padding: "2px 15px", height: "40px", background: "#fff", border: "none", borderRadius: "7px" }}>
               <span><img src={fb_svg.src} style={{ height: "20px", width: "20px" }} alt="Facebook" /></span>
             </button>
           </div>
@@ -209,18 +203,21 @@ export default function AuthLoginPage() {
               <input style={{ color: "#000", width: "100%" }} onInput={(e) => setPwd(e.target.value)} type="password" placeholder="Password" className="pwd" name="password" id="password" />
             </div>
             <div className="input-cnt" style={{ marginBottom: 4 }}>
-              <Link href={`/auth/password-recovery/confirm-email${authQuery(role)}`} style={{ fontSize: "13px", color: "#00926e" }}>Forgot password?</Link>
+              <Link href="/auth/password-recovery/confirm-email" style={{ fontSize: "13px", color: "#00926e" }}>Forgot password?</Link>
             </div>
             <div className="input-cnt">
-              <button style={{ borderRadius: "8px", background: "#00926e" }} onClick={handleLogin}>Login</button>
+              <button style={{ borderRadius: "7px", background: "#00926e" }} onClick={handleLogin}>Login</button>
             </div>
           </div>
         </section>
 
-        <section className="other-reg-forms">
-          <Link href={`/auth/signup${authQuery(role)}`} style={{ marginLeft: "0", background: "none", border: "none", color: "#00926e", textDecoration: "none", fontSize: "14px" }}>
-            Not registered? Signup.
-          </Link>
+        <section className="other-reg-forms" style={{ height: "auto", flexWrap: "wrap", justifyContent: "flex-start", padding: "8px 0" }}>
+          <span style={{ fontSize: "14px", color: "#666", marginRight: "5px" }}>Not registered?</span>
+          {SIGNUP_LINKS.map(({ role: signupRole, label }) => (
+            <Link key={signupRole} href={`/auth/signup?role=${signupRole}`} style={{ marginLeft: "0", background: "none", border: "none", color: "#00926e", textDecoration: "none", fontSize: "14px" }}>
+              {label}
+            </Link>
+          ))}
         </section>
       </div>
     </div>

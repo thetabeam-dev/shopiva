@@ -15,7 +15,7 @@ import {
 import MetaEmbeddedSignup from "./MetaEmbeddedSignup";
 import logoImg from "../../../images/Deedyte.png";
 
-const LOGIN_HREF = "/auth/login?role=entrepreneur&next=/whatsapp/connect";
+const LOGIN_HREF = "/auth/login?next=/whatsapp/connect";
 const SETTINGS_HREF = "/entrepreneur/settings/integrations/whatsapp";
 
 function mapTicketError(code) {
@@ -258,14 +258,16 @@ export default function WhatsAppConnectFlow() {
   return (
     <div className="wa-connect-shell">
       <div className="wa-connect-brand">
-        <Image
-          src={logoImg}
-          alt="DeeDyte"
-          width={48}
-          height={48}
-          className="wa-connect-logo"
-          priority
-        />
+        <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
+          <Image
+            src={logoImg}
+            alt="DeeDyte"
+            width={48}
+            height={48}
+            className="wa-connect-logo"
+            priority
+          />
+        </Link>
         <div>
           <p className="wa-connect-title">DeeDyte</p>
           <p className="wa-connect-sub">WhatsApp Business</p>

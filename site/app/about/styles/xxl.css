@@ -1,41 +1,41 @@
 @media screen and (min-width: 1201px) {
-    #headline{
+    .about-page #headline {
         font-size: 9vh;
     }
-    #interval-text{
+    .about-page #interval-text {
         font-size: 5vh;
     }
-    #section{
+    .about-page #section {
         padding: 20px 55px;
     }
-    #conclude-cnt{
+    .about-page #conclude-cnt {
         padding: 50px;
     }
-    #globe-section{
+    .about-page #globe-section {
         padding: 20px;
     }
-    #header-logo-cnt{
+    .about-page #header-logo-cnt {
         margin-left: 20px;
         display: flex;
         flex-direction: row;
         width: fit-content;
         align-items: flex-end;
     }
-    #header-logo-cnt h3{
+    .about-page #header-logo-cnt h3 {
         padding-left: 20px;
         margin: 0;
         color: rgba(0, 146, 110, 1);
         font-weight: 1000;
     }
-    #header-logo-cnt img{
+    .about-page #header-logo-cnt img {
         height: 50px;
         width: 50px;
     }
-    ul li div:hover{
+    .about-page ul li div:hover {
         background-color: transparent;
     }
     
-    .customer-free-layout header{
+    .about-page .customer-free-layout header {
         height: 100vh;
         background-color: transparent;
         /* background-color: ; */
@@ -54,7 +54,7 @@
     
     
     
-    .header section ul{
+    .about-page .header section ul {
         list-style-type: none;
         display: flex;
         align-items: center;
@@ -62,7 +62,7 @@
         margin: 0;
         justify-content: center;
     }
-    .header section ul li{
+    .about-page .header section ul li {
         border: 1px solid #00926E;
         padding: 12px 12px;
         border-radius: 25px;
@@ -72,17 +72,17 @@
     
     }
     
-    .header section ul li:last-child{
+    .about-page .header section ul li:last-child {
         background-color: #00926E;
         color: #fff;
     }
     
-    .header section ul li:hover{
+    .about-page .header section ul li:hover {
         background-color: #00926E;
         color: #fff;
     }
     
-    .header{
+    .about-page .header {
         height: 60px;
         background-color: transparent;
         /* background-color: ; */
@@ -99,16 +99,16 @@
         transition: background-color 0.2s ease, box-shadow 0.2s ease;
     }
 
-    .header.header--scrolled{
+    .about-page .header.header--scrolled {
         background-color: #fff;
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
     }
 
-    .header-auth{
+    .about-page .header-auth {
         margin: 0 25px 0 0;
     }
 
-    .customer-free-layout{
+    .about-page .customer-free-layout {
         height: 100vh;
         height: 100dvh;
         max-height: 100vh;
@@ -122,7 +122,7 @@
         -webkit-overflow-scrolling: touch;
     }
 
-    .customer-free-main{
+    .about-page .customer-free-main {
         flex: 1 0 auto;
         width: 100%;
         height: auto !important;
@@ -137,7 +137,7 @@
     }
     
     
-    .customer-free-layout main{
+    .about-page .customer-free-layout main {
         height: calc(100vh - 60px);
         display: flex;
         flex-direction: column;
@@ -146,7 +146,7 @@
         background-color: #f8f8f8;
     }
     
-    .hero-section{
+    .about-page .hero-section {
         width: 100%;
         height: calc(100vh - 0px);
         display: flex;
@@ -158,7 +158,7 @@
         padding: 0px 0px;
     }
 
-    .video-bg{
+    .about-page .video-bg {
         position: absolute;
         top: 0;
         left: 0;
@@ -170,7 +170,7 @@
         pointer-events: none;
     }
 
-    .video-bg video{
+    .about-page .video-bg video {
         position: absolute;
         inset: 0;
         width: 100%;
@@ -179,7 +179,7 @@
         display: block;
     }
 
-    .hero-right{
+    .about-page .hero-right {
         width: 45%;
         height: 100%;
         background-color: transparent;
@@ -193,7 +193,7 @@
         background-color: rgba(0, 146, 110, .2);
     }
 
-    .hero-left{
+    .about-page .hero-left {
         width: 55%;
         height: 100%;
         z-index: 100;
@@ -205,18 +205,18 @@
         background-color: rgba(0, 146, 110, .2);
     }
 
-    .hero-info{
+    .about-page .hero-info {
         width: 470px;
     }
 
-    .hero-left h2{
+    .about-page .hero-left h2 {
         padding: 20px 20px 20px 20px;
         color: rgb(255, 255, 255);
         font-size: 4.5vh;
         font-weight: 800;
     }
 
-    .hero-left ul{
+    .about-page .hero-left ul {
         margin: 0;
         padding: 0;
         display: flex;
@@ -225,7 +225,7 @@
         padding: 0px;
     }
 
-    .theme{
+    .about-page .theme {
         padding: 20px 20px;
         font-weight: 600;
         font-size: large;
@@ -233,7 +233,7 @@
         text-align: justify;
     }
 
-    .download_btn{
+    .about-page .download_btn {
         width: 100%;
         min-height: 120px;
         display: flex;
@@ -246,7 +246,7 @@
         box-sizing: border-box;
     }
 
-    .order_btn{
+    .about-page .order_btn {
         width: 100%;
         height: 120px;
         margin: 5px 0px;
@@ -257,7 +257,7 @@
         cursor: pointer;
     }
 
-    .order_btn button{
+    .about-page .order_btn button {
         padding: 0;
         height: 100%;
         width: 100%;
@@ -273,8 +273,8 @@
         border-radius: 15px;
     }
 
-    .download_btn button,
-    .download_btn a{
+    .about-page .download_btn button,
+.about-page .download_btn a {
         width: 48%;
         min-height: 72px;
         padding: 12px 24px;
@@ -291,18 +291,18 @@
         box-sizing: border-box;
     }
 
-    .download_btn a img{
+    .about-page .download_btn a img {
         height: 36px;
         width: 36px;
         flex-shrink: 0;
     }
 
-    .download_btn a b{
+    .about-page .download_btn a b {
         font-size: 1.15rem;
         white-space: nowrap;
     }
     
-    #about{
+    .about-page #about {
         /* height: 70vh; */
         width: 100%;
         background-color: #ffffff;
@@ -312,7 +312,7 @@
         justify-content: space-between;
     }
     
-    #about h1{
+    .about-page #about h1 {
         color: #00926E;
         font-size: 5.5vh;
         font-weight: 700;
@@ -320,35 +320,35 @@
         margin: 0;
     }
 
-    .about-card-cnt{
+    .about-page .about-card-cnt {
         display: flex;
         margin: 25px;
         color: #000;
     }
 
-    .about-card{
+    .about-page .about-card {
         padding: 10px;
         width: 33.3%;
     }
 
-    .content{
+    .about-page .content {
         padding: 10px;
         text-align: center;
     }
 
-    .title{
+    .about-page .title {
         font-size: large;
         font-weight: 800;
         font-size: 4vh;
         margin: 10px 5px;
     }
 
-    .summary{
+    .about-page .summary {
         font-size: large;
         line-height: 30px;
     }
     
-    #why-section{
+    .about-page #why-section {
         background-color: #00926E;
         color: #fff;
         padding: 60px;
@@ -356,7 +356,7 @@
         align-items: center;
         justify-content: center;
     }
-    #why-card{
+    .about-page #why-card {
         display: flex;
         height: 380px;
         flex-direction: space-between;
@@ -365,19 +365,19 @@
         border-radius: 5px;
         color: #000;
     }
-    #why-card:nth-child(odd){
+    .about-page #why-card:nth-child(odd) {
         flex-direction: row-reverse;
     }
-     #why-card:nth-child(even){
+     .about-page #why-card:nth-child(even) {
         flex-direction: row;
     }
-    #why-card:nth-child(even) .content{
+    .about-page #why-card:nth-child(even) .content {
         width: 60%;
         padding: 25px 35px;
 
         text-align: justify;
     }
-    #why-card:nth-child(odd) .content{
+    .about-page #why-card:nth-child(odd) .content {
         width: 60%;
         padding: 25px 35px;
         text-align: justify;
@@ -386,7 +386,7 @@
         justify-content: space-between;
     }
 
-    #why-card:nth-child(even) img{
+    .about-page #why-card:nth-child(even) img {
         width: 40%;
         height: 100%;
         border-top-left-radius: 5px;
@@ -394,7 +394,7 @@
         /* padding: 10px; */
         text-align: right;
     }
-    #why-card:nth-child(odd) img{
+    .about-page #why-card:nth-child(odd) img {
         width: 40%;
         /* padding: 10px; */
         border-top-right-radius: 5px;
@@ -404,7 +404,7 @@
     }
  
 
-    .input-cnt{
+    .about-page .input-cnt {
         height: auto;
         width: auto;
         display: flex;
@@ -412,13 +412,13 @@
         flex-direction: row;
     }
 
-    .input-cnt input{
+    .about-page .input-cnt input {
         height: 40px;
         width: 200px;
 
     }
 
-    .footer-button{
+    .about-page .footer-button {
         height: 40px;
         width: 70px;
         border-radius: 8px;

@@ -9,10 +9,6 @@ import logo_img from "../../../../images/Deedyte.png";
 
 const ROLES = { entrepreneur: "entrepreneur", customer: "customer" };
 
-function authQuery(role) {
-  return `?role=${role === ROLES.customer ? "customer" : "entrepreneur"}`;
-}
-
 /**
  * Unified reset password page. Token from ?token=...; role from ?role=.
  */
@@ -55,7 +51,7 @@ export default function ResetPasswordPage() {
       if (data.success) {
         setMessage({ type: "success", text: "Password updated. You can now log in." });
         setTimeout(() => {
-          window.location.href = `/auth/login${authQuery(role)}`;
+          window.location.href = `/auth/login`;
         }, 1500);
         return;
       }
@@ -77,7 +73,9 @@ export default function ResetPasswordPage() {
           alignItems: "flex-start"
         }}>
           <section style={{ marginLeft: "0px", flexDirection: "row", display: "flex", alignItems: "flex-start", justifyContent: "flex-start", width: "100%"}}>
-            <img src={logo_img.src} style={{ height: "40px", width: "40px", borderRadius: "10px" }} alt="Deedyte" />
+            <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
+              <img src={logo_img.src} style={{ height: "40px", width: "40px", borderRadius: "7px" }} alt="Deedyte" />
+            </Link>
             &nbsp;
             &nbsp;
             <h2 style={{ margin: "16px 0 8px", fontSize: "1.25rem", color: "#333" }}>Set new password</h2>
@@ -131,7 +129,7 @@ export default function ResetPasswordPage() {
                 </p>
               )}
               <div className="input-cnt">
-                <button type="submit" disabled={submitting || !token} style={{ borderRadius: "8px", background: "#00926e" }}>
+                <button type="submit" disabled={submitting || !token} style={{ borderRadius: "7px", background: "#00926e" }}>
                   {submitting ? "Updating…" : "Reset password"}
                 </button>
               </div>
@@ -140,7 +138,7 @@ export default function ResetPasswordPage() {
         </form>
 
         <section className="other-reg-forms">
-          <Link href={`/auth/login${authQuery(role)}`} style={{ marginLeft: "0", background: "none", border: "none", color: "#00926e", textDecoration: "none", fontSize: "14px" }}>
+          <Link href={`/auth/login`} style={{ marginLeft: "0", background: "none", border: "none", color: "#00926e", textDecoration: "none", fontSize: "14px" }}>
             Back to login
           </Link>
         </section>

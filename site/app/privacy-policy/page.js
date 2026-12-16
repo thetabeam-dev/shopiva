@@ -9,7 +9,7 @@ import PrivacyPolicyContent, {
 export default function PrivacyPolicyPage() {
   return (
     <LegalPageShell
-      title="Privacy Policy — Making Commerce Safe For Everyone"
+      title="Privacy Policy"
       subtitle="How DeeDyte protects your data while you buy and sell"
       toc={PRIVACY_TOC}
     >

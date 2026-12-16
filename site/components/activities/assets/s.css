@@ -1,0 +1,185 @@
+/* Activities dashboard — tablet / mobile (below 1200px): the sidebar becomes a left drawer */
+
+@media screen and (max-width: 1199px) {
+  .act-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+
+  /* Sidebar becomes a drawer that slides in from the left */
+  .act-page .act-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10030;
+    width: min(290px, 84vw);
+    min-height: 0;
+    padding: 16px 14px 24px;
+    overflow-y: auto;
+    border-radius: 0 7px 7px 0;
+    box-shadow: 0 0 40px rgba(0, 35, 18, 0.3);
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.26s;
+  }
+
+  .act-page .act-sidebar.is-open {
+    visibility: visible;
+    transform: translateX(0);
+    transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
+  }
+
+  .act-nav-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10020;
+    display: block;
+    background: rgba(8, 28, 20, 0.5);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease-out;
+  }
+
+  .act-nav-backdrop.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .act-page button.act-menu-btn {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--act-border);
+    border-radius: 7px;
+    background: #fff;
+    color: var(--act-text);
+    cursor: pointer;
+  }
+
+  .act-page button.act-menu-btn:hover {
+    border-color: var(--act-accent);
+    color: var(--act-accent);
+  }
+
+  .act-page .act-header {
+    justify-content: flex-start;
+  }
+
+  .act-page .act-header__back {
+    margin-left: auto;
+  }
+
+  /* Detail panel becomes a bottom sheet over the page */
+  .act-page--detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .act-detail-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10040;
+    display: block;
+    background: rgba(8, 28, 20, 0.5);
+    animation: act-fade-in 0.2s ease-out;
+  }
+
+  .act-detail {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10050;
+    max-width: 640px;
+    max-height: 88vh;
+    margin: 0 auto;
+    padding: 0 12px 24px;
+    border-radius: 7px 7px 0 0;
+    box-shadow: 0 -12px 40px rgba(0, 35, 18, 0.25);
+    animation: act-sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .act-page .act-detail__bar {
+    padding-top: 10px;
+    border-radius: 7px 7px 0 0;
+  }
+
+  .act-detail__grab {
+    display: block;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 4px;
+    margin: 0 auto 4px;
+    border-radius: 7px;
+    background: var(--act-border);
+  }
+}
+
+@keyframes act-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes act-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .act-detail,
+  .act-detail-backdrop {
+    animation: none;
+  }
+
+  .act-page .act-sidebar,
+  .act-nav-backdrop {
+    transition: none;
+  }
+}
+
+@media screen and (max-width: 700px) {
+  .act-header {
+    padding: 14px 16px;
+  }
+
+  .act-header__back {
+    display: none;
+  }
+
+  .act-stats {
+    flex-wrap: wrap;
+  }
+
+  .act-stat {
+    flex: 1 1 33%;
+    padding: 14px 16px;
+  }
+
+  .act-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .act-search {
+    width: 100%;
+  }
+
+  .act-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -7,6 +7,7 @@ import productsSvg from "../../../svgs/prices-svgrepo-com.svg";
 import inventorySvg from "../../../svgs/inventory-logistics-warehouse-svgrepo-com.svg";
 import transactionSvg from "../../../svgs/transaction-minus-svgrepo-com.svg";
 // import moreSvg from "../../../svgs/products-svgrepo-com.svg";
+import walletSvg from "../../../svgs/wallet-svgrepo-com.svg";
 import dispute_svg from "../../../svgs/domestic-dispute-svgrepo-com.svg";
 
 import "./assets/s.css";
@@ -32,6 +33,7 @@ const NAV_LINKS = [
   { url: "/entrepreneur/product", title: "Products", svg: productsSvg },
   { url: "/entrepreneur/inventory", title: "Inventory", svg: inventorySvg },
   { url: "/entrepreneur/transaction", title: "Transaction", svg: transactionSvg },
+  { url: "/entrepreneur/wallet", title: "Wallet", svg: walletSvg },
   { url: "/entrepreneur/disputes", title: "Disputes", svg: dispute_svg },
 ];
 

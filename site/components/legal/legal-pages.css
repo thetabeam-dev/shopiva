@@ -246,6 +246,25 @@ main.legal-route-main nav {
   }
 }
 
+/* The shared `main.legal-route-main aside { width: 100% }` reset would stretch the table of
+   contents across the whole row and squeeze the article; keep it a fixed sidebar. */
+@media screen and (min-width: 960px) {
+  body.legal-route main.legal-route-main aside.legal-page__toc {
+    flex: 0 0 260px !important;
+    width: 260px !important;
+    max-width: 260px !important;
+    position: sticky !important;
+    top: 96px !important;
+    align-self: flex-start !important;
+  }
+}
+
+/* The shared `main.legal-route-main nav { padding: 0 }` reset removes the gap between the
+   line and the links */
+body.legal-route main.legal-route-main aside.legal-page__toc nav {
+  padding: 0 0 0 20px !important;
+}
+
 .legal-page__toc h6 {
   font-size: 1.05rem;
   font-weight: 600;
@@ -482,45 +501,3 @@ main.legal-route-main nav {
   text-decoration: underline;
 }
 
-.legal-page__contact-form {
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 14px;
-  max-width: 560px;
-  width: 100%;
-}
-
-.legal-page__contact-form label {
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 6px;
-  font-size: 0.95rem;
-  color: #333333 !important;
-}
-
-.legal-page__contact-form input,
-.legal-page__contact-form textarea,
-.legal-page__contact-form select {
-  border: 1px solid #ccc;
-  border-radius: 8px;
-  padding: 10px 12px;
-  font-size: 1rem;
-  background: #ffffff !important;
-  color: #111111 !important;
-  width: 100%;
-}
-
-.legal-page__contact-form button {
-  align-self: flex-start;
-  background: #00926e !important;
-  color: #ffffff !important;
-  border: none;
-  border-radius: 8px;
-  padding: 12px 20px;
-  font-size: 1rem;
-  cursor: pointer;
-}
-
-.legal-page__contact-form button:hover {
-  background: #007a5c !important;
-}

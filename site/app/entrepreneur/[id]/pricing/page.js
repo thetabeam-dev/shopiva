@@ -34,7 +34,7 @@ export default function Pricing() {
         <section>
             <h5>Plans & pricing</h5>
 
-            <h1>DeeDyte pricing — Making Commerce Safe For Everyone
+            <h1>DeeDyte pricing
             <br />
             Start for free, then enjoy your first month for 1500</h1>
 

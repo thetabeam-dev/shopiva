@@ -32,7 +32,7 @@ export default function PartnerPage() {
             <Link href="/auth/signup?role=entrepreneur">Create a vendor account</Link>
           </li>
           <li>
-            <Link href="/auth/login?role=entrepreneur">Sign in to your shop</Link>
+            <Link href="/auth/login">Sign in to your shop</Link>
           </li>
           <li>
             <Link href="/pricing">See vendor pricing</Link>

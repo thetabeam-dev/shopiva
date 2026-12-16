@@ -12,6 +12,13 @@ import ProductVariantCardPicker, {
 import { buyerAuthHeaders } from "@/reusables/shopBackendAuth";
 import dynamic from "next/dynamic";
 import DownloadAppGate from "@/components/DownloadAppGate";
+import { useRouter } from "next/navigation";
+import {
+    VendorCartError,
+    addVendorCartLine,
+    fetchVendorCartLines,
+    removeVendorCartLine,
+} from "@/lib/vendorCart";
 
 const PaystackBinder = dynamic(() => import("./paystackBinder"), { ssr: false });
 
@@ -161,6 +168,10 @@ export default function ProductDetail({ product }) {
     });
     const [actionMessage, setActionMessage] = useState("");
     const [appGateOpen, setAppGateOpen] = useState(false);
+    const router = useRouter();
+    /** This product's line in the buyer's vendor cart for the selected variant (null when not added). */
+    const [vendorLine, setVendorLine] = useState(null);
+    const [vendorBusy, setVendorBusy] = useState(false);
     const [localQty, setLocalQty] = useState(1);
     /** null | "adding" | "removing" — drives disabled state and button label while a request runs. */
     const [cartAction, setCartAction] = useState(null);
@@ -294,6 +305,83 @@ export default function ProductDetail({ product }) {
         }
         setAppGateOpen(true);
     }, [product, loadError, requiresVariantPick, selectedInv]);
+
+    const vendorShopId = Number(product?.shop?.id) || 0;
+
+    useEffect(() => {
+        const invId = Number(selectedInv?.id);
+        if (!(vendorShopId > 0) || !Number.isFinite(invId)) {
+            setVendorLine(null);
+            return undefined;
+        }
+        let cancelled = false;
+        fetchVendorCartLines(vendorShopId)
+            .then((lines) => {
+                if (cancelled) return;
+                const match = lines.find((line) => Number(line.inventoryId) === invId);
+                setVendorLine(match ? { lineId: match.cartItemId } : null);
+            })
+            .catch(() => {
+                if (!cancelled) setVendorLine(null);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [vendorShopId, selectedInv?.id]);
+
+    /** Same as the app: add this item to the shop's vendor cart (or take it out again). */
+    const handleVendorCart = useCallback(async () => {
+        setActionMessage("");
+        if (!product || loadError || vendorBusy) return;
+        if (!(vendorShopId > 0)) {
+            setActionMessage("This shop cannot open a vendor cart yet.");
+            return;
+        }
+        if (requiresVariantPick && !selectedInv) {
+            setActionMessage("Choose an option (variant) to continue.");
+            return;
+        }
+        setVendorBusy(true);
+        try {
+            if (vendorLine?.lineId) {
+                await removeVendorCartLine(vendorLine.lineId);
+                setVendorLine(null);
+                setActionMessage("Removed from vendor cart.");
+                return;
+            }
+            const variantLabel = selectedInv
+                ? Object.values(
+                      selectedInv.attributes && typeof selectedInv.attributes === "object"
+                          ? selectedInv.attributes
+                          : {}
+                  )
+                      .map((value) => String(value ?? "").trim())
+                      .filter((value) => value && value !== "—" && value !== "-")
+                      .join(" · ")
+                : "";
+            await addVendorCartLine({
+                shopId: vendorShopId,
+                productId: Number(product.id),
+                // a plain product without inventory rows has a stand-in id; let the API pick its inventory
+                inventoryId:
+                    selectedInv && (product.inventoryId != null || (Array.isArray(product.variants) && product.variants.length > 0))
+                        ? Number(selectedInv.id)
+                        : undefined,
+                qty: 1,
+                unitPrice: unitPrice || undefined,
+                variantLabel: variantLabel || undefined,
+            });
+            router.push(`/cart/${vendorShopId}`);
+        } catch (cause) {
+            if (cause instanceof VendorCartError && cause.status === 401) {
+                setActionMessage("Sign in to add items to a vendor cart.");
+            } else {
+                setActionMessage(cause instanceof Error ? cause.message : "Could not add item. Try again in a moment.");
+            }
+        } finally {
+            setVendorBusy(false);
+        }
+    }, [product, loadError, vendorBusy, vendorShopId, requiresVariantPick, selectedInv, vendorLine, unitPrice, router]);
 
     const goPrev = useCallback(() => {
         setActiveImageIndex((i) => {
@@ -811,6 +899,18 @@ export default function ProductDetail({ product }) {
 
                     <div className="pdp-ctas">
                         <div className="pdp-ctas__actions">
+                            <button
+                                type="button"
+                                className="pdp-btn pdp-btn--secondary"
+                                disabled={!product || !!loadError || vendorBusy}
+                                onClick={() => void handleVendorCart()}
+                            >
+                                {vendorBusy
+                                    ? "Please wait…"
+                                    : vendorLine
+                                        ? "Remove from vendor cart"
+                                        : "Add to vendor cart"}
+                            </button>
                             <button
                                 type="button"
                                 className="pdp-btn pdp-btn--primary"

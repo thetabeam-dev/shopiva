@@ -1,26 +1,26 @@
 @media screen and (max-width: 480px) {
-    #headline {
+    .about-page #headline {
         font-size: 9vh;
     }
 
-    #interval-text {
+    .about-page #interval-text {
         font-size: 5vh;
     }
 
-    #section {
+    .about-page #section {
         padding: 20px 55px;
     }
 
-    #conclude-cnt {
+    .about-page #conclude-cnt {
         padding: 50px;
     }
 
-    #globe-section {
+    .about-page #globe-section {
         padding: 20px;
     }
 
-    #header-logo-cnt,
-    #header-logoo-cnt {
+    .about-page #header-logo-cnt,
+.about-page #header-logoo-cnt {
         /* margin-left: 20px; */
         display: flex;
         flex-direction: row;
@@ -31,17 +31,17 @@
         overflow: hidden;
     }
 
-    #header-logo-cnt h3,
-    #header-logoo-cnt h3 {
+    .about-page #header-logo-cnt h3,
+.about-page #header-logoo-cnt h3 {
         padding-left: 20px;
         margin: 0;
         color: rgba(0, 146, 110, 1);
         font-weight: 1000;
     }
 
-    #header-logo-cnt img,
-    #header-logoo-cnt img,
-    .header .inscription {
+    .about-page #header-logo-cnt img,
+.about-page #header-logoo-cnt img,
+.about-page .header .inscription {
         height: 40px !important;
         width: 40px !important;
         max-height: 40px !important;
@@ -50,11 +50,11 @@
         display: block;
     }
 
-    ul li div:hover {
+    .about-page ul li div:hover {
         background-color: transparent;
     }
 
-    .customer-free-layout header{
+    .about-page .customer-free-layout header {
         height: 100vh;
         background-color: transparent;
         /* background-color: ; */
@@ -73,7 +73,7 @@
 
 
 
-    .header section ul {
+    .about-page .header section ul {
         list-style-type: none;
         display: flex;
         align-items: center;
@@ -82,7 +82,7 @@
         justify-content: center;
     }
 
-    .header section ul li {
+    .about-page .header section ul li {
         border: 1px solid #00926E;
         padding: 12px 12px;
         border-radius: 25px;
@@ -92,17 +92,17 @@
 
     }
 
-    .header section ul li:last-child {
+    .about-page .header section ul li:last-child {
         background-color: #00926E;
         color: #fff;
     }
 
-    .header section ul li:hover {
+    .about-page .header section ul li:hover {
         background-color: #00926E;
         color: #fff;
     }
 
-    .header {
+    .about-page .header {
         height: 60px;
         background-color: transparent;
         /* background-color: ; */
@@ -119,17 +119,17 @@
         transition: background-color 0.2s ease, box-shadow 0.2s ease;
     }
 
-    .header.header--scrolled {
+    .about-page .header.header--scrolled {
         background-color: #fff;
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
     }
 
-    .header-auth {
+    .about-page .header-auth {
         margin: 0 25px 0 0;
         display: none; /* Start Selling lives in the mobile menu below 480px */
     }
 
-    .customer-free-layout {
+    .about-page .customer-free-layout {
         height: 100vh;
         height: 100dvh;
         max-height: 100vh;
@@ -143,7 +143,7 @@
         -webkit-overflow-scrolling: touch;
     }
 
-    .customer-free-main {
+    .about-page .customer-free-main {
         flex: 1 0 auto;
         width: 100%;
         height: fit-content;
@@ -157,18 +157,18 @@
         background-color: transparent;
     }
 
-    .header-auth ul {
+    .about-page .header-auth ul {
         position: relative;
         background-color: transparent;
         width: fit-content;
     }
 
-    .header-auth ul li {
+    .about-page .header-auth ul li {
         width: fit-content;
     }
 
 
-    .customer-free-layout main{
+    .about-page .customer-free-layout main {
         height: calc(100vh - 60px);
         display: flex;
         flex-direction: column;
@@ -177,7 +177,7 @@
         background-color: #f8f8f8;
     }
 
-    .hero-section {
+    .about-page .hero-section {
         width: 100%;
         height: 100vh;
         display: flex;
@@ -189,7 +189,7 @@
         padding: 0px 0px;
     }
 
-    .video-bg {
+    .about-page .video-bg {
         position: absolute;
         top: 0;
         left: 0;
@@ -201,7 +201,7 @@
         pointer-events: none;
     }
 
-    .video-bg video {
+    .about-page .video-bg video {
         position: absolute;
         inset: 0;
         width: 100%;
@@ -210,7 +210,7 @@
         display: block;
     }
 
-    .hero-right {
+    .about-page .hero-right {
         width: 45%;
         height: 100%;
         background-color: transparent;
@@ -224,7 +224,7 @@
         background-color: rgba(0, 146, 110, .2);
     }
 
-    .hero-left {
+    .about-page .hero-left {
         width: 100%;
         height: 100%;
         z-index: 100;
@@ -236,18 +236,18 @@
         background-color: rgba(0, 146, 110, .2);
     }
 
-    .hero-info {
+    .about-page .hero-info {
         width: 470px;
     }
 
-    .hero-left h2 {
+    .about-page .hero-left h2 {
         padding: 20px 20px 20px 20px;
         color: rgb(255, 255, 255);
         font-size: 4.5vh;
         font-weight: 800;
     }
 
-    .hero-left ul {
+    .about-page .hero-left ul {
         margin: 0;
         padding: 0;
         display: flex;
@@ -256,7 +256,7 @@
         padding: 0px;
     }
 
-    .theme {
+    .about-page .theme {
         padding: 20px 20px;
         font-weight: 600;
         font-size: large;
@@ -264,7 +264,7 @@
         text-align: justify;
     }
 
-    .download_btn {
+    .about-page .download_btn {
         width: 100%;
         min-height: 0;
         height: auto;
@@ -280,7 +280,7 @@
         border-radius: 10px;
     }
 
-    .order_btn {
+    .about-page .order_btn {
         width: 100%;
         height: 100px;
         margin: 5px 0px;
@@ -291,7 +291,7 @@
         cursor: pointer;
     }
 
-    .order_btn button {
+    .about-page .order_btn button {
         padding: 0;
         height: 100%;
         width: 100%;
@@ -307,8 +307,8 @@
         border-radius: 8px;
     }
 
-    .download_btn button,
-    .download_btn a {
+    .about-page .download_btn button,
+.about-page .download_btn a {
         width: 48%;
         height: 64px;
         min-height: 64px;
@@ -328,7 +328,7 @@
         overflow: hidden;
     }
 
-    .download_btn a img {
+    .about-page .download_btn a img {
         height: 32px !important;
         width: 32px !important;
         max-height: 32px !important;
@@ -337,12 +337,12 @@
         object-fit: contain;
     }
 
-    .download_btn a b {
+    .about-page .download_btn a b {
         font-size: 0.95rem;
         white-space: nowrap;
     }
 
-    #about {
+    .about-page #about {
         /* height: 70vh; */
         width: 100%;
         background-color: #ffffff;
@@ -354,7 +354,7 @@
         justify-content: space-between;
     }
 
-    #about h1 {
+    .about-page #about h1 {
         color: #00926E;
         font-size: 3.5vh;
         font-weight: 700;
@@ -364,7 +364,7 @@
         margin: 20px 0px;
     }
 
-    .about-card-cnt {
+    .about-page .about-card-cnt {
         display: flex;
         flex-direction: column;
 
@@ -373,7 +373,7 @@
         width: 100%;
     }
 
-    .about-card {
+    .about-page .about-card {
         padding: 10px;
         width: 100%;
         display: flex;
@@ -381,21 +381,21 @@
         align-items: center;
     }
 
-    #about-card {
+    .about-page #about-card {
         width: 100%;
     }
 
-    .about-card img {
+    .about-page .about-card img {
         height: 150px;
         width: 150px;
     }
 
-    .content {
+    .about-page .content {
         padding: 10px;
         text-align: center;
     }
 
-    .title {
+    .about-page .title {
         font-size: large;
         font-weight: 600;
         font-size: 2.5vh;
@@ -403,12 +403,12 @@
         margin: 10px 0px;
     }
 
-    .summary {
+    .about-page .summary {
         font-size: large;
         line-height: 30px;
     }
 
-    #why-section {
+    .about-page #why-section {
         background-color: #00926E;
         color: #fff;
         padding: 20px;
@@ -419,7 +419,7 @@
         justify-content: center;
     }
 
-    #why-card {
+    .about-page #why-card {
         display: flex;
         width: 100%;
         flex-direction: column;
@@ -432,22 +432,22 @@
         color: #000;
     }
 
-    #why-card:nth-child(odd) {
+    .about-page #why-card:nth-child(odd) {
         flex-direction: column;
     }
 
-    #why-card:nth-child(even) {
+    .about-page #why-card:nth-child(even) {
         flex-direction: column;
     }
 
-    #why-card:nth-child(even) .content {
+    .about-page #why-card:nth-child(even) .content {
         width: 100%;
         /* padding: 25px 35px; */
 
         text-align: justify;
     }
 
-    #why-card:nth-child(odd) .content {
+    .about-page #why-card:nth-child(odd) .content {
         width: 100%;
         /* padding: 25px 35px; */
         text-align: justify;
@@ -456,7 +456,7 @@
         justify-content: space-between;
     }
 
-    #why-card:nth-child(even) img {
+    .about-page #why-card:nth-child(even) img {
         width: 100%;
         height: 100%;
         border-radius: 5px;
@@ -464,7 +464,7 @@
         text-align: right;
     }
 
-    #why-card:nth-child(odd) img {
+    .about-page #why-card:nth-child(odd) img {
         width: 100%;
         /* padding: 10px; */
         border-radius: 5px;
@@ -473,7 +473,7 @@
     }
 
 
-    .input-cnt {
+    .about-page .input-cnt {
         height: auto;
         width: auto;
         display: flex;
@@ -481,13 +481,13 @@
         flex-direction: row;
     }
 
-    .input-cnt input {
+    .about-page .input-cnt input {
         height: 40px;
         width: 200px;
 
     }
 
-    .footer-button {
+    .about-page .footer-button {
         height: 40px;
         width: 70px;
         border-radius: 8px;

@@ -61,6 +61,7 @@ const MOBILE_NAV_ENTREPRENEUR_SEGMENTS = new Set([
   "product",
   "inventory",
   "transaction",
+  "wallet",
   "disputes",
 ]);
 

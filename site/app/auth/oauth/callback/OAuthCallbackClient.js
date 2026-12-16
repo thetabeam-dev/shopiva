@@ -46,7 +46,7 @@ function OAuthCallbackInner() {
       if (error || !token) {
         entrepreneur_overlay_setup(false, "Try Again...");
         const message = encodeURIComponent(passportOAuthErrorMessage(error || "oauth_failed"));
-        router.replace(`/auth/login?role=${role}&oauth_error=${message}`);
+        router.replace(`/auth/login?oauth_error=${message}`);
         return;
       }
 
@@ -72,7 +72,7 @@ function OAuthCallbackInner() {
       } catch (err) {
         console.error("Passport OAuth callback error:", err);
         entrepreneur_overlay_setup(false, "Try Again...");
-        router.replace(`/auth/login?role=${role}&oauth_error=${encodeURIComponent("Sign-in failed.")}`);
+        router.replace(`/auth/login?oauth_error=${encodeURIComponent("Sign-in failed.")}`);
       }
     }
 

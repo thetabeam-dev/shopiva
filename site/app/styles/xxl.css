@@ -66,7 +66,7 @@
   flex: 0 0 auto !important;
   align-self: center !important;
   padding: 6px 12px !important;
-  border-radius: 999px !important;
+  border-radius: 7px !important;
   white-space: nowrap !important;
 }
 
@@ -141,7 +141,7 @@
   margin: 0;
   padding: 3px 3px 3px 14px;
   border: 1.5px solid #222;
-  border-radius: 999px;
+  border-radius: 7px;
   background: #fff;
   box-sizing: border-box;
 }
@@ -194,6 +194,9 @@
 }
 
 .buyer-auth,
+.buyer-explore,
+.buyer-cart,
+.buyer-wallet,
 .buyer-support {
   display: inline-flex;
   align-items: center;
@@ -202,6 +205,121 @@
   color: #000;
   text-decoration: none;
   flex-shrink: 0;
+}
+
+.buyer-menu {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.buyer-menu__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: #fff;
+  color: #000;
+  cursor: pointer;
+  font: inherit;
+}
+
+.buyer-menu__chevron {
+  margin-left: -2px;
+}
+
+.buyer-cart {
+  position: relative;
+}
+
+.buyer-cart__badge {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: #00926e;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}
+
+/* Icon-only header actions (labels stay available through aria-label + tooltip) */
+.buyer-menu__trigger small,
+.buyer-menu__chevron,
+.buyer-explore small,
+.buyer-wallet small,
+.buyer-support small {
+  display: none;
+}
+
+.buyer-menu__trigger,
+.buyer-explore,
+.buyer-cart,
+.buyer-wallet,
+.buyer-support {
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 7px;
+}
+
+.buyer-menu__trigger:hover,
+.buyer-explore:hover,
+.buyer-cart:hover,
+.buyer-wallet:hover,
+.buyer-support:hover {
+  background: #f3f3f3;
+}
+
+.buyer-menu__list {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  min-width: 160px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid #e5e5e5;
+  border-radius: 7px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.buyer-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.buyer-menu__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.buyer-menu__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.buyer-menu__desc {
+  font-size: 11px;
+  color: #777;
+}
+
+.buyer-menu__item:hover {
+  background: #f3f3f3;
 }
 
 .buyer-auth__copy {
@@ -347,7 +465,7 @@ button.deedyte-ups-item--action:hover h3 {
   padding: 14px 16px;
   background: #fff;
   border: 1px solid #eee;
-  border-radius: 8px;
+  border-radius: 7px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12);
   white-space: normal;
 }
@@ -413,7 +531,7 @@ button.deedyte-ups-item--action:hover h3 {
 
 .deedyte-home-chips button:not(.deedyte-home-link-chip) {
   border: 1px solid #ddd;
-  border-radius: 999px;
+  border-radius: 7px;
   padding: 6px 12px;
   background: #fff;
   font-size: 12px;
@@ -448,7 +566,7 @@ button.deedyte-ups-item--action:hover h3 {
 .deedyte-home-toolbar-right select {
   width: 100%;
   border: 1px solid #ddd;
-  border-radius: 999px;
+  border-radius: 7px;
   padding: 8px 12px;
   background: #fff;
   font-size: 13px;
@@ -464,7 +582,7 @@ button.deedyte-ups-item--action:hover h3 {
   height: auto;
   width: 100%;
   margin: 0;
-  border-radius: 10px;
+  border-radius: 7px;
   display: flex;
   flex-direction: column;
   color: inherit;
@@ -603,7 +721,7 @@ button.deedyte-ups-item--action:hover h3 {
   height: 44px;
   padding: 0 28px;
   border: 1.5px solid #00926e;
-  border-radius: 999px;
+  border-radius: 7px;
   background: #fff;
   color: #00926e;
   font-size: 15px;
@@ -662,7 +780,7 @@ button.deedyte-ups-item--action:hover h3 {
     flex-shrink: 0;
     width: 40px;
     height: 40px;
-    border-radius: 10px;
+    border-radius: 7px;
     object-fit: contain;
     background: #f4f4f4;
   }
@@ -698,7 +816,7 @@ button.deedyte-ups-item--action:hover h3 {
     flex-shrink: 0;
     height: 32px;
     padding: 0 14px;
-    border-radius: 999px;
+    border-radius: 7px;
     background: #1a73e8;
     color: #fff;
     font-size: 13px;
@@ -720,6 +838,10 @@ button.deedyte-ups-item--action:hover h3 {
   }
 
   .buyer-auth__copy,
+  .buyer-menu__trigger small,
+  .buyer-menu__chevron,
+  .buyer-explore small,
+  .buyer-wallet small,
   .buyer-support small {
     display: none;
   }
@@ -837,7 +959,7 @@ button.deedyte-ups-item--action:hover h3 {
   }
 
   .buyer-auth {
-    border-radius: 15px;
+    border-radius: 7px;
   }
 
   .deedyte-ups {

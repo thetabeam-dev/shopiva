@@ -28,10 +28,6 @@ const REGISTRATION_ENDPOINT = "/api/user/signup";
 
 const ROLES = { entrepreneur: "entrepreneur", customer: "customer" };
 
-function authQuery(role) {
-  return `?role=${role === ROLES.customer ? "customer" : "entrepreneur"}`;
-}
-
 export default function AuthSignupPage() {
   const router = useRouter();
   const dispatch = useDispatch();
@@ -182,20 +178,22 @@ export default function AuthSignupPage() {
       <div className="form-cnt">
         <section>
           <section style={{ marginLeft: "0px", marginBottom: "10px", flexDirection: "row", display: "flex", alignItems: "flex-start" }}>
-            <img src={logo_img.src} style={{ height: "40px", width: "40px", borderRadius: "10px" }} alt="DeeDyte" />
+            <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
+              <img src={logo_img.src} style={{ height: "40px", width: "40px", borderRadius: "7px" }} alt="DeeDyte" />
+            </Link>
           </section>
           <p style={{ margin: "8px 0 0", fontSize: "12px", color: "#666" }}>
             Sign up as {role === ROLES.entrepreneur ? "Entrepreneur" : "Customer"}
           </p>
           {/* Passport OAuth (temporarily disconnected)
           <div style={{ display: "flex", width: "auto", gap: "10px", marginTop: 12 }}>
-            <button type="button" className="shadow-sm" onClick={() => startOAuth("google")} style={{ padding: "2px 15px", height: "40px", background: "#fff", border: "none", borderRadius: "5px" }}>
+            <button type="button" className="shadow-sm" onClick={() => startOAuth("google")} style={{ padding: "2px 15px", height: "40px", background: "#fff", border: "none", borderRadius: "7px" }}>
               <span><img src={gg_svg.src} style={{ height: "20px", width: "20px" }} alt="Google" /></span>
             </button>
-            <button type="button" className="shadow-sm" onClick={() => startOAuth("apple")} style={{ padding: "2px 15px", height: "40px", background: "#fff", border: "none", borderRadius: "5px" }}>
+            <button type="button" className="shadow-sm" onClick={() => startOAuth("apple")} style={{ padding: "2px 15px", height: "40px", background: "#fff", border: "none", borderRadius: "7px" }}>
               <span><img src={a_svg.src} style={{ height: "25px", width: "25px" }} alt="Apple" /></span>
             </button>
-            <button type="button" className="shadow-sm" onClick={() => startOAuth("facebook")} style={{ padding: "2px 15px", height: "40px", background: "#fff", border: "none", borderRadius: "5px" }}>
+            <button type="button" className="shadow-sm" onClick={() => startOAuth("facebook")} style={{ padding: "2px 15px", height: "40px", background: "#fff", border: "none", borderRadius: "7px" }}>
               <span><img src={fb_svg.src} style={{ height: "20px", width: "20px" }} alt="Facebook" /></span>
             </button>
           </div>
@@ -239,13 +237,13 @@ export default function AuthSignupPage() {
               <span>I agree to receive DeeDyte product setup messages on WhatsApp. I can opt out at any time.</span>
             </label>
             <div className="input-cnt" style={{ marginTop: "20px" }}>
-              <button style={{ borderRadius: "8px" }} onClick={(e) => { setProvider("local"); handleRegistration(e); }}>Register</button>
+              <button style={{ borderRadius: "7px" }} onClick={(e) => { setProvider("local"); handleRegistration(e); }}>Register</button>
             </div>
           </div>
         </section>
 
         <section className="other-reg-forms">
-          <Link href={`/auth/login${authQuery(role)}`} style={{ marginLeft: "0", background: "none", border: "none", color: "#00926e", textDecoration: "none", fontSize: "14px" }}>
+          <Link href={`/auth/login`} style={{ marginLeft: "0", background: "none", border: "none", color: "#00926e", textDecoration: "none", fontSize: "14px" }}>
             Already registered? Login.
           </Link>
         </section>

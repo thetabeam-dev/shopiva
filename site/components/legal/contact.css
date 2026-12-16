@@ -1,0 +1,290 @@
+/* Contact page: details beside the message form (inside the legal page shell) */
+
+.legal-page .contact-wrap {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  width: 100% !important;
+  max-width: 1080px !important;
+  margin: 0 auto;
+  flex: 1 1 auto;
+}
+
+@media screen and (min-width: 900px) {
+  .legal-page .contact-wrap {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 48px;
+  }
+}
+
+.legal-page .contact-info__title {
+  margin: 0 0 10px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #111;
+}
+
+.legal-page .contact-info__lead {
+  margin: 0 0 22px;
+  font-size: 0.975rem;
+  line-height: 1.6;
+  color: #555;
+}
+
+.legal-page .contact-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fafafa;
+  color: #111 !important;
+  text-decoration: none !important;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.legal-page a.contact-card:hover {
+  border-color: #00926e;
+  background: #f1faf7;
+}
+
+.legal-page .contact-card__icon {
+  display: inline-flex;
+  flex: 0 0 44px;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #e0f6ef;
+  color: #00926e;
+}
+
+.legal-page .contact-card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.legal-page .contact-card__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.legal-page .contact-card__value {
+  font-size: 0.975rem;
+  font-weight: 600;
+  color: #111;
+  overflow-wrap: anywhere;
+}
+
+.legal-page .contact-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 18px 0 0;
+  font-size: 0.875rem;
+}
+
+.legal-page .contact-links a {
+  color: #00926e !important;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.legal-page .contact-links a:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Form ---------- */
+
+.legal-page .contact-formbox {
+  padding: 24px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgba(17, 17, 17, 0.06);
+}
+
+.legal-page .contact-form {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 16px;
+  width: 100%;
+}
+
+.legal-page .contact-form__title {
+  margin: 0 0 2px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #111;
+}
+
+.legal-page .contact-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media screen and (min-width: 600px) {
+  .legal-page .contact-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.legal-page .contact-field {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px;
+}
+
+.legal-page .contact-field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #333 !important;
+}
+
+.legal-page .contact-field input,
+.legal-page .contact-field select,
+.legal-page .contact-field textarea {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff !important;
+  color: #111 !important;
+  font: inherit;
+  font-size: 1rem;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.legal-page .contact-field textarea {
+  min-height: 160px;
+  resize: vertical;
+}
+
+.legal-page .contact-field input:focus,
+.legal-page .contact-field select:focus,
+.legal-page .contact-field textarea:focus {
+  border-color: #00926e;
+  box-shadow: 0 0 0 3px rgba(0, 146, 110, 0.15);
+}
+
+/* Browser autofill paints inputs grey-blue; keep them white */
+.legal-page .contact-field input:-webkit-autofill,
+.legal-page .contact-field input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #fff inset !important;
+  -webkit-text-fill-color: #111 !important;
+}
+
+.legal-page .contact-field input:disabled,
+.legal-page .contact-field select:disabled,
+.legal-page .contact-field textarea:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.legal-page .contact-count {
+  align-self: flex-end;
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+.legal-page .contact-hp {
+  position: absolute !important;
+  left: -9999px !important;
+  width: 1px !important;
+  height: 1px !important;
+  opacity: 0;
+}
+
+.legal-page .contact-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fdecec;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: #b42318 !important;
+}
+
+.legal-page .contact-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  height: auto;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 22px;
+  border: 1px solid #00926e;
+  border-radius: 8px;
+  background: #00926e !important;
+  color: #fff !important;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+@media screen and (min-width: 600px) {
+  .legal-page .contact-btn {
+    align-self: flex-start;
+    min-width: 180px;
+  }
+}
+
+.legal-page .contact-btn:hover:not(:disabled) {
+  background: #007a5c !important;
+}
+
+.legal-page .contact-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.legal-page .contact-btn--outline {
+  background: #fff !important;
+  color: #00926e !important;
+}
+
+.legal-page .contact-btn--outline:hover:not(:disabled) {
+  background: #f1faf7 !important;
+}
+
+/* ---------- Sent ---------- */
+
+.legal-page .contact-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 8px;
+  text-align: center;
+}
+
+.legal-page .contact-done__title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #111;
+}
+
+.legal-page .contact-done__text {
+  margin: 0 0 8px;
+  max-width: 420px;
+  font-size: 0.975rem;
+  line-height: 1.6;
+  color: #555;
+}

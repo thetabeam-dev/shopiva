@@ -7,7 +7,7 @@ import {
 const SITELINKS = sitelinkSections();
 
 const STATIC_PATHS = Array.from(
-  new Set(["/", ...SITELINKS.map((link) => link.path), "/vendors"]),
+  new Set(["/", ...SITELINKS.map((link) => link.path), "/vendors", "/explore"]),
 );
 
 function entry(path, lastModified = new Date(), priority = 0.6) {

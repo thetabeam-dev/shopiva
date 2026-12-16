@@ -14,7 +14,7 @@ export default function BlogsPage() {
     <>
       <StructuredData data={blogIndexJsonLd()} />
       <BlogPageShell
-        title="DeeDyte Blog — Making Commerce Safe For Everyone"
+        title="DeeDyte Blog"
         subtitle="Buyer safety, escrow education, and vendor growth guides."
       >
         <BlogsContent />

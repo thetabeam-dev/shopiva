@@ -248,7 +248,7 @@ function Entrepreneur({ children }) {
 function usesBuyerShoppingShell(pathname) {
   const path = (pathname || "").split("?")[0].replace(/\/+$/, "") || "/";
   const parts = path.split("/").filter(Boolean);
-  if (parts[0] === "vendors") return true;
+  if (parts[0] === "vendors" || parts[0] === "explore") return true;
   // Product detail /{id} and category listing /{category}
   if (parts.length === 1) return true;
   // Public shop storefront: /store/{slug} (not /store/cart etc.)

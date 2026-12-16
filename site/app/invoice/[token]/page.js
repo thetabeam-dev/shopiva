@@ -61,7 +61,9 @@ export default function InvoiceShareLandingPage() {
   return (
     <main style={{ minHeight: "100vh", background: "#F4F5F7", padding: 24 }}>
       <div style={{ maxWidth: 480, margin: "48px auto 0", textAlign: "center" }}>
-        <img src="/Deedyte.png" alt="DeeDyte" width={64} height={64} style={{ borderRadius: 14 }} />
+        <a href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
+          <img src="/Deedyte.png" alt="DeeDyte" width={64} height={64} style={{ borderRadius: 14 }} />
+        </a>
         <h1 style={{ marginTop: 20, fontSize: 24, fontWeight: 800, color: "#111" }}>
           Invoice request
         </h1>

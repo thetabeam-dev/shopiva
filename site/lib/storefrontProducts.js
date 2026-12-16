@@ -1,5 +1,5 @@
 import { query } from "../app/api/lib/database";
-import { formatCategoryLabel } from "./categoryLabel";
+import { categoryHref, formatCategoryLabel } from "./categoryLabel";
 
 const VIDEO_FILE = /\.(mp4|webm|mov|m4v|ogv|ogg|avi|mkv)(\?|#|$)/i;
 
@@ -198,6 +198,117 @@ export async function listHomeProducts({ limit = 20, offset = 0, category = "" }
   }
 
   return run(FALLBACK_SQL);
+}
+
+/**
+ * Up to `CANDIDATES_PER_TILE` products per (category, sub-category) pair for the homepage showcase,
+ * best first (featured, then newest), so a tile can fall back past a product whose media is a video.
+ * Products without a sub-category are grouped under their category name so that no category with a
+ * visible product is left out.
+ */
+const CANDIDATES_PER_TILE = 8;
+
+const SUBCATEGORY_SHOWCASE_SQL = `
+  SELECT id, name, thumbnail_url, images, category, subcategory, rank
+  FROM (
+    SELECT
+      p.id,
+      p.name,
+      p.thumbnail_url,
+      p.images,
+      BTRIM(p.category) AS category,
+      COALESCE(NULLIF(BTRIM(p.subcategory), ''), BTRIM(p.category)) AS subcategory,
+      ROW_NUMBER() OVER (
+        PARTITION BY
+          LOWER(BTRIM(p.category)),
+          LOWER(COALESCE(NULLIF(BTRIM(p.subcategory), ''), BTRIM(p.category)))
+        ORDER BY p.is_featured DESC, p.created_at DESC
+      ) AS rank
+    FROM products p
+    INNER JOIN shops s ON s.id = p.shop_id
+    WHERE p.is_published = true
+      AND s.isactive = true
+      AND s.slug IS NOT NULL
+      AND BTRIM(s.slug) <> ''
+      AND p.category IS NOT NULL AND BTRIM(p.category) <> ''
+      AND EXISTS (SELECT 1 FROM inventory i WHERE i.product_id = p.id)
+  ) ranked
+  WHERE rank <= ${CANDIDATES_PER_TILE}
+  ORDER BY LOWER(category), LOWER(subcategory), rank
+`;
+
+/**
+ * Category cards of up to `tilesPerCard` tiles. Each sub-category gets one tile (its best product);
+ * when a category has fewer sub-categories than that, the remaining tiles are filled with more of
+ * its products (labelled with the product name). Every category with at least one visible product
+ * gets a card.
+ *
+ * @param {{ tilesPerCard?: number }} [options]
+ * @returns {Promise<Array<{
+ *   key: string,
+ *   title: string,
+ *   path: string,
+ *   tiles: Array<{ id: number, label: string, image: string, productName: string, path: string }>
+ * }>>}
+ */
+export async function listSubcategoryShowcase({ tilesPerCard = 4 } = {}) {
+  try {
+    const result = await query(SUBCATEGORY_SHOWCASE_SQL);
+    // category -> sub-category -> candidates (best first, images ahead of videos)
+    const categories = new Map();
+
+    for (const row of result.rows) {
+      const categoryKey = String(row.category).trim().toLowerCase();
+      if (!categoryKey) continue;
+
+      const media = productMediaUrl(row.thumbnail_url, row.images);
+      if (!media) continue;
+
+      if (!categories.has(categoryKey)) {
+        categories.set(categoryKey, {
+          key: categoryKey,
+          title: formatCategoryLabel(row.category),
+          path: categoryHref(categoryKey),
+          subs: new Map(),
+        });
+      }
+      const { subs } = categories.get(categoryKey);
+      const subKey = String(row.subcategory).trim().toLowerCase();
+      if (!subs.has(subKey)) subs.set(subKey, { label: formatCategoryLabel(row.subcategory), items: [] });
+
+      const productName = String(row.name ?? "");
+      subs.get(subKey).items.push({
+        id: Number(row.id),
+        image: media,
+        isVideo: isVideoUrl(media),
+        productName,
+        path: `/${row.id}`,
+        rank: Number(row.rank),
+      });
+    }
+
+    return [...categories.values()]
+      .map(({ subs, ...card }) => {
+        const primary = [];
+        const extras = [];
+        for (const { label, items } of subs.values()) {
+          // Images first: a video only represents a sub-category (or fills a gap) when nothing else is left
+          const ordered = [...items.filter((i) => !i.isVideo), ...items.filter((i) => i.isVideo)];
+          const [best, ...rest] = ordered;
+          primary.push({ ...best, label });
+          for (const item of rest) extras.push({ ...item, label: item.productName || label });
+        }
+        extras.sort((a, b) => Number(a.isVideo) - Number(b.isVideo) || a.rank - b.rank);
+        const tiles = [...primary, ...extras]
+          .slice(0, tilesPerCard)
+          .map(({ rank, ...tile }) => tile);
+        return { ...card, tiles };
+      })
+      .sort((a, b) => b.tiles.length - a.tiles.length || a.title.localeCompare(b.title));
+  } catch (error) {
+    console.error("Sub-category showcase lookup failed:", error);
+    return [];
+  }
 }
 
 function coerceSpecs(raw) {

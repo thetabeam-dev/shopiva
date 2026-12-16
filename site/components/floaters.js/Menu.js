@@ -52,7 +52,7 @@ export default function MenuComp({ updateClickOpt, logged_in }) {
    * Handles Login navigation
    */
   const handleLoginClick = () => {
-    window.location.href = "/auth/login?role=entrepreneur";
+    window.location.href = "/auth/login";
   };
 
   // ============================================================================

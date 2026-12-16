@@ -35,6 +35,7 @@ export async function sendEmail(options: EmailOptions): Promise<boolean> {
             html: options.html,
             cc: options.cc,
             bcc: options.bcc,
+            replyTo: options.replyTo,
             attachments: options.attachments
         };
 

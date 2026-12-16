@@ -1,0 +1,306 @@
+/* Open-dispute modal (Activities). Rendered in a portal on <body>, so it carries its own resets
+   and namespaced `act-dm-*` classes: global store/entrepreneur CSS must not leak in. */
+
+.act-dm,
+.act-dm *,
+.act-dm *::before,
+.act-dm *::after {
+  box-sizing: border-box;
+}
+
+.act-dm div,
+.act-dm form,
+.act-dm fieldset {
+  height: auto;
+}
+
+.act-dm {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #000000;
+}
+
+.act-dm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 22px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-family: inherit;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.act-dm-btn--outline {
+  border: 2px solid #00926e;
+  background: transparent;
+  color: #00926e;
+}
+
+.act-dm-btn--outline:hover {
+  background: #e0f6ef;
+}
+
+.act-dm-btn--primary {
+  border: 2px solid #00926e;
+  background: #00926e;
+  color: #ffffff;
+}
+
+.act-dm-btn--primary:hover {
+  background: #007a5c;
+  border-color: #007a5c;
+}
+
+.act-dm-btn--muted {
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #718096;
+}
+
+.act-dm-btn--muted:hover {
+  background: #f8f9fb;
+  border-color: #cbd5e0;
+}
+
+.act-dm-btn--block {
+  width: 100%;
+  max-width: 280px;
+}
+
+a.act-dm-btn {
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.act-dm {
+  position: fixed;
+  inset: 0;
+  z-index: 10100;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 48px 16px;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.act-dm-modal {
+  width: min(100%, 520px);
+  background: #ffffff;
+  border-radius: 7px;
+  box-shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+  padding: 24px;
+  border: 1px solid #e2e8f0;
+}
+
+.act-dm-modal__title {
+  margin: 0 0 8px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.act-dm-modal__hint {
+  margin: 0 0 18px;
+  font-size: 0.875rem;
+  color: #718096;
+  line-height: 1.45;
+}
+
+.act-dm-dispute-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.act-dm-dispute-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #000000;
+}
+
+.act-dm-dispute-input,
+.act-dm-dispute-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+.act-dm-dispute-textarea {
+  resize: vertical;
+  min-height: 96px;
+}
+
+.act-dm-dispute-textarea--short {
+  min-height: 72px;
+}
+
+.act-dm-dispute-fieldset {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: rgba(0, 146, 110, 0.04);
+}
+
+.act-dm-dispute-legend {
+  padding: 0 6px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #000000;
+}
+
+.act-dm-dispute-help {
+  margin: 0 0 10px;
+  font-size: 0.8125rem;
+  color: #718096;
+  line-height: 1.45;
+}
+
+.act-dm-dispute-file {
+  width: 100%;
+  font-size: 0.875rem;
+}
+
+.act-dm-dispute-file-list {
+  margin: 8px 0 0;
+  font-size: 0.8125rem;
+  color: #718096;
+}
+
+.act-dm-dispute-help--standalone {
+  margin: 0 0 12px;
+}
+
+.act-dm-dispute-required {
+  font-weight: 500;
+  color: #718096;
+}
+
+.act-dm-dispute-resolution-fixed {
+  margin-bottom: 4px;
+}
+
+.act-dm-dispute-resolution-fixed .act-dm-dispute-label {
+  margin-bottom: 4px;
+}
+
+.act-dm-dispute-resolution-fixed__value {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #f1f5f9;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.act-dm-dispute-resolution-fixed__note {
+  font-weight: 500;
+  color: #718096;
+}
+
+.act-dm-evidence-preview-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.act-dm-evidence-preview-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 140px;
+}
+
+.act-dm-evidence-preview-frame {
+  width: 120px;
+  height: 120px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  background: #f1f5f9;
+}
+
+.act-dm-evidence-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.act-dm-evidence-preview-name {
+  font-size: 0.75rem;
+  color: #718096;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+.act-dm-evidence-preview-remove {
+  font: inherit;
+  font-size: 0.8125rem;
+  padding: 4px 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+  color: #c62828;
+}
+
+.act-dm-evidence-preview-remove:hover {
+  background: #ffebee;
+}
+
+.act-dm-dispute-inline-error {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #c62828;
+}
+
+.act-dm-modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.act-dm-dispute-banner {
+  margin: 16px 40px 0;
+  padding: 12px 16px;
+  font-size: 0.9375rem;
+  background: #e0f6ef;
+  border-radius: 7px;
+  border: 1px solid #b8e6d9;
+  color: #000000;
+}
+
+.act-dm-btn {
+  height: auto;
+  min-height: 0;
+}
+
+@media (max-width: 480px) {
+  .act-dm {
+    padding: 16px 10px;
+  }
+
+  .act-dm-modal {
+    padding: 16px;
+  }
+
+  .act-dm-modal__actions .act-dm-btn {
+    flex: 1 1 auto;
+  }
+}

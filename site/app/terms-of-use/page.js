@@ -9,7 +9,7 @@ import TermsOfUseContent, {
 export default function TermsOfUsePage() {
   return (
     <LegalPageShell
-      title="Terms of Use — Making Commerce Safe For Everyone"
+      title="Terms of Use"
       subtitle="Rules for using DeeDyte as a buyer or seller"
       toc={TERMS_TOC}
     >

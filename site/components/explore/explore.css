@@ -1,0 +1,953 @@
+/* ==========================================================================
+   Explore (browse, state/area lists, map)
+   DeeDyte brand: #00926e teal, soft grey page, white cards, 7px radius on every
+   card and control (same look as the mobile app's Explore). Everything is
+   namespaced `ex-`. Global CSS leaks into div/button/input/headings in the
+   customer shell, hence the explicit resets.
+   ========================================================================== */
+
+.ex-page {
+  --ex-brand: #00926e;
+  --ex-brand-hi: #00a67d;
+  --ex-brand-lo: #007a5b;
+  --ex-brand-soft: #e8f6f1;
+  --ex-bg: #f8f8f8;
+  --ex-surface: #ffffff;
+  --ex-border: #e5e7eb;
+  --ex-text: #111111;
+  --ex-muted: #6b7280;
+  --ex-radius: 7px;
+  width: 100%;
+  min-height: 70vh;
+  background: var(--ex-bg);
+  color: var(--ex-text);
+  font-family: inherit;
+  line-height: 1.4;
+}
+
+.ex-page *,
+.ex-page *::before,
+.ex-page *::after {
+  box-sizing: border-box;
+}
+
+/* Global CSS sets `div { height: 100%; width: 100% }` below 1200px; reset at class
+   level (:where adds no specificity) but leave Leaflet's own containers alone. */
+.ex-page :where(div:not([class*="leaflet"])) {
+  height: auto;
+  width: auto;
+}
+
+.ex-page h1,
+.ex-page h2,
+.ex-page h3,
+.ex-page p {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.ex-page button {
+  font-family: inherit;
+  cursor: pointer;
+  margin: 0;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.ex-page a {
+  text-decoration: none;
+}
+
+.ex-page input {
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: var(--ex-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.ex-root {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 22px 16px 64px;
+}
+
+.ex-root--wide {
+  max-width: none;
+  padding: 0;
+}
+
+.ex-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ---------- type --------------------------------------------------------- */
+
+.ex-title {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--ex-text);
+}
+
+.ex-title--sm {
+  font-size: 20px;
+}
+
+.ex-muted {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ex-muted);
+}
+
+.ex-muted--tight {
+  margin-top: 2px;
+  font-size: 13px;
+}
+
+.ex-muted strong {
+  color: var(--ex-brand);
+}
+
+.ex-head,
+.ex-hero__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ex-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ex-hero__tools {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ex-link {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ex-brand) !important;
+}
+
+.ex-link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- buttons ------------------------------------------------------ */
+
+.ex-tool,
+.ex-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  height: auto;
+  padding: 10px 14px;
+  border: 1px solid var(--ex-border);
+  border-radius: var(--ex-radius);
+  background: var(--ex-surface);
+  color: var(--ex-text) !important;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ex-tool:hover {
+  border-color: var(--ex-brand);
+  color: var(--ex-brand) !important;
+}
+
+.ex-tool:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.ex-btn {
+  border-color: var(--ex-brand);
+  background: var(--ex-brand);
+  color: #fff !important;
+  font-size: 14px;
+  padding: 12px 18px;
+  margin-top: 12px;
+}
+
+.ex-btn:hover {
+  background: var(--ex-brand-hi);
+}
+
+.ex-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 6px 12px 6px 8px;
+  border-radius: var(--ex-radius);
+  background: var(--ex-brand-soft);
+  color: var(--ex-brand) !important;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ex-back:hover {
+  background: #d4eee5;
+}
+
+.ex-iconbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ex-radius);
+  background: #f3f4f6;
+  color: var(--ex-text) !important;
+}
+
+.ex-iconbtn:hover {
+  background: var(--ex-brand-soft);
+  color: var(--ex-brand) !important;
+}
+
+/* ---------- search ------------------------------------------------------- */
+
+.ex-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--ex-border);
+  border-radius: var(--ex-radius);
+  background: var(--ex-surface);
+  cursor: text;
+}
+
+.ex-search:focus-within {
+  border-color: var(--ex-brand);
+}
+
+.ex-search--pill {
+  cursor: pointer;
+  color: var(--ex-muted) !important;
+}
+
+.ex-search--pill:hover {
+  border-color: var(--ex-brand);
+}
+
+.ex-search__placeholder {
+  flex: 1;
+  font-size: 16px;
+  color: #9a9a9a;
+}
+
+.ex-search__clear {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ex-text);
+}
+
+.ex-place {
+  position: relative;
+  width: 100%;
+}
+
+.ex-suggest {
+  position: absolute;
+  z-index: 1100;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  padding: 6px;
+  border: 1px solid var(--ex-border);
+  border-radius: var(--ex-radius);
+  background: var(--ex-surface);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14);
+}
+
+.ex-suggest__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--ex-radius);
+  background: transparent;
+  text-align: left;
+  color: var(--ex-text);
+}
+
+.ex-suggest__row:hover {
+  background: var(--ex-brand-soft);
+}
+
+.ex-suggest__copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.ex-suggest__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ex-suggest__subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--ex-muted);
+}
+
+.ex-suggest__note {
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--ex-muted);
+}
+
+/* ---------- chips -------------------------------------------------------- */
+
+.ex-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ex-chips--scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.ex-chips--scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.ex-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  width: auto;
+  height: auto;
+  padding: 8px 12px;
+  border: 1px solid var(--ex-border);
+  border-radius: var(--ex-radius);
+  background: var(--ex-surface);
+  color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ex-chip:hover {
+  border-color: var(--ex-brand);
+}
+
+.ex-chip.is-selected {
+  border-color: var(--ex-brand);
+  background: var(--ex-brand);
+  color: #fff;
+}
+
+/* ---------- sections + rows --------------------------------------------- */
+
+.ex-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.ex-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ex-text) !important;
+}
+
+.ex-section__head:hover {
+  color: var(--ex-brand) !important;
+}
+
+.ex-section__title {
+  flex: 1;
+  min-width: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.ex-section__title--sm {
+  font-size: 16px;
+}
+
+.ex-row {
+  position: relative;
+}
+
+.ex-row__track {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+.ex-row__arrow {
+  position: absolute;
+  top: 40%;
+  z-index: 2;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--ex-border);
+  border-radius: var(--ex-radius);
+  background: var(--ex-surface);
+  color: var(--ex-text);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+.ex-row__arrow:hover {
+  border-color: var(--ex-brand);
+  color: var(--ex-brand);
+}
+
+.ex-row__arrow--prev {
+  left: -12px;
+}
+
+.ex-row__arrow--next {
+  right: -12px;
+}
+
+@media (hover: hover) and (min-width: 900px) {
+  .ex-row:hover .ex-row__arrow {
+    display: inline-flex;
+  }
+}
+
+.ex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+/* ---------- shop card ---------------------------------------------------- */
+
+.ex-card {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border-radius: var(--ex-radius);
+  background: var(--ex-surface);
+  color: var(--ex-text) !important;
+}
+
+.ex-card:hover {
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.1);
+}
+
+.ex-card--row {
+  flex: 0 0 280px;
+  width: 280px;
+  scroll-snap-align: start;
+}
+
+.ex-card__cover {
+  position: relative;
+  margin-bottom: 8px;
+}
+
+.ex-card__img {
+  display: block;
+  width: 100%;
+  height: 168px;
+  border-radius: var(--ex-radius);
+  background: #f3f4f6;
+  object-fit: cover;
+}
+
+.ex-card__img--fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ex-brand-soft);
+  color: var(--ex-brand);
+  font-size: 36px;
+  font-weight: 700;
+}
+
+.ex-card__rating {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 78%;
+  padding: 5px 8px;
+  border-radius: var(--ex-radius);
+  background: rgba(0, 0, 0, 0.42);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ex-card__logo {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.ex-card__logo img {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: var(--ex-radius);
+  object-fit: cover;
+}
+
+.ex-card__logo-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--ex-radius);
+  background: #e7f6ef;
+  color: var(--ex-brand);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ex-card__title {
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ex-card__sub {
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--ex-muted);
+}
+
+/* ---------- states ------------------------------------------------------- */
+
+.ex-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+  padding: 24px;
+  text-align: center;
+}
+
+.ex-center .ex-muted {
+  text-align: center;
+}
+
+.ex-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 340px;
+}
+
+.ex-empty__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 14px;
+  border-radius: var(--ex-radius);
+  background: var(--ex-brand-soft);
+  color: var(--ex-brand);
+}
+
+.ex-empty__title {
+  margin-bottom: 6px !important;
+  font-size: 18px;
+  font-weight: 800;
+  text-align: center !important;
+}
+
+.ex-spinner {
+  display: inline-block;
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--ex-brand-soft);
+  border-top-color: var(--ex-brand);
+  border-radius: 50%;
+  animation: ex-spin 0.8s linear infinite;
+}
+
+.ex-spinner--sm {
+  width: 20px;
+  height: 20px;
+  border-width: 2px;
+}
+
+@keyframes ex-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- map view ----------------------------------------------------- */
+
+.ex-mapview {
+  display: grid;
+  grid-template-columns: 420px minmax(0, 1fr);
+  height: calc(100vh - 150px);
+  min-height: 560px;
+  background: var(--ex-surface);
+}
+
+.ex-mapview__panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--ex-border);
+  background: var(--ex-bg);
+}
+
+.ex-mapview__top {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--ex-surface);
+  border-bottom: 1px solid var(--ex-border);
+}
+
+.ex-mapview__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ex-mapview__list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px 8px;
+}
+
+.ex-mapview__list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 16px 16px;
+  overflow-y: auto;
+}
+
+.ex-mapview__empty {
+  padding: 24px 0;
+  text-align: center !important;
+}
+
+.ex-map {
+  position: relative;
+  min-height: 360px;
+}
+
+.ex-map__leaflet {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.ex-map__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 360px;
+  color: var(--ex-muted);
+  font-size: 14px;
+}
+
+.ex-map__controls {
+  position: absolute;
+  z-index: 800;
+  right: 14px;
+  bottom: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.ex-map__zoom {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--ex-radius);
+  background: var(--ex-surface);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+
+.ex-map__zoom .ex-map__btn {
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.ex-map__zoom .ex-map__btn + .ex-map__btn {
+  border-top: 1px solid var(--ex-border);
+}
+
+.ex-map__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ex-radius);
+  background: var(--ex-surface);
+  color: var(--ex-text);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+.ex-map__btn:hover {
+  color: var(--ex-brand);
+}
+
+/* pins */
+.ex-pin-wrap,
+.ex-me-wrap {
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.ex-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.ex-pin__name {
+  max-width: 104px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  color: #111;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ex-pin__dot {
+  order: 2;
+  width: 14px;
+  height: 14px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--ex-brand, #00926e);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.ex-me {
+  width: 20px;
+  height: 20px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #2563eb;
+  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.25);
+}
+
+.ex-popup {
+  min-width: 150px;
+}
+
+.ex-popup__title {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.ex-popup__line {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.ex-popup__visit {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  background: #00926e;
+  color: #fff !important;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* ---------- location dialog --------------------------------------------- */
+
+.ex-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(17, 17, 17, 0.5);
+}
+
+.ex-modal__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 440px);
+  padding: 28px 22px 24px;
+  border-radius: var(--ex-radius);
+  background: var(--ex-surface);
+}
+
+.ex-modal__close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.ex-modal__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 12px;
+  border-radius: var(--ex-radius);
+  background: var(--ex-brand-soft);
+  color: var(--ex-brand);
+}
+
+.ex-modal__title {
+  margin-bottom: 6px !important;
+  font-size: 20px;
+  font-weight: 800;
+  text-align: center !important;
+}
+
+.ex-modal__body {
+  margin-bottom: 16px !important;
+  text-align: center !important;
+}
+
+/* ---------- responsive --------------------------------------------------- */
+
+@media (max-width: 900px) {
+  .ex-title {
+    font-size: 24px;
+  }
+
+  .ex-mapview {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+  }
+
+  .ex-mapview__panel {
+    display: contents;
+  }
+
+  .ex-mapview__top {
+    order: 1;
+  }
+
+  .ex-map {
+    order: 2;
+    height: 52vh;
+    min-height: 320px;
+  }
+
+  .ex-mapview__list-head {
+    order: 3;
+    background: var(--ex-bg);
+  }
+
+  .ex-mapview__list {
+    order: 4;
+    padding-bottom: 40px;
+    background: var(--ex-bg);
+    overflow: visible;
+  }
+
+  .ex-card--row {
+    flex-basis: 78%;
+    width: 78%;
+  }
+}
+
+/* The map page is full-bleed, so the marketing footer stays out of the way */
+body:has(.ex-page[data-view="map"]) .site-footer {
+  display: none;
+}

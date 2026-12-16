@@ -13,6 +13,7 @@ export default function robots() {
         "/entrepreneur/",
         "/whatsapp/",
         "/dashboard/",
+        "/activities/",
         "/store/cart",
         "/store/checkouts",
         "/store/orders",

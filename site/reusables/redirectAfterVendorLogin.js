@@ -11,6 +11,32 @@ import { getShopsByOwner } from "../lib/productApi";
 
 const AUTH_URL = "/api/user/authorization";
 
+/** Where a general login lands when the user came from nowhere in particular and owns a shop */
+const SHOP_OWNER_HOME_PATH = "/entrepreneur";
+
+/** Where a general login lands for accounts that do not own a shop */
+const NO_SHOP_HOME_PATH = "/";
+
+/**
+ * Role-free login navigation (mirrors the mobile app): check whether the account
+ * owns a shop. Shop owners return to the page they came from (`next`, default
+ * dashboard); everyone else lands on the index page.
+ * @param {{ next?: string }} [options] - Safe in-app path the user came from
+ * @returns {Promise<{ path: string, hasShop: boolean | null, shop: object | null }>}
+ */
+export async function resolveLoginNavigation({ next = "" } = {}) {
+  const nav = await resolvePostLoginNavigation("entrepreneur");
+
+  if (nav.hasShop === true) {
+    return { ...nav, path: next || SHOP_OWNER_HOME_PATH };
+  }
+  if (nav.hasShop === false) {
+    return { path: NO_SHOP_HOME_PATH, hasShop: false, shop: null };
+  }
+  // Shop check unavailable: keep the user where they were headed
+  return { path: next || NO_SHOP_HOME_PATH, hasShop: null, shop: null };
+}
+
 /**
  * @param {"entrepreneur"|"customer"} role
  * @returns {Promise<{ path: string, hasShop: boolean | null, shop: object | null }>}

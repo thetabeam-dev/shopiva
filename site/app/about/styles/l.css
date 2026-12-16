@@ -1,52 +1,52 @@
 @media screen and (min-width: 761px) and (max-width: 1000px) {
-    #headline{
+    .about-page #headline {
         font-size: 9vh;
     }
-    #interval-text{
+    .about-page #interval-text {
         font-size: 5vh;
     }
-    #section{
+    .about-page #section {
         padding: 20px 55px;
     }
-    #conclude-cnt{
+    .about-page #conclude-cnt {
         padding: 50px;
     }
-    #globe-section{
+    .about-page #globe-section {
         padding: 20px;
     }
-    #header-logoo-cnt{
+    .about-page #header-logoo-cnt {
         margin-left: 20px;
     }
-    #header-logoo-cnt h3{
+    .about-page #header-logoo-cnt h3 {
         padding-left: 20px;
         margin: 0;
     }
-    #header-logoo-cnt img{
+    .about-page #header-logoo-cnt img {
         height: 50px;
         width: 50px;
     }
-    #header-logo-cnt{
+    .about-page #header-logo-cnt {
         margin-left: 20px;
         display: flex;
         flex-direction: row;
         width: fit-content;
         align-items: flex-end;
     }
-    #header-logo-cnt h3{
+    .about-page #header-logo-cnt h3 {
         padding-left: 20px;
         margin: 0;
         color: rgba(0, 146, 110, 1);
         font-weight: 1000;
     }
-    #header-logo-cnt img{
+    .about-page #header-logo-cnt img {
         height: 50px;
         width: 50px;
     }
-    ul li div:hover{
+    .about-page ul li div:hover {
         background-color: transparent;
     }
     
-    .customer-free-layout header{
+    .about-page .customer-free-layout header {
         height: 100vh;
         background-color: transparent;
         /* background-color: ; */
@@ -65,7 +65,7 @@
     
     
     
-    header section ul{
+    .about-page header section ul {
         list-style-type: none;
         display: flex;
         align-items: center;
@@ -73,7 +73,7 @@
         margin: 0;
         justify-content: center;
     }
-    header section ul li{
+    .about-page header section ul li {
         border: 1px solid #00926e;
         padding: 12px 12px;
         border-radius: 25px;
@@ -83,17 +83,17 @@
     
     }
     
-    header section ul li:last-child{
+    .about-page header section ul li:last-child {
         background-color: #00926e;
         color: #fff;
     }
     
-    header section ul li:hover{
+    .about-page header section ul li:hover {
         background-color: #00926e;
         color: #fff;
     }
     
-    .header{
+    .about-page .header {
         height: 60px;
         background-color: transparent;
         /* background-color: ; */
@@ -110,16 +110,16 @@
         transition: background-color 0.2s ease, box-shadow 0.2s ease;
     }
 
-    .header.header--scrolled{
+    .about-page .header.header--scrolled {
         background-color: #fff;
         box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
     }
 
-    .header-auth{
+    .about-page .header-auth {
         margin: 0 25px 0 0;
     }
 
-    .customer-free-layout{
+    .about-page .customer-free-layout {
         height: 100vh;
         height: 100dvh;
         max-height: 100vh;
@@ -133,7 +133,7 @@
         -webkit-overflow-scrolling: touch;
     }
 
-    .customer-free-main{
+    .about-page .customer-free-main {
         flex: 1 0 auto;
         width: 100%;
         height: auto !important;
@@ -148,7 +148,7 @@
     }
     
     
-    .customer-free-layout main{
+    .about-page .customer-free-layout main {
         height: calc(100vh - 60px);
         display: flex;
         flex-direction: column;
@@ -157,7 +157,7 @@
         background-color: #f8f8f8;
     }
     
-    main section{
+    .about-page main section {
         width: 100%;
         display: flex;
         overflow: hidden;
@@ -168,12 +168,12 @@
     
     }
     
-    main section h4{
+    .about-page main section h4 {
         width: 100%;
         text-align: center;
     }
     
-    main section button{
+    .about-page main section button {
         padding: 10px;
         background-color: #fff;
         color: #00926e;
@@ -181,23 +181,23 @@
         border-radius: 5px;
     }
     
-    main section button:hover{
+    .about-page main section button:hover {
         background-color: #00926e;
         color: #fff;
     }
     
-    main section ul{
+    .about-page main section ul {
         list-style-type: none;
         display: flex;
         justify-content: space-between;
     
     }
     
-    #why ul{
+    .about-page #why ul {
         background-color: #fff;
     }
     
-    #why ul li{
+    .about-page #why ul li {
         border: 1px solid #00926e;
         color: #00926e;
         width: 25%;
@@ -205,7 +205,7 @@
     
     
     
-    main section:nth-child(2){
+    .about-page main section:nth-child(2) {
         background-color: #00351ce8;
         border-radius: 25px 25px 0px 0px;
         color: #fff;
@@ -216,13 +216,13 @@
     }
     
     
-    main section:nth-child(2) div{
+    .about-page main section:nth-child(2) div {
         height: fit-content;
         width: 100%;
         /* background-color: #fff; */
     }
     
-    main section:nth-child(2) div ul{
+    .about-page main section:nth-child(2) div ul {
         list-style-type: none;
         display: flex;
         height: 100%;
@@ -232,7 +232,7 @@
         justify-content: space-between;
     }
     
-    main section:nth-child(2) div ul li{
+    .about-page main section:nth-child(2) div ul li {
         width: 200px;
         background-color: #fff;
         display: flex;
@@ -243,15 +243,15 @@
         justify-content: space-between;
     }
     
-    main section:nth-child(2) div ul li:nth-child(3){
+    .about-page main section:nth-child(2) div ul li:nth-child(3) {
         width: 200px;
     }
-    main section:nth-child(2) div ul li:nth-child(3){
+    .about-page main section:nth-child(2) div ul li:nth-child(3) {
         font-size: 7.5vh;
         font-weight: 100;
     }
     
-    main section:nth-child(3){
+    .about-page main section:nth-child(3) {
         background-color: #00351ce8;
         /* border-radius: 25px 25px 0px 0px; */
         color: #fff;
@@ -261,13 +261,13 @@
         font-weight: 500;
     }
     
-    main section:nth-child(3) div{
+    .about-page main section:nth-child(3) div {
         height: auto;
         width: 100%;
         /* background-color: #fff; */
     }
     
-    main section:nth-child(3) div ul{
+    .about-page main section:nth-child(3) div ul {
         list-style-type: none;
         display: flex;
         height: 100%;
@@ -277,7 +277,7 @@
         justify-content: space-between;
     }
     
-    main section:nth-child(3) div ul li{
+    .about-page main section:nth-child(3) div ul li {
         width: 45%;
         background-color: #00351ce8;
         display: flex;
@@ -287,7 +287,7 @@
         justify-content: space-between;
     }
     
-    main section:nth-child(4){
+    .about-page main section:nth-child(4) {
         height: fit-content;
         display: flex;
         flex-direction: column;
@@ -296,7 +296,7 @@
         justify-content: space-between;
     }
     
-    main section:nth-child(4) .list-cnt{
+    .about-page main section:nth-child(4) .list-cnt {
         width: 100%;
         display: flex;
         flex-direction: row;
@@ -307,7 +307,7 @@
     }
     
     
-    main section:nth-child(4) .list-cnt div{
+    .about-page main section:nth-child(4) .list-cnt div {
         width: 100%;
         display: flex;
         flex-direction: column;
@@ -320,14 +320,14 @@
     }
     
     
-    .dashboard-summary{
+    .about-page .dashboard-summary {
         height: auto;
         background-color: #005741;
         padding: 30px;
         width: 100%;
     }
     
-    .dashboard-summary ul{
+    .about-page .dashboard-summary ul {
         list-style-type: none;
         display: flex;
         padding: 10px 10px;
@@ -335,7 +335,7 @@
         justify-content: space-between;
     }
     
-    .dashboard-summary ul li{
+    .about-page .dashboard-summary ul li {
         /* width: 300px; */
           height: 400px;
           background: rgba(255, 255, 255, 0.1); /* Semi-transparent white */
@@ -355,7 +355,7 @@
     
     }
     
-    .dashboard-body{
+    .about-page .dashboard-body {
         height: auto;
         width: 100%;
         padding-top: 40px;
@@ -365,11 +365,11 @@
         border-top-right-radius:10px;
       /* border-bottom-right-radius:10px; */
     }
-    .dashboard-body section:nth-child(2){
+    .about-page .dashboard-body section:nth-child(2) {
         background-color: black;
     }
     
-    .globe-sale-cnt{
+    .about-page .globe-sale-cnt {
         background-size: cover;
         /* /* background-image: url(../../../../images/globe.webp); - Image removed */ background-color: rgb(0, 0, 0, 0.7); 
         background-color: rgb(0, 0, 0);
@@ -382,7 +382,7 @@
         padding: 10px;
     }
     
-    .tutorial-cnt{
+    .about-page .tutorial-cnt {
         background-size: cover;
         /* /* background-image: url(../../../../images/Case_Study_Unverschwendet___Quivo.webp); - Image removed */ background-color: rgb(0, 0, 0, 0.7); 
         
@@ -391,20 +391,20 @@
         align-items: flex-end;
     }
     
-    .tutorial-cnt div{
+    .about-page .tutorial-cnt div {
         background-color: rgb(0, 0, 0);
         background-color: rgb(0, 0, 0,.5);
         padding: 70px;
         
     }
 
-    .tutorial-cnt div ol{
+    .about-page .tutorial-cnt div ol {
         margin: 0 0 0 60px;
         padding: 0;
         position: relative;
     }
     
-    .globe-sale-cnt div{
+    .about-page .globe-sale-cnt div {
         display: flex;
         height: auto;
         width: 100%;
@@ -417,12 +417,12 @@
         border-radius: 15px;
     }
     
-    .globe-sale-cnt div:hover{
+    .about-page .globe-sale-cnt div:hover {
         background-color: rgb(0, 0, 0);
         background-color: rgb(0, 0, 0,.5);
     }
     
-    .globe-list:nth-child(1){
+    .about-page .globe-list:nth-child(1) {
         /* /* background-image: url(../../../../images/15paris-autoshow-01-gjqw-superJumbo.webp); - Image removed */ background-color: #00926E; 
         background-size: cover;
         display: flex;
@@ -431,7 +431,7 @@
     }
     
     
-    .globe-list:nth-child(2){
+    .about-page .globe-list:nth-child(2) {
         /* /* background-image: url(../../../../images/Advanced-Industry-4.0-Solutions-Are-Proliferating-Smart-Factories-800x445.jpg); - Image removed */ background-color: #005741; 
         background-size: cover;
         display: flex;
@@ -439,7 +439,7 @@
         align-items: flex-end;
     }
     
-    .globe-list:nth-child(3){
+    .about-page .globe-list:nth-child(3) {
         /* /* background-image: url(../../../../images/tropikala-00520.jpg); - Image removed */ background-color: #003d2e; 
         background-size: cover;
         display: flex;
@@ -447,7 +447,7 @@
         align-items: flex-end;
     }
     
-    .globe-list div{
+    .about-page .globe-list div {
         background-color: transparent;
         height: 100%;
         border-radius: 10px;
@@ -455,12 +455,12 @@
         padding: 15px;
     }
     
-    .globe-list div:hover{
+    .about-page .globe-list div:hover {
         background-color: rgb(0, 0, 0);
         background-color: rgb(0, 0, 0,.5);
     }
     
-    .crypto-bg{
+    .about-page .crypto-bg {
         /* /* background-image: url(../../../../images/traxer-kM6QNrgo0YE-unsplash (1).jpg); - Image removed */ 
         background-color: rgb(0, 0, 0); 
         background-clip: content-box;
@@ -473,7 +473,7 @@
         align-items: flex-start;
     }
     
-    .crypto-bg .crypto-cnt{
+    .about-page .crypto-bg .crypto-cnt {
         height: 100%;
         background-color: rgb(0, 0, 0);
         background-color: rgb(0, 0, 0,.5);
@@ -485,7 +485,7 @@
     }
     
     
-    .dashboard-body  ul{
+    .about-page .dashboard-body  ul {
         list-style-type: none;
         display: flex;
         padding: 10px 10px;
@@ -496,7 +496,7 @@
         justify-content: space-between;
     }
     
-    .dashboard-body ul li{
+    .about-page .dashboard-body ul li {
         width: calc(33% - 10px);
         height: 400px;
         background: rgba(255, 255, 255, 0.1); /* Semi-transparent white */
@@ -514,11 +514,11 @@
     
     }
     
-    .dashboard-body ul li:hover{
+    .about-page .dashboard-body ul li:hover {
         background-color: transparent;
     }
     
-    .dashboard-conclusion{
+    .about-page .dashboard-conclusion {
         height: auto;
         width: 100%;
         padding-top: 40px;
@@ -528,7 +528,7 @@
         border-top-right-radius:30px;
     }
     
-    .conclude-lg-img{
+    .about-page .conclude-lg-img {
         /* /* background-image: url(../../../../images/1528731759314.jpeg); - Image removed */ 
         background-color: rgb(0, 0, 0, 0.7); 
         border-radius: 10px;
@@ -542,7 +542,7 @@
         align-items: flex-start;
     }
     
-    .conclude-lg-img div{
+    .about-page .conclude-lg-img div {
         background-color: rgb(0, 0, 0);
         background-color: rgb(0, 0, 0,.5);
         display: flex;
@@ -554,7 +554,7 @@
         align-items: flex-start;
     }
     
-    .globe-img{
+    .about-page .globe-img {
         /* /* background-image: url(../../../../images/1528731759314.jpeg); - Image removed */ 
         background-color: rgb(0, 0, 0, 0.7); 
         
@@ -567,7 +567,7 @@
         /* grid-row: inherit; */
     }
     
-    .globe-img section:nth-child(1){
+    .about-page .globe-img section:nth-child(1) {
         height: calc(40% - 5px);
         width: calc(100% - 0px);
         background-color: #000;
@@ -579,7 +579,7 @@
     
     }
     
-    .globe-img section:nth-child(1) div:nth-child(1) ul{
+    .about-page .globe-img section:nth-child(1) div:nth-child(1) ul {
         list-style-type: none;
         margin: 0;
         padding: 0;
@@ -591,21 +591,21 @@
         flex-wrap: wrap;
     }
     
-    .globe-img section:nth-child(1)  div:nth-child(1) ul li{
+    .about-page .globe-img section:nth-child(1)  div:nth-child(1) ul li {
         width: calc(50% - 5px);
         height: calc(50% - 0px);
         margin: 0;
     }
     
     
-    .globe-img section:nth-child(1) div:nth-child(1){
+    .about-page .globe-img section:nth-child(1) div:nth-child(1) {
         height: 100%;
         width: calc(50% - 10px);
         background-color: #e9e9e9;
         border-radius: 10px;
         padding: 10px;
     }
-    .globe-img section:nth-child(1) div:nth-child(2){
+    .about-page .globe-img section:nth-child(1) div:nth-child(2) {
         height: 100%;
         width: calc(50% - 10px);
         background-color: #e9e9e9;
@@ -614,7 +614,7 @@
     
     }
     
-    .globe-img section:nth-child(2){
+    .about-page .globe-img section:nth-child(2) {
         height: calc(60% - 10px);
         width: calc(100% - 0px);
         background-color: #fff;
@@ -622,30 +622,30 @@
         padding: 0;
     }
     
-    .globe-img section:nth-child(2) div:nth-child(1){
+    .about-page .globe-img section:nth-child(2) div:nth-child(1) {
         height: 100%;
         width: calc(100% - 0px);
         background-color: #fff;
         border-radius: 10px;
     }
 
-    .crypto-list-cnt{
+    .about-page .crypto-list-cnt {
         overflow: hidden;
         flex-direction: row;
         padding: 0;
     }
-    .crypto-list{
+    .about-page .crypto-list {
         width: calc(46%);
         padding: 20px 20px;
     }
 
-    .conclude-list{
+    .about-page .conclude-list {
         font-size: 8vh; 
     }
 
     
 
-    .input-cnt{
+    .about-page .input-cnt {
         height: auto;
         width: auto;
         display: flex;
@@ -653,13 +653,13 @@
         flex-direction: row;
     }
 
-    .input-cnt input{
+    .about-page .input-cnt input {
         height: 40px;
         width: 200px;
 
     }
 
-    .footer-button{
+    .about-page .footer-button {
         height: 40px;
         width: 70px;
         border-radius: 8px;
