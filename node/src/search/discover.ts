@@ -132,11 +132,25 @@ export function queueProductIndex(productId: number | null | undefined): void {
   });
 }
 
+const CATALOG_TERMS: Record<string, string[]> = {
+  footwear: ["footwear & accessories", "footwear", "shoes", "sneakers", "slides", "flats"],
+  clothing: ["apparel & accessories", "apparel", "clothing", "gowns", "shirts"],
+  "mobile accessories": ["gadgets & phone accessories", "phone accessories", "mobile devices", "smartphones"],
+  bags: ["handbags", "tote bags", "bags"],
+  kitchen: ["home decor", "kitchen"],
+};
+
+function expandedTerms(query: ParsedQuery, broad: boolean): string[] {
+  const base = broad
+    ? query.keywords
+    : [query.category, query.subcategory, query.color, ...query.keywords];
+  const catalog = query.category ? CATALOG_TERMS[query.category] ?? [] : [];
+  return [...new Set([...base, ...catalog].filter((term): term is string => Boolean(term && term.trim())))];
+}
+
 async function keywordSearch(query: ParsedQuery, broad: boolean): Promise<ProductHit[]> {
   const pool = await db();
-  const terms = broad
-    ? query.keywords.slice(0, 8)
-    : [...query.keywords, query.category, query.subcategory, query.color].filter((item): item is string => Boolean(item));
+  const terms = expandedTerms(query, broad);
   if (terms.length === 0 && !query.brand) return [];
   const patterns = (terms.length ? terms : [query.brand ?? ""]).map((term) => `%${term.replace(/[%_]/g, "")}%`);
   const { rows } = await pool.query<ProductRow>(
@@ -146,7 +160,7 @@ async function keywordSearch(query: ParsedQuery, broad: boolean): Promise<Produc
             COALESCE(SUM(i.quantity), 0) AS quantity,
             0 AS score
      FROM products p
-     INNER JOIN shops s ON s.id = p.shop_id AND s.status = 'active'
+     INNER JOIN shops s ON s.id = p.shop_id AND s.status IN ('active', 'pending_approval')
      LEFT JOIN inventory i ON i.product_id = p.id
      WHERE p.is_published = true
        AND p.status = 'active'
@@ -225,7 +239,7 @@ async function vectorSearch(text: string): Promise<ProductHit[]> {
             COALESCE(SUM(i.quantity), 0) AS quantity,
             0 AS score
      FROM products p
-     INNER JOIN shops s ON s.id = p.shop_id AND s.status = 'active'
+     INNER JOIN shops s ON s.id = p.shop_id AND s.status IN ('active', 'pending_approval')
      LEFT JOIN inventory i ON i.product_id = p.id
      WHERE p.id = ANY($1::int[])
        AND p.is_published = true
@@ -263,9 +277,25 @@ export async function discoverProducts(from: string, text: string): Promise<Prod
     }));
   }
   const parsed = await interpretQuery(text, previous);
-  if (parsed.intent === "other" || parsed.keywords.length === 0) return [];
-  let products = mergeHits([await keywordSearch(parsed, false), await vectorSearch(parsed.keywords.join(" "))]);
-  if (products.length === 0) products = await keywordSearch({ ...parsed, brand: null, color: null, priceMin: null, priceMax: null }, true);
+  console.info(JSON.stringify({
+    event: "search.interpreted",
+    text,
+    intent: parsed.intent,
+    category: parsed.category,
+    subcategory: parsed.subcategory,
+    keywords: parsed.keywords,
+    brand: parsed.brand,
+    gender: parsed.gender,
+    color: parsed.color,
+    priceMin: parsed.priceMin,
+    priceMax: parsed.priceMax,
+  }));
+  if (parsed.intent === "other" || (parsed.keywords.length === 0 && !parsed.category)) return [];
+  let products = mergeHits([await keywordSearch(parsed, false), await vectorSearch([parsed.category, ...parsed.keywords].filter(Boolean).join(" "))]);
+  if (products.length === 0) {
+    products = await keywordSearch({ ...parsed, brand: null, color: null, gender: null, priceMin: null, priceMax: null }, true);
+  }
+  console.info(JSON.stringify({ event: "search.results", count: products.length, ids: products.map((product) => product.id) }));
   try {
     await saveSession(from, parsed);
   } catch (error) {
