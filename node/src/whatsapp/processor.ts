@@ -201,11 +201,24 @@ export async function processWhatsAppWebhook(
     try {
       await deliver(message.from, await repliesFor(message, deps), deps);
     } catch (error) {
+      const detail = error instanceof Error ? error.message : "send failed";
       console.error(JSON.stringify({
         event: "whatsapp.reply_failed",
         messageId: message.id,
-        error: error instanceof Error ? error.message : "send failed",
+        error: detail,
       }));
+      try {
+        await deliver(message.from, [{
+          kind: "text",
+          body: "I couldn't open the shop just now. Reply /shop again in a moment.",
+        }], deps);
+      } catch (fallbackError) {
+        console.error(JSON.stringify({
+          event: "whatsapp.reply_failed",
+          messageId: message.id,
+          error: fallbackError instanceof Error ? fallbackError.message : "fallback failed",
+        }));
+      }
     }
   }
 }
