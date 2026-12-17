@@ -22,7 +22,7 @@ import {
   productCarousel,
   productDetailReply,
   productReplies,
-  shopPrompt,
+  shopFlow,
   staticReplies,
   type OrderHit,
   type ProductHit,
@@ -117,8 +117,7 @@ async function respond(intent: Intent, from: string, deps: MessagingDeps): Promi
   if (intent.type === "command" && intent.command === "about") return staticReplies("about");
   if (intent.type === "fallback") return staticReplies("fallback");
   if (intent.type === "command" && intent.command === "shop") {
-    if (intent.argument) return productReplies(await deps.search(intent.argument), deps.origin);
-    return shopPrompt();
+    return shopFlow();
   }
   if (intent.type === "search") return productReplies(await deps.search(intent.query), deps.origin);
   if (intent.type === "product") {

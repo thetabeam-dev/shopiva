@@ -121,11 +121,13 @@ test("accepts a valid webhook signature", () => {
   assert.equal(verifyWhatsAppWebhookSignature(raw, signature, "secret"), true);
 });
 
-test("incoming text shop command asks what to buy", async () => {
+test("incoming shop command opens the shop flow", async () => {
   const gateway = deps();
   await processWhatsAppWebhook(textPayload("m1", "/shop"), gateway);
-  assert.equal(gateway.sent[0].message.kind, "text");
-  assert.match(gateway.sent[0].message.body, /what you want to buy/i);
+  assert.equal(gateway.sent[0].message.kind, "flow");
+  assert.equal(gateway.sent[0].message.flowId, "1542270517949931");
+  assert.equal(gateway.sent[0].message.screen, "QUESTION_ONE");
+  assert.equal(gateway.sent[0].message.cta, "Continue");
 });
 
 test("unknown commands get a fallback with the command list", async () => {

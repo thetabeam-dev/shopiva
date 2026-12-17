@@ -29,10 +29,17 @@ export function staticReplies(kind: "help" | "returns" | "payments" | "support" 
   return [{ kind: "buttons", body: copy[kind], buttons: MENU.kind === "buttons" ? MENU.buttons : [] }];
 }
 
-export function shopPrompt(): OutboundMessage[] {
+export function shopFlow(): OutboundMessage[] {
+  const flowId = process.env.WHATSAPP_SHOP_FLOW_ID?.trim() || "1542270517949931";
+  const screen = process.env.WHATSAPP_SHOP_FLOW_SCREEN?.trim() || "QUESTION_ONE";
   return [{
-    kind: "text",
-    body: `Tell me what you want to buy, for example "I want to buy a phone". You can also browse ${getMessagingConfig().siteOrigin}/explore.`,
+    kind: "flow",
+    body: "Choose how this order should be delivered.",
+    flowId,
+    cta: "Continue",
+    token: `shop-${Date.now()}`,
+    action: "navigate",
+    screen,
   }];
 }
 
