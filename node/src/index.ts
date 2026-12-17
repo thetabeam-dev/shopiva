@@ -14,6 +14,7 @@ import StorefrontRouter from "./routes/storefront.js";
 import { swaggerSpec } from "./config/swagger.js";
 import { PaystackWebhookController } from "./controllers/webhooks/paystack.js";
 import { WhatsAppWebhookController, WhatsAppWebhookVerificationController } from "./controllers/webhooks/whatsapp.js";
+import { WhatsAppFlowDataController } from "./whatsapp/flowEndpoint.js";
 import passport from "passport";
 import { configurePassport } from "./config/passport.js";
 import { OAuthRouter } from "./routes/oauth.js";
@@ -68,9 +69,10 @@ app.post(
 );
 
 
-app.get(["/webhooks/whatsapp", "/wa-webhook"], WhatsAppWebhookVerificationController);
+const whatsappWebhookPaths = ["/webhook/whatsapp", "/webhooks/whatsapp", "/wa-webhook"];
+app.get(whatsappWebhookPaths, WhatsAppWebhookVerificationController);
 app.post(
-  ["/webhooks/whatsapp", "/wa-webhook"],
+  whatsappWebhookPaths,
   express.raw({ type: "application/json" }),
   WhatsAppWebhookController,
 );
@@ -103,6 +105,7 @@ app.use(
 app.use(morgan("dev"));
 /** Disputes may include several image data URLs (up to ~5MB each client-side). */
 app.use(json({ limit: "22mb" }));
+app.post("/webhook/whatsapp/flow", WhatsAppFlowDataController);
 app.use(express.urlencoded({ extended: true, limit: "22mb" }));
 app.use(passport.initialize());
 

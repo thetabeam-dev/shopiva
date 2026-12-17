@@ -1,0 +1,162 @@
+import type { OutboundMessage } from "./client.js";
+import { getMessagingConfig } from "./config.js";
+
+const MENU: OutboundMessage = {
+  kind: "buttons",
+  body: "What would you like to do?",
+  buttons: [
+    { id: "cmd:shop", title: "Shop" },
+    { id: "cmd:orders", title: "My orders" },
+    { id: "cmd:help", title: "Help" },
+  ],
+};
+
+export function menuReply(intro: string): OutboundMessage[] {
+  return [{ kind: "buttons", body: intro, buttons: MENU.kind === "buttons" ? MENU.buttons : [] }];
+}
+
+export function staticReplies(kind: "help" | "returns" | "payments" | "support" | "about" | "greeting" | "fallback"): OutboundMessage[] {
+  const origin = getMessagingConfig().siteOrigin;
+  const copy: Record<typeof kind, string> = {
+    greeting: "Hello, this is DeeDyte. I can help you find products, check an order, or reach support.",
+    help: `Customer options:\n/shop find products\n/orders recent purchases\n/track delivery status\n/returns refunds\n/payments how to pay\n/support talk to us\nYou can also visit ${origin}/contact.`,
+    returns: `Returns and refunds are requested from your DeeDyte orders at ${origin}/activities/returns. Open the order, choose the item, and follow the return steps. Refunds go back through the original payment method after the vendor accepts the return.`,
+    payments: `DeeDyte checkout uses Paystack. Pay on the site or in the app at ${origin}/checkouts. We never ask for your card PIN or password on WhatsApp.`,
+    support: `For account help, message us from ${origin}/contact or reply /help for the command list.`,
+    about: "DeeDyte is a marketplace where independent vendors sell to customers across Nigeria. You browse products, pay securely, and track delivery from your account.",
+    fallback: "I can help with products, orders, delivery, payments, and returns. Try /shop, /orders, or /help.",
+  };
+  return [{ kind: "buttons", body: copy[kind], buttons: MENU.kind === "buttons" ? MENU.buttons : [] }];
+}
+
+export function shopPrompt(): OutboundMessage[] {
+  return [{
+    kind: "text",
+    body: `Tell me what you want to buy, for example "I want to buy a phone". You can also browse ${getMessagingConfig().siteOrigin}/explore.`,
+  }];
+}
+
+export type ProductHit = {
+  id: number;
+  name: string;
+  price: number | null;
+  currency: string;
+  quantity: number;
+  thumbnailUrl: string | null;
+  path: string;
+};
+
+export function productReplies(products: ProductHit[], origin: string): OutboundMessage[] {
+  if (products.length === 0) {
+    return [{
+      kind: "text",
+      body: `I couldn't find a matching product. Try another name, or browse ${origin}/explore.`,
+    }];
+  }
+  const messages: OutboundMessage[] = [];
+  const first = products[0];
+  if (first?.thumbnailUrl?.startsWith("https://")) {
+    messages.push({
+      kind: "image",
+      link: first.thumbnailUrl,
+      caption: first.name,
+    });
+  }
+  messages.push({
+    kind: "list",
+    body: "Here are products on DeeDyte. Open one to see the price and buy it on the site.",
+    button: "View products",
+    rows: products.map((product) => ({
+      id: `product:${product.id}`,
+      title: product.name,
+      description: [
+        product.price == null ? "Price on site" : `${product.currency} ${product.price}`,
+        product.quantity > 0 ? "In stock" : "Check availability",
+      ].join(" · "),
+    })),
+  });
+  messages.push({
+    kind: "text",
+    body: products
+      .map((product) => `${product.name}: ${origin}${product.path}`)
+      .join("\n"),
+  });
+  return messages;
+}
+
+export function productDetailReply(product: ProductHit, origin: string): OutboundMessage[] {
+  const price = product.price == null ? "See price on the product page" : `${product.currency} ${product.price}`;
+  const stock = product.quantity > 0 ? `${product.quantity} available` : "Check availability on the product page";
+  const text = `${product.name}\n${price}\n${stock}\n${origin}${product.path}`;
+  if (product.thumbnailUrl?.startsWith("https://")) {
+    return [{ kind: "image", link: product.thumbnailUrl, caption: text.slice(0, 1024) }];
+  }
+  return [{ kind: "text", body: text }];
+}
+
+export type OrderHit = {
+  id: number;
+  fulfillmentStatus: string;
+  paymentStatus: string;
+  shippingMethod: string | null;
+  trackingNumber: string | null;
+  estimatedDelivery: string | null;
+  total: number;
+  currency: string;
+};
+
+export function orderReplies(orders: OrderHit[], origin: string): OutboundMessage[] {
+  if (orders.length === 0) {
+    return [{
+      kind: "text",
+      body: `No orders are linked to this account yet. Shop at ${origin}/explore.`,
+    }];
+  }
+  const lines = orders.slice(0, 5).map((order) => {
+    const delivery = [
+      order.fulfillmentStatus,
+      order.shippingMethod,
+      order.trackingNumber ? `tracking ${order.trackingNumber}` : null,
+      order.estimatedDelivery ? `ETA ${order.estimatedDelivery}` : null,
+    ].filter(Boolean).join(" · ");
+    return `#${order.id} · ${order.currency} ${order.total} · ${order.paymentStatus} · ${delivery}`;
+  });
+  return [{
+    kind: "text",
+    body: `Your recent orders:\n${lines.join("\n")}\nDetails: ${origin}/activities/orders`,
+  }];
+}
+
+export function identityReply(reason: "missing" | "ambiguous", origin: string): OutboundMessage[] {
+  if (reason === "ambiguous") {
+    return [{
+      kind: "text",
+      body: "This WhatsApp number matches more than one DeeDyte account, so order details stay hidden. Sign in on the account you used to buy and contact support from there.",
+    }];
+  }
+  return [{
+    kind: "text",
+    body: `This WhatsApp number is not linked to one DeeDyte account. Add it as your profile phone at ${origin}/user-profile, then ask again.`,
+  }];
+}
+
+export function flowReceivedReply(flowToken: string | null): OutboundMessage[] {
+  const topic = flowToken?.startsWith("shipping")
+    ? "shipping details"
+    : flowToken?.startsWith("address")
+      ? "delivery address"
+      : flowToken?.startsWith("delivery")
+        ? "delivery selection"
+        : "response";
+  return [{
+    kind: "text",
+    body: `We received your ${topic}. If something still needs a payment or confirmation, finish it in the DeeDyte app.`,
+  }];
+}
+
+export function mediaReply(): OutboundMessage[] {
+  return [{
+    kind: "text",
+    body: "I can read text, buttons, and forms. Send /shop, /orders, or /help.",
+  }];
+}

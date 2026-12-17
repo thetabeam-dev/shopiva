@@ -1,0 +1,147 @@
+import { getMessagingConfig, isMessagingConfigured, type WhatsAppMessagingConfig } from "./config.js";
+
+export type OutboundButton = { id: string; title: string };
+export type OutboundRow = { id: string; title: string; description?: string };
+
+export type OutboundMessage =
+  | { kind: "text"; body: string }
+  | { kind: "buttons"; body: string; buttons: OutboundButton[] }
+  | { kind: "list"; body: string; button: string; rows: OutboundRow[] }
+  | { kind: "image"; link: string; caption?: string }
+  | { kind: "template"; name: string; language: string; bodyParams?: string[] }
+  | {
+      kind: "flow";
+      body: string;
+      flowId: string;
+      cta: string;
+      token: string;
+      action: "navigate" | "data_exchange";
+      screen?: string;
+    };
+
+const RETRYABLE = new Set([429, 500, 502, 503, 504]);
+
+function payloadFor(to: string, message: OutboundMessage): Record<string, unknown> {
+  const base = { messaging_product: "whatsapp", recipient_type: "individual", to };
+  if (message.kind === "text") {
+    return { ...base, type: "text", text: { preview_url: true, body: message.body } };
+  }
+  if (message.kind === "image") {
+    return {
+      ...base,
+      type: "image",
+      image: message.caption
+        ? { link: message.link, caption: message.caption }
+        : { link: message.link },
+    };
+  }
+  if (message.kind === "buttons") {
+    return {
+      ...base,
+      type: "interactive",
+      interactive: {
+        type: "button",
+        body: { text: message.body },
+        action: {
+          buttons: message.buttons.slice(0, 3).map((button) => ({
+            type: "reply",
+            reply: { id: button.id.slice(0, 256), title: button.title.slice(0, 20) },
+          })),
+        },
+      },
+    };
+  }
+  if (message.kind === "list") {
+    return {
+      ...base,
+      type: "interactive",
+      interactive: {
+        type: "list",
+        body: { text: message.body },
+        action: {
+          button: message.button.slice(0, 20),
+          sections: [{
+            title: "Options",
+            rows: message.rows.slice(0, 10).map((row) => ({
+              id: row.id.slice(0, 200),
+              title: row.title.slice(0, 24),
+              description: row.description?.slice(0, 72),
+            })),
+          }],
+        },
+      },
+    };
+  }
+  if (message.kind === "template") {
+    return {
+      ...base,
+      type: "template",
+      template: {
+        name: message.name,
+        language: { code: message.language },
+        components: message.bodyParams?.length
+          ? [{
+              type: "body",
+              parameters: message.bodyParams.map((text) => ({ type: "text", text })),
+            }]
+          : [],
+      },
+    };
+  }
+  return {
+    ...base,
+    type: "interactive",
+    interactive: {
+      type: "flow",
+      body: { text: message.body },
+      action: {
+        name: "flow",
+        parameters: {
+          flow_message_version: "3",
+          flow_id: message.flowId,
+          flow_cta: message.cta.slice(0, 30),
+          flow_token: message.token,
+          flow_action: message.action,
+          ...(message.screen
+            ? { flow_action_payload: { screen: message.screen, data: {} } }
+            : {}),
+        },
+      },
+    },
+  };
+}
+
+export async function sendWhatsAppMessage(
+  to: string,
+  message: OutboundMessage,
+  config: WhatsAppMessagingConfig = getMessagingConfig(),
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  if (!isMessagingConfigured(config)) {
+    throw new Error("WhatsApp Cloud API is not configured.");
+  }
+  const url = `https://graph.facebook.com/${config.apiVersion}/${config.phoneNumberId}/messages`;
+  let lastError = "WhatsApp send failed.";
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const response = await fetchImpl(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${config.accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payloadFor(to, message)),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.ok) {
+      const result = await response.json() as { messages?: Array<{ id?: string }> };
+      const id = result.messages?.[0]?.id;
+      if (!id) throw new Error("WhatsApp provider returned no message ID.");
+      return id;
+    }
+    lastError = `WhatsApp provider rejected the message (HTTP ${response.status}).`;
+    if (!RETRYABLE.has(response.status) || attempt === 1) {
+      throw new Error(lastError);
+    }
+  }
+  throw new Error(lastError);
+}

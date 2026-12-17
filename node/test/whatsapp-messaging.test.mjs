@@ -1,0 +1,220 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import {
+  verifyWhatsAppWebhookSignature,
+  WhatsAppWebhookVerificationController,
+} from "../dist/controllers/webhooks/whatsapp.js";
+import { sendWhatsAppMessage } from "../dist/whatsapp/client.js";
+import { parseFlowSubmission, parseWebhook } from "../dist/whatsapp/inbound.js";
+import { interpretText } from "../dist/whatsapp/intent.js";
+import { allowSender, processWhatsAppWebhook } from "../dist/whatsapp/processor.js";
+
+const config = {
+  accessToken: "test-token",
+  phoneNumberId: "123",
+  wabaId: "",
+  appSecret: "secret",
+  verifyToken: "verify-me",
+  apiVersion: "v23.0",
+  siteOrigin: "https://www.deedyte.com",
+};
+
+function signedBody(body, secret = "secret") {
+  const raw = Buffer.from(JSON.stringify(body));
+  const signature = `sha256=${createHmac("sha256", secret).update(raw).digest("hex")}`;
+  return { raw, signature };
+}
+
+function textPayload(id, text, from = "2348012345678") {
+  return {
+    entry: [{
+      changes: [{
+        field: "messages",
+        value: {
+          messages: [{
+            id,
+            from,
+            timestamp: "1710000000",
+            type: "text",
+            text: { body: text },
+          }],
+        },
+      }],
+    }],
+  };
+}
+
+function deps(overrides = {}) {
+  const sent = [];
+  const claimed = new Set();
+  const statuses = [];
+  return {
+    sent,
+    statuses,
+    claim: async ({ id }) => {
+      if (claimed.has(id)) return false;
+      claimed.add(id);
+      return true;
+    },
+    status: async (update) => { statuses.push(update); },
+    send: async (to, message) => {
+      sent.push({ to, message });
+      return `wamid.out.${sent.length}`;
+    },
+    search: async (query) => [{
+      id: 9,
+      name: "Sample phone",
+      price: 50000,
+      currency: "NGN",
+      quantity: 3,
+      thumbnailUrl: null,
+      path: "/9",
+    }].filter((product) => product.name.toLowerCase().includes(query.split(" ")[0].toLowerCase()) || query === "phone"),
+    product: async () => null,
+    customer: async () => ({ id: "42" }),
+    orders: async (customerId, orderId) => {
+      assert.equal(customerId, "42");
+      return [{
+        id: Number(orderId || 7),
+        fulfillmentStatus: "shipped",
+        paymentStatus: "paid",
+        shippingMethod: "delivery",
+        trackingNumber: "TRK1",
+        estimatedDelivery: "2026-12-20",
+        total: 50000,
+        currency: "NGN",
+      }];
+    },
+    optOut: async () => {},
+    recordSent: async () => {},
+    origin: "https://www.deedyte.com",
+    ...overrides,
+  };
+}
+
+test("webhook verification returns the challenge for the configured token", () => {
+  process.env.META_WEBHOOK_VERIFY_TOKEN = "verify-me";
+  let status = 0;
+  let body = "";
+  const response = {
+    status(code) { status = code; return this; },
+    type() { return this; },
+    send(value) { body = value; },
+    sendStatus(code) { status = code; },
+  };
+  WhatsAppWebhookVerificationController({
+    query: { "hub.mode": "subscribe", "hub.verify_token": "verify-me", "hub.challenge": "abc" },
+  }, response);
+  assert.equal(status, 200);
+  assert.equal(body, "abc");
+});
+
+test("rejects an invalid webhook signature", () => {
+  const { raw } = signedBody({ entry: [] });
+  assert.equal(verifyWhatsAppWebhookSignature(raw, "sha256=deadbeef", "secret"), false);
+  assert.equal(verifyWhatsAppWebhookSignature(raw, undefined, "secret"), false);
+});
+
+test("accepts a valid webhook signature", () => {
+  const { raw, signature } = signedBody({ hello: true });
+  assert.equal(verifyWhatsAppWebhookSignature(raw, signature, "secret"), true);
+});
+
+test("incoming text shop command asks what to buy", async () => {
+  const gateway = deps();
+  await processWhatsAppWebhook(textPayload("m1", "/shop"), gateway);
+  assert.equal(gateway.sent[0].message.kind, "text");
+  assert.match(gateway.sent[0].message.body, /what you want to buy/i);
+});
+
+test("unknown commands get a fallback with the command list", async () => {
+  const gateway = deps();
+  await processWhatsAppWebhook(textPayload("m2", "/nope"), gateway);
+  assert.match(gateway.sent[0].message.body, /\/shop/);
+});
+
+test("product search requests return catalogue rows", async () => {
+  const gateway = deps();
+  assert.deepEqual(interpretText("I want to buy a phone"), { type: "search", query: "phone" });
+  await processWhatsAppWebhook(textPayload("m3", "I want to buy a phone"), gateway);
+  assert.equal(gateway.sent.some((item) => item.message.kind === "list"), true);
+});
+
+test("order lookup uses the linked customer and hides other accounts", async () => {
+  const gateway = deps();
+  await processWhatsAppWebhook(textPayload("m4", "/orders"), gateway);
+  assert.match(gateway.sent[0].message.body, /#7/);
+  assert.match(gateway.sent[0].message.body, /shipped/);
+});
+
+test("interactive button replies route to the command", async () => {
+  const gateway = deps();
+  await processWhatsAppWebhook({
+    entry: [{
+      changes: [{
+        value: {
+          messages: [{
+            id: "m5",
+            from: "2348012345678",
+            type: "interactive",
+            interactive: { type: "button_reply", button_reply: { id: "cmd:help", title: "Help" } },
+          }],
+        },
+      }],
+    }],
+  }, gateway);
+  assert.match(gateway.sent[0].message.body, /\/orders/);
+});
+
+test("flow submission parsing keeps the flow token", () => {
+  const parsed = parseFlowSubmission(JSON.stringify({
+    flow_token: "delivery-19",
+    zone: "Lagos",
+  }));
+  assert.equal(parsed.flowToken, "delivery-19");
+  assert.equal(parsed.values.zone, "Lagos");
+  const { messages } = parseWebhook({
+    entry: [{
+      changes: [{
+        value: {
+          messages: [{
+            id: "m6",
+            from: "2348012345678",
+            type: "interactive",
+            interactive: {
+              type: "nfm_reply",
+              nfm_reply: { response_json: JSON.stringify({ flow_token: "address-2" }) },
+            },
+          }],
+        },
+      }],
+    }],
+  });
+  assert.equal(messages[0].content.kind, "flow");
+});
+
+test("duplicate webhook events are processed once", async () => {
+  const gateway = deps();
+  const payload = textPayload("m7", "/about");
+  await processWhatsAppWebhook(payload, gateway);
+  await processWhatsAppWebhook(payload, gateway);
+  assert.equal(gateway.sent.length, 1);
+});
+
+test("failed outgoing messages reject without a message id", async () => {
+  await assert.rejects(
+    () => sendWhatsAppMessage("2348012345678", { kind: "text", body: "Hi" }, config, async () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({}),
+    })),
+    /HTTP 400/,
+  );
+});
+
+test("rate limit stops a sender after 20 messages in a minute", () => {
+  const phone = "2348099999999";
+  for (let i = 0; i < 20; i += 1) assert.equal(allowSender(phone, 1_000), true);
+  assert.equal(allowSender(phone, 1_000), false);
+});

@@ -1,0 +1,183 @@
+import type { OutboundMessage } from "./client.js";
+import { sendWhatsAppMessage } from "./client.js";
+import { getMessagingConfig } from "./config.js";
+import {
+  claimInboundMessage,
+  findProduct,
+  linkCustomer,
+  listCustomerOrders,
+  optOutMarketing,
+  recordOutbound,
+  recordStatus,
+  searchProducts,
+} from "./data.js";
+import { isWhatsAppOptOutReply, parseFlowSubmission, parseWebhook, type InboundMessage, type WebhookPayload } from "./inbound.js";
+import { interpretReplyId, interpretText, type Intent } from "./intent.js";
+import {
+  flowReceivedReply,
+  identityReply,
+  mediaReply,
+  orderReplies,
+  productDetailReply,
+  productReplies,
+  shopPrompt,
+  staticReplies,
+  type OrderHit,
+  type ProductHit,
+} from "./replies.js";
+
+const hits = new Map<string, number[]>();
+
+export function allowSender(phone: string, now = Date.now()): boolean {
+  const recent = (hits.get(phone) ?? []).filter((time) => now - time < 60_000);
+  if (recent.length >= 20) {
+    hits.set(phone, recent);
+    return false;
+  }
+  recent.push(now);
+  hits.set(phone, recent);
+  return true;
+}
+
+export type MessagingDeps = {
+  claim: typeof claimInboundMessage;
+  status: typeof recordStatus;
+  send: typeof sendWhatsAppMessage;
+  search: (query: string) => Promise<ProductHit[]>;
+  product: (id: string) => Promise<ProductHit | null>;
+  customer: typeof linkCustomer;
+  orders: (customerId: string, orderId?: string) => Promise<OrderHit[]>;
+  optOut: typeof optOutMarketing;
+  recordSent: typeof recordOutbound;
+  origin: string;
+};
+
+function defaultDeps(): MessagingDeps {
+  return {
+    claim: claimInboundMessage,
+    status: recordStatus,
+    send: sendWhatsAppMessage,
+    search: searchProducts,
+    product: findProduct,
+    customer: linkCustomer,
+    orders: listCustomerOrders,
+    optOut: optOutMarketing,
+    recordSent: recordOutbound,
+    origin: getMessagingConfig().siteOrigin,
+  };
+}
+
+function preview(message: InboundMessage): string {
+  const content = message.content;
+  if (content.kind === "text") return content.text;
+  if (content.kind === "button" || content.kind === "list") return content.title;
+  if (content.kind === "flow") return "flow";
+  return content.kind;
+}
+
+async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise<OutboundMessage[]> {
+  const content = message.content;
+  if (content.kind === "text" && isWhatsAppOptOutReply(content.text)) {
+    await deps.optOut(message.from);
+    return [{ kind: "text", body: "You are opted out of DeeDyte marketing messages on WhatsApp." }];
+  }
+  if (content.kind === "flow") {
+    const submission = parseFlowSubmission(content.responseJson);
+    console.info(JSON.stringify({
+      event: "whatsapp.flow_submission",
+      messageId: message.id,
+      flowToken: submission.flowToken,
+    }));
+    return flowReceivedReply(submission.flowToken);
+  }
+  if (content.kind !== "text" && content.kind !== "button" && content.kind !== "list") {
+    return mediaReply();
+  }
+
+  const intent: Intent = content.kind === "text"
+    ? interpretText(content.text)
+    : interpretReplyId(content.id, content.title);
+  return respond(intent, message.from, deps);
+}
+
+async function respond(intent: Intent, from: string, deps: MessagingDeps): Promise<OutboundMessage[]> {
+  if (intent.type === "greeting") return staticReplies("greeting");
+  if (intent.type === "help" || (intent.type === "command" && (intent.command === "help" || intent.command === "support"))) {
+    return staticReplies(intent.type === "command" && intent.command === "support" ? "support" : "help");
+  }
+  if (intent.type === "payment" || (intent.type === "command" && intent.command === "payments")) {
+    return staticReplies("payments");
+  }
+  if (intent.type === "command" && intent.command === "returns") return staticReplies("returns");
+  if (intent.type === "command" && intent.command === "about") return staticReplies("about");
+  if (intent.type === "fallback") return staticReplies("fallback");
+  if (intent.type === "command" && intent.command === "shop") {
+    if (intent.argument) return productReplies(await deps.search(intent.argument), deps.origin);
+    return shopPrompt();
+  }
+  if (intent.type === "search") return productReplies(await deps.search(intent.query), deps.origin);
+  if (intent.type === "product") {
+    const product = await deps.product(intent.id);
+    if (!product) return productReplies([], deps.origin);
+    return productDetailReply(product, deps.origin);
+  }
+  if (intent.type === "order_status" || (intent.type === "command" && (intent.command === "orders" || intent.command === "track"))) {
+    const linked = await deps.customer(from);
+    if ("reason" in linked) return identityReply(linked.reason, deps.origin);
+    const orderId = intent.type === "command" ? intent.argument : "";
+    return orderReplies(await deps.orders(linked.id, orderId), deps.origin);
+  }
+  return staticReplies("fallback");
+}
+
+async function deliver(to: string, messages: OutboundMessage[], deps: MessagingDeps): Promise<void> {
+  for (const message of messages) {
+    const id = await deps.send(to, message);
+    const body = message.kind === "text" || message.kind === "buttons" || message.kind === "list" || message.kind === "flow"
+      ? message.body
+      : message.kind;
+    await deps.recordSent({ id, to, type: message.kind, body });
+  }
+}
+
+export async function processWhatsAppWebhook(
+  payload: WebhookPayload,
+  deps: MessagingDeps = defaultDeps(),
+): Promise<void> {
+  const { messages, statuses } = parseWebhook(payload);
+  for (const status of statuses) {
+    await deps.status({
+      id: status.id,
+      status: status.status,
+      ...(status.recipient ? { recipient: status.recipient } : {}),
+      ...(status.error ? { error: status.error } : {}),
+    });
+    console.info(JSON.stringify({
+      event: "whatsapp.status",
+      messageId: status.id,
+      status: status.status,
+    }));
+  }
+  for (const message of messages) {
+    const claimed = await deps.claim({
+      id: message.id,
+      from: message.from,
+      type: message.type,
+      body: preview(message),
+    });
+    if (!claimed) continue;
+    if (!allowSender(message.from)) {
+      console.info(JSON.stringify({ event: "whatsapp.rate_limited", messageId: message.id }));
+      continue;
+    }
+    try {
+      await deliver(message.from, await repliesFor(message, deps), deps);
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "whatsapp.reply_failed",
+        messageId: message.id,
+        error: error instanceof Error ? error.message : "send failed",
+      }));
+    }
+  }
+}

@@ -61,3 +61,6 @@ Thumbs.db
 # firebase-secrets
 /deedyte-f66b6-firebase-adminsdk-fbsvc-c25ec3e07b.json
 /deedyte-f66b6-firebase-adminsdk-fbsvc-*.json
+
+# WhatsApp business private key (encrypted PKCS#8). The public key may be committed.
+src/whatsapp/keys/private.pem
