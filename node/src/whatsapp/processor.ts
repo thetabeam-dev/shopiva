@@ -248,7 +248,12 @@ async function respond(intent: Intent, from: string, text: string, deps: Messagi
   if (intent.type === "product" || intent.type === "confirm") {
     const product = await deps.product(intent.id);
     if (!product) return [{ kind: "text", body: "That product is no longer available." }];
-    return [...productDetailReply(product, deps.origin), ...deliveryDetailsFlow(String(product.id), from)];
+    const checkout = `${deps.origin}/checkouts?product=${product.id}`;
+    return [
+      { kind: "text", body: `Checkout for ${product.name}: ${checkout}` },
+      ...productDetailReply(product, deps.origin),
+      ...deliveryDetailsFlow(String(product.id), from),
+    ];
   }
   if (intent.type === "order_status" || (intent.type === "command" && (intent.command === "orders" || intent.command === "track"))) {
     const linked = await deps.customer(from);
@@ -331,13 +336,26 @@ export async function processWhatsAppWebhook(
         error: detail,
       }));
       let body = "I couldn't open the shop just now. Reply /shop again in a moment.";
+      const replyId = message.content.kind === "list" || message.content.kind === "button"
+        ? message.content.id
+        : "";
+      const selectedProduct = replyId.startsWith("product:")
+        ? replyId.slice("product:".length)
+        : replyId.startsWith("confirm:")
+          ? replyId.slice("confirm:".length)
+          : "";
       if (message.content.kind === "flow") {
         const submission = parseFlowSubmission(message.content.responseJson);
-        const productId = flowField(submission.values, "product_id");
+        const fromToken = submission.flowToken?.startsWith("delivery-")
+          ? submission.flowToken.split("-")[1] ?? ""
+          : "";
+        const productId = flowField(submission.values, "product_id") || fromToken;
         if (productId) {
           const choice = deliveryChoice(submission.values) === "pickup" ? "pickup" : "shipping";
           body = `Continue checkout: ${deps.origin}/checkouts?choice=${choice}&product=${encodeURIComponent(productId)}`;
         }
+      } else if (selectedProduct) {
+        body = `Continue checkout: ${deps.origin}/checkouts?product=${encodeURIComponent(selectedProduct)}`;
       }
       try {
         await deliver(message.from, [{

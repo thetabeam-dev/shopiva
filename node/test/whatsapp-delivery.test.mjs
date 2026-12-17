@@ -57,8 +57,10 @@ test("confirming a product launches the delivery flow", async () => {
     recordSent: async () => {},
     origin: "https://www.deedyte.com",
   });
-  assert.equal(sent[0].kind, "image");
-  assert.equal(sent[0].link, "https://cdn.example/shoe.jpg");
+  assert.equal(sent[0].kind, "text");
+  assert.match(sent[0].body, /checkouts\?product=16/);
+  const image = sent.find((message) => message.kind === "image");
+  assert.equal(image.link, "https://cdn.example/shoe.jpg");
   assert.equal(sent.at(-1).kind, "flow");
   assert.equal(sent.at(-1).screen, "DELIVERY_SELECTION");
   assert.equal(sent.at(-1).data.product_id, "16");
