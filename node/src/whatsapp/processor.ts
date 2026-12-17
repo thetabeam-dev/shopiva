@@ -173,6 +173,9 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
         city,
         state,
         instructions: flowField(submission.values, "instructions"),
+        productName: product.name,
+        productImage: product.thumbnail_url || "",
+        quantityLabel: "1",
       });
       try {
         await (deps.notifyVendor ?? notifyVendorOfShipping)(request);

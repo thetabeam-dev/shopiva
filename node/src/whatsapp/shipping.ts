@@ -25,6 +25,9 @@ export type ShippingRequest = {
   city: string;
   state: string;
   instructions: string;
+  productName?: string;
+  productImage?: string;
+  quantityLabel?: string;
   shippingFee: number | null;
   status: "awaiting_fee" | "fee_set";
 };
@@ -64,7 +67,10 @@ export async function loadProductShop(productId: string): Promise<ProductShop | 
     city: string | null;
     state: string | null;
   }>(
-    `SELECT s.id, s.ownerid, s.name, s.address, s.city, s.state
+    `SELECT s.id, s.ownerid, s.name,
+            s.location->>'address' AS address,
+            s.location->>'city' AS city,
+            s.location->>'state' AS state
      FROM products p
      INNER JOIN shops s ON s.id = p.shop_id
      WHERE p.id = $1`,
@@ -105,7 +111,17 @@ export async function notifyVendorOfShipping(request: ShippingRequest): Promise<
     console.error(JSON.stringify({ event: "whatsapp.vendor_phone_missing", vendorId: request.vendorId }));
     return;
   }
-  await sendWhatsAppMessage(phone, vendorShippingFeeFlow(request.sessionId, request.productId));
+  await sendWhatsAppMessage(phone, vendorShippingFeeFlow({
+    sessionId: request.sessionId,
+    productId: request.productId,
+    productName: request.productName || "Product",
+    productImage: request.productImage || "",
+    quantity: request.quantityLabel || "1",
+    unitPrice: request.productPrice == null ? "0" : String(request.productPrice),
+    address: request.address,
+    city: request.city,
+    state: request.state,
+  }));
 }
 
 export function confirmShippingFee(

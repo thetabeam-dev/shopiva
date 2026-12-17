@@ -160,18 +160,45 @@ export function deliveryDetailsFlow(productId: string, phone: string): OutboundM
   }];
 }
 
-export function vendorShippingFeeFlow(sessionId: string, productId: string): OutboundMessage {
+export function vendorShippingFeeFlow(details: {
+  sessionId: string;
+  productId: string;
+  productName: string;
+  productImage: string;
+  quantity: string;
+  unitPrice: string;
+  address: string;
+  city: string;
+  state: string;
+}): OutboundMessage {
   const flowId = process.env.WHATSAPP_VENDOR_FEE_FLOW_ID?.trim() || "1518949286811934";
   const screen = process.env.WHATSAPP_VENDOR_FEE_FLOW_SCREEN?.trim() || "SHIPPING_FEE";
+  const text = (value: string, fallback: string) => value.trim() || fallback;
+  const price = text(details.unitPrice, "0");
   return {
     kind: "flow",
     body: "A buyer chose shipping. Enter the shipping fee for this order.",
     flowId,
     cta: "Set shipping fee",
-    token: `fee-${sessionId}`,
+    token: `fee-${details.sessionId}`,
     action: "navigate",
     screen,
-    data: { product_id: productId, checkout_session_id: sessionId },
+    data: {
+      order_id: details.sessionId,
+      product_name: text(details.productName, "Product"),
+      product_image: details.productImage.startsWith("https://")
+        ? details.productImage
+        : "https://www.deedyte.com/favicon.ico",
+      variant: "Standard",
+      quantity: text(details.quantity, "1"),
+      unit_price: price,
+      subtotal: price,
+      address_line_1: text(details.address, "Address not provided"),
+      address_line_2: "-",
+      address_line_3: "-",
+      city: text(details.city, "-"),
+      state: text(details.state, "-"),
+    },
   };
 }
 
