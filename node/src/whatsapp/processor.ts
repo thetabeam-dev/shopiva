@@ -14,6 +14,7 @@ import {
   searchProducts,
 } from "./data.js";
 import { isWhatsAppOptOutReply, parseFlowSubmission, parseWebhook, type InboundMessage, type WebhookPayload } from "./inbound.js";
+import { claimDeliverySession, readDeliverySession } from "./delivery.js";
 import { interpretReplyId, interpretText, type Intent } from "./intent.js";
 import {
   flowReceivedReply,
@@ -21,6 +22,9 @@ import {
   identityReply,
   mediaReply,
   orderReplies,
+  confirmProductReply,
+  deliveryCheckoutReply,
+  deliveryDetailsFlow,
   productCarousel,
   productDetailReply,
   productReplies,
@@ -52,6 +56,7 @@ export type MessagingDeps = {
   product: (id: string) => Promise<ProductHit | null>;
   customer: typeof linkCustomer;
   orders: (customerId: string, orderId?: string) => Promise<OrderHit[]>;
+  categorySearch?: (categoryId: string, subcategoryId: string) => Promise<ProductHit[]>;
   optOut: typeof optOutMarketing;
   recordSent: typeof recordOutbound;
   origin: string;
@@ -100,6 +105,26 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
       messageId: message.id,
       flowToken: submission.flowToken,
     }));
+    if (submission.flowToken?.startsWith("delivery-")) {
+      const submittedId = flowField(submission.values, "product_id");
+      const pending = readDeliverySession(submission.flowToken, submittedId);
+      if (!pending) {
+        return [{ kind: "text", body: "This delivery form has expired or was already submitted. Choose the product again." }];
+      }
+      const recipientName = flowField(submission.values, "recipient_name");
+      const address = flowField(submission.values, "address") || flowField(submission.values, "street_address");
+      const state = flowField(submission.values, "state");
+      const city = flowField(submission.values, "city") || flowField(submission.values, "area");
+      if (!recipientName || !address || !state || !city) {
+        return [{ kind: "text", body: "The delivery form is missing a name, address, city, or state." }];
+      }
+      const product = await deps.product(pending.productId);
+      if (!product) return [{ kind: "text", body: "That product is no longer available." }];
+      if (!claimDeliverySession(submission.flowToken, submittedId)) {
+        return [{ kind: "text", body: "This delivery form was already submitted." }];
+      }
+      return deliveryCheckoutReply(product, { recipientName, address, state, city }, deps.origin);
+    }
     if (flowField(submission.values, "search_type") === "AI_PRODUCT_SEARCH") {
       const query = flowField(submission.values, "search_query");
       const maxLength = Number(process.env.SEARCH_QUERY_MAX_LENGTH ?? 500);
@@ -120,14 +145,15 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
           body: "I couldn't find a product that matches that description. Try another description, or send /shop to browse by category.",
         }];
       }
-      const list = productReplies(products, deps.origin);
-      const carousel = productCarousel(products, deps.origin);
-      return carousel ? [...list, ...carousel] : list;
+      return presentProducts(products, deps.origin);
     }
     const categoryId = flowField(submission.values, "category_id");
     const subcategoryKey = flowField(submission.values, "subcategory_id");
-    if (categoryId && subcategoryKey) {
-      const selected = await searchByCategorySelection(categoryId, subcategoryKey);
+    const categorySearch = flowField(submission.values, "search_type") === "CATEGORY_SEARCH";
+    if (categoryId && subcategoryKey && (categorySearch || !flowField(submission.values, "search_type"))) {
+      const selected = deps.categorySearch
+        ? await deps.categorySearch(categoryId, subcategoryKey)
+        : await searchByCategorySelection(categoryId, subcategoryKey);
       console.info(JSON.stringify({
         event: "whatsapp.flow_products",
         messageId: message.id,
@@ -138,9 +164,7 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
       if (selected.length === 0) {
         return [{ kind: "text", body: "No products are available for that product type yet." }];
       }
-      const list = productReplies(selected, deps.origin);
-      const carousel = productCarousel(selected, deps.origin);
-      return carousel ? [...list, ...carousel] : list;
+      return presentProducts(selected, deps.origin);
     }
     const query = flowSearchQuery(submission.values);
     if (!query) return flowReceivedReply(submission.flowToken);
@@ -186,7 +210,12 @@ async function respond(intent: Intent, from: string, text: string, deps: Messagi
   if (intent.type === "product") {
     const product = await deps.product(intent.id);
     if (!product) return productReplies([], deps.origin);
-    return productDetailReply(product, deps.origin);
+    return [...productDetailReply(product, deps.origin), ...confirmProductReply(product)];
+  }
+  if (intent.type === "confirm") {
+    const product = await deps.product(intent.id);
+    if (!product) return [{ kind: "text", body: "That product is no longer available." }];
+    return deliveryDetailsFlow(String(product.id), from);
   }
   if (intent.type === "order_status" || (intent.type === "command" && (intent.command === "orders" || intent.command === "track"))) {
     const linked = await deps.customer(from);
@@ -195,6 +224,12 @@ async function respond(intent: Intent, from: string, text: string, deps: Messagi
     return orderReplies(await deps.orders(linked.id, orderId), deps.origin);
   }
   return staticReplies("fallback");
+}
+
+function presentProducts(products: ProductHit[], origin: string): OutboundMessage[] {
+  const list = productReplies(products, origin);
+  const carousel = productCarousel(products, origin);
+  return carousel ? [...list, ...carousel] : list;
 }
 
 async function deliver(to: string, messages: OutboundMessage[], deps: MessagingDeps): Promise<void> {

@@ -123,13 +123,14 @@ test("invalid flow token and invalid subcategory are rejected", async () => {
   assert.equal(subcategoryTitle(parseProductTypes(footwear), "sneakers"), "Sneakers");
 });
 
-test("SEARCH opens the product search screen", async () => {
+test("SEARCH is not handled by the category endpoint", async () => {
   const response = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
     data: { action: "SELECT_SHOPPING_METHOD", shopping_option: "SEARCH" },
   }, catalog());
-  assert.deepEqual(response, { screen: "SEARCH_PRODUCTS", data: {} });
+  assert.equal(response.screen, "WELCOME");
+  assert.match(response.data.error_message, /search screen/);
 });
 
 test("CATEGORY opens the category list", async () => {

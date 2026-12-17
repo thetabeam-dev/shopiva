@@ -15,6 +15,7 @@ export type Intent =
   | { type: "command"; command: CommandName; argument: string }
   | { type: "search"; query: string }
   | { type: "product"; id: string }
+  | { type: "confirm"; id: string }
   | { type: "greeting" }
   | { type: "order_status" }
   | { type: "payment" }
@@ -65,6 +66,9 @@ export function interpretText(input: string): Intent {
 }
 
 export function interpretReplyId(id: string, title: string): Intent {
+  if (id.startsWith("confirm:")) {
+    return { type: "confirm", id: id.slice("confirm:".length) };
+  }
   if (id.startsWith("product:")) {
     return { type: "product", id: id.slice("product:".length) };
   }

@@ -53,15 +53,11 @@ export async function handleFlowDataExchange(
   const categoryId = text(data.category_id);
   const selectedSubcategory = text(data.subcategory_id);
 
+  if (payloadAction === "SELECT_SHOPPING_METHOD" && shoppingOption === "SEARCH") {
+    return errorScreen("WELCOME", "Use the search screen in this form.");
+  }
+
   if (payloadAction === "SELECT_SHOPPING_METHOD") {
-    if (shoppingOption === "SEARCH") {
-      console.info(JSON.stringify({
-        event: "whatsapp.flow_navigation",
-        shoppingOption,
-        screen: "SEARCH_PRODUCTS",
-      }));
-      return { screen: "SEARCH_PRODUCTS", data: {} };
-    }
     if (shoppingOption === "CATEGORY") {
       try {
         const categories = await catalog.categories();

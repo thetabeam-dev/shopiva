@@ -18,6 +18,7 @@ export type OutboundMessage =
       action: "navigate" | "data_exchange";
       screen?: string;
       media?: string;
+      data?: Record<string, string>;
     }
   | {
       kind: "carousel";
@@ -137,7 +138,12 @@ function payloadFor(to: string, message: OutboundMessage): Record<string, unknow
           flow_token: message.token,
           flow_action: message.action,
           ...(message.screen
-            ? { flow_action_payload: { screen: message.screen } }
+            ? {
+                flow_action_payload: {
+                  screen: message.screen,
+                  ...(message.data && Object.keys(message.data).length > 0 ? { data: message.data } : {}),
+                },
+              }
             : {}),
         },
       },

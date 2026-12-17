@@ -1,5 +1,6 @@
 import type { OutboundMessage } from "./client.js";
 import { getMessagingConfig } from "./config.js";
+import { openDeliverySession } from "./delivery.js";
 
 const MENU: OutboundMessage = {
   kind: "buttons",
@@ -133,6 +134,49 @@ export function productCarousel(products: ProductHit[], origin: string): Outboun
     kind: "carousel",
     body: "Products that match your request",
     cards,
+  }];
+}
+
+export function confirmProductReply(product: ProductHit): OutboundMessage[] {
+  const price = product.price == null ? "Price on site" : formatMoney(product.currency, product.price);
+  return [{
+    kind: "buttons",
+    body: `Buy ${product.name} for ${price}?`,
+    buttons: [
+      { id: `confirm:${product.id}`, title: "Send" },
+      { id: "cmd:shop", title: "Keep shopping" },
+    ],
+  }];
+}
+
+export function deliveryDetailsFlow(productId: string, phone: string): OutboundMessage[] {
+  const flowId = process.env.META_DELIVERY_FLOW_ID?.trim() || process.env.WHATSAPP_DELIVERY_FLOW_ID?.trim();
+  if (!flowId) {
+    return [{ kind: "text", body: "Delivery details are not available on WhatsApp yet. Continue from the DeeDyte checkout page." }];
+  }
+  const screen = process.env.META_DELIVERY_FLOW_SCREEN?.trim() || "DELIVERY_DETAILS";
+  const sessionId = openDeliverySession(productId, phone);
+  return [{
+    kind: "flow",
+    body: "Enter the address for this order.",
+    flowId,
+    cta: "Enter Delivery Details",
+    token: sessionId,
+    action: "navigate",
+    screen,
+    data: { product_id: productId, checkout_session_id: sessionId },
+  }];
+}
+
+export function deliveryCheckoutReply(
+  product: ProductHit,
+  details: { recipientName: string; address: string; state: string; city: string },
+  origin: string,
+): OutboundMessage[] {
+  const price = product.price == null ? "the price on the product page" : formatMoney(product.currency, product.price);
+  return [{
+    kind: "text",
+    body: `Delivery for ${product.name} (${price}) will go to ${details.recipientName}, ${details.address}, ${details.city}, ${details.state}. Finish payment at ${origin}/checkouts?product=${product.id}. We do not take payment on WhatsApp.`,
   }];
 }
 
