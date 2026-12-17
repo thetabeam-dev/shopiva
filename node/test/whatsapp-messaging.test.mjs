@@ -68,7 +68,7 @@ function deps(overrides = {}) {
       price: 50000,
       currency: "NGN",
       quantity: 3,
-      thumbnailUrl: null,
+      thumbnail_url: null,
       path: "/9",
     }].filter((product) => product.name.toLowerCase().includes(query.split(" ")[0].toLowerCase()) || query === "phone"),
     product: async () => null,
@@ -218,8 +218,8 @@ test("failed outgoing messages reject without a message id", async () => {
 test("flow submission with two products sends a carousel", async () => {
   const gateway = deps({
     search: async () => [
-      { id: 1, name: "Phone A", price: 10, currency: "NGN", quantity: 1, thumbnailUrl: "https://cdn.example/a.jpg", path: "/1" },
-      { id: 2, name: "Phone B", price: 20, currency: "NGN", quantity: 1, thumbnailUrl: "https://cdn.example/b.jpg", path: "/2" },
+      { id: 1, name: "Phone A", price: 10, currency: "NGN", quantity: 1, thumbnail_url: "https://cdn.example/a.jpg", path: "/1" },
+      { id: 2, name: "Phone B", price: 20, currency: "NGN", quantity: 1, thumbnail_url: "https://cdn.example/b.jpg", path: "/2" },
     ],
   });
   await processWhatsAppWebhook({

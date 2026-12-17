@@ -29,7 +29,7 @@ function hit(row: ProductRow): ProductHit {
     price: row.price == null ? null : Number(row.price),
     currency: row.currency || "NGN",
     quantity: Number(row.quantity ?? 0),
-    thumbnailUrl: row.thumbnail_url,
+    thumbnail_url: row.thumbnail_url,
     path: `/${row.id}`,
   };
 }

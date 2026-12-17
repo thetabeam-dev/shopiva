@@ -69,12 +69,12 @@ export function productReplies(products: ProductHit[], origin: string): Outbound
     }];
   }
   const messages: OutboundMessage[] = [];
-  const first = products[0];
-  if (first?.thumbnail_url?.startsWith("https://")) {
+  for (const product of products) {
+    if (!product.thumbnail_url?.startsWith("https://")) continue;
     messages.push({
       kind: "image",
-      link: first.thumbnail_url,
-      caption: first.name,
+      link: product.thumbnail_url,
+      caption: `${product.name}\n${product.price == null ? "Price on site" : formatMoney(product.currency, product.price)}`,
     });
   }
   messages.push({

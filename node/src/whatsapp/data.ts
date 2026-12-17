@@ -91,7 +91,7 @@ export async function searchProducts(query: string): Promise<ProductHit[]> {
     price: row.price == null ? null : Number(row.price),
     currency: row.currency || "NGN",
     quantity: Number(row.quantity ?? 0),
-    thumbnailUrl: row.thumbnail_url,
+    thumbnail_url: row.thumbnail_url,
     path: `/${row.id}`,
   }));
 }
@@ -126,7 +126,7 @@ export async function findProduct(id: string): Promise<ProductHit | null> {
     price: row.price == null ? null : Number(row.price),
     currency: row.currency || "NGN",
     quantity: Number(row.quantity ?? 0),
-    thumbnailUrl: row.thumbnail_url,
+    thumbnail_url: row.thumbnail_url,
     path: `/${row.id}`,
   };
 }
