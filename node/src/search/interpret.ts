@@ -24,6 +24,8 @@ const SYNONYMS: Record<string, { category: string; subcategory?: string; keyword
   bag: { category: "bags", keywords: ["bag", "bags", "backpack"] },
   school: { category: "bags", subcategory: "backpacks", keywords: ["school", "bag", "backpack"] },
   phone: { category: "mobile accessories", keywords: ["phone", "mobile", "accessories"] },
+  charger: { category: "mobile accessories", keywords: ["charger", "wireless charger", "charging"] },
+  fan: { category: "home appliances", keywords: ["fan", "standing fan"] },
 };
 
 const EMPTY: ParsedQuery = {
@@ -78,13 +80,18 @@ export function interpretQueryLocal(text: string, previous?: SearchContext | nul
   let subcategory: string | null = null;
   const keywords = new Set<string>();
   for (const [word, mapped] of Object.entries(SYNONYMS)) {
-    if (new RegExp(`\\b${word}s?\\b`, "i").test(lower)) {
+    const stem = word.endsWith("s") ? word.slice(0, -1) : word;
+    if (new RegExp(`\\b${stem}s?\\b`, "i").test(lower)) {
       category = mapped.category;
       subcategory = mapped.subcategory ?? subcategory;
       for (const keyword of mapped.keywords) keywords.add(keyword);
     }
   }
   const brand = raw.match(/\b(?:nike|adidas|puma|samsung|apple|gucci|zara)\b/i)?.[0] ?? null;
+  const color = lower.match(/\b(black|white|red|blue|green|brown|pink|gold|silver)\b/)?.[1] ?? null;
+  const size = raw.match(/\bsize\s*(\d{1,3})\b/i)?.[1] ?? null;
+  if (color) keywords.add(color);
+  if (size) keywords.add(size);
   const priceMax = raw.match(/(?:below|under|less than)\s+[^\d]*([\d][\d,]*)/i);
   const priceMin = raw.match(/(?:above|over|from)\s+[^\d]*([\d][\d,]*)/i);
   if (keywords.size === 0) {
@@ -99,7 +106,7 @@ export function interpretQueryLocal(text: string, previous?: SearchContext | nul
     keywords: [...keywords],
     brand: brand ? `${brand.charAt(0).toUpperCase()}${brand.slice(1).toLowerCase()}` : null,
     gender,
-    color: null,
+    color,
     priceMin: priceMin?.[1] ? money(priceMin[1]) : null,
     priceMax: priceMax?.[1] ? money(priceMax[1]) : null,
   };
@@ -133,7 +140,7 @@ export async function interpretQuery(
         messages: [
           {
             role: "system",
-            content: "Convert a shopping message into JSON with intent (product_search, refine, or other), category, subcategory, keywords (string array), brand, gender, color, price_min, price_max. Use null when unknown. Never invent product ids, prices, stock, or vendor names. Keywords may include synonyms.",
+            content: "Convert a shopping message into JSON. Fields: intent (product_search or other), category, subcategory, keywords, product_keywords, category_keywords, subcategory_keywords, additional_keywords, brand, gender, color, attributes (object, only values stated by the buyer, such as color and size), price_min, price_max. Use null or [] when unknown. Never invent product ids or claim a product exists.",
           },
           { role: "user", content: text },
         ],
@@ -143,18 +150,42 @@ export async function interpretQuery(
     if (!response.ok) return local;
     const body = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
     const parsed = JSON.parse(body.choices?.[0]?.message?.content ?? "{}") as Record<string, unknown>;
-    const keywords = Array.isArray(parsed.keywords)
-      ? parsed.keywords.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-      : local.keywords;
+    const strings = (value: unknown): string[] => (
+      Array.isArray(value)
+        ? value.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim())
+        : []
+    );
+    const attributes = parsed.attributes && typeof parsed.attributes === "object"
+      ? parsed.attributes as Record<string, unknown>
+      : {};
+    const color = typeof parsed.color === "string"
+      ? parsed.color
+      : typeof attributes.color === "string"
+        ? attributes.color
+        : local.color;
+    const size = typeof attributes.size === "string" ? attributes.size : null;
+    const fromModel = [
+      ...strings(parsed.keywords),
+      ...strings(parsed.product_keywords),
+      ...strings(parsed.subcategory_keywords),
+      ...strings(parsed.additional_keywords),
+      ...(size ? [size] : []),
+      ...(color ? [color] : []),
+    ];
+    const keywords = fromModel.length ? [...new Set(fromModel)] : local.keywords;
     if (keywords.length === 0 && local.keywords.length === 0) return local;
     return {
       intent: parsed.intent === "other" ? "other" : "product_search",
-      category: typeof parsed.category === "string" ? parsed.category : local.category,
-      subcategory: typeof parsed.subcategory === "string" ? parsed.subcategory : local.subcategory,
+      category: typeof parsed.category === "string"
+        ? parsed.category
+        : strings(parsed.category_keywords)[0] ?? local.category,
+      subcategory: typeof parsed.subcategory === "string"
+        ? parsed.subcategory
+        : strings(parsed.subcategory_keywords)[0] ?? local.subcategory,
       keywords: keywords.length ? keywords : local.keywords,
       brand: typeof parsed.brand === "string" ? parsed.brand : local.brand,
       gender: typeof parsed.gender === "string" ? parsed.gender : local.gender,
-      color: typeof parsed.color === "string" ? parsed.color : local.color,
+      color,
       priceMin: typeof parsed.price_min === "number" ? parsed.price_min : local.priceMin,
       priceMax: typeof parsed.price_max === "number" ? parsed.price_max : local.priceMax,
     };

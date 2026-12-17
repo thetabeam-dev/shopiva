@@ -100,6 +100,30 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
       messageId: message.id,
       flowToken: submission.flowToken,
     }));
+    if (flowField(submission.values, "search_type") === "AI_PRODUCT_SEARCH") {
+      const query = flowField(submission.values, "search_query");
+      const maxLength = Number(process.env.SEARCH_QUERY_MAX_LENGTH ?? 500);
+      if (!query || query.length > maxLength) {
+        return [{ kind: "text", body: "Send a short description of the product you want, then try again." }];
+      }
+      const products = deps.discover
+        ? await deps.discover(message.from, query)
+        : await deps.search(query);
+      console.info(JSON.stringify({
+        event: "whatsapp.ai_search",
+        messageId: message.id,
+        count: products.length,
+      }));
+      if (products.length === 0) {
+        return [{
+          kind: "text",
+          body: "I couldn't find a product that matches that description. Try another description, or send /shop to browse by category.",
+        }];
+      }
+      const list = productReplies(products, deps.origin);
+      const carousel = productCarousel(products, deps.origin);
+      return carousel ? [...list, ...carousel] : list;
+    }
     const categoryId = flowField(submission.values, "category_id");
     const subcategoryKey = flowField(submission.values, "subcategory_id");
     if (categoryId && subcategoryKey) {

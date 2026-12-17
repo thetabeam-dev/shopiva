@@ -17,6 +17,7 @@ export type OutboundMessage =
       token: string;
       action: "navigate" | "data_exchange";
       screen?: string;
+      media?: string;
     }
   | {
       kind: "carousel";
@@ -123,6 +124,9 @@ function payloadFor(to: string, message: OutboundMessage): Record<string, unknow
     type: "interactive",
     interactive: {
       type: "flow",
+      ...(message.media?.startsWith("https://")
+        ? { header: { type: "image", image: { link: message.media } } }
+        : {}),
       body: { text: message.body },
       action: {
         name: "flow",

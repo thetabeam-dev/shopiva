@@ -3,12 +3,18 @@ import { db } from "../config/database.js";
 import type { ProductHit } from "../whatsapp/replies.js";
 import { subcategoryTitle, subcategoriesForCategory } from "../whatsapp/flowCatalog.js";
 import { interpretQuery, type ParsedQuery, type SearchContext } from "./interpret.js";
+import { rankProducts } from "./rank.js";
 
 const SESSION_MS = 6 * 60 * 60 * 1000;
 
 type ProductRow = {
   id: number;
   name: string;
+  description?: string | null;
+  category?: string | null;
+  subcategory?: string | null;
+  brand?: string | null;
+  specifications?: string | null;
   price: string | null;
   currency: string | null;
   quantity: string | null;
@@ -156,6 +162,11 @@ async function keywordSearch(query: ParsedQuery, broad: boolean): Promise<Produc
   const patterns = (terms.length ? terms : [query.brand ?? ""]).map((term) => `%${term.replace(/[%_]/g, "")}%`);
   const { rows } = await pool.query<ProductRow>(
     `SELECT p.id, p.name, p.thumbnail_url,
+            MAX(p.description) AS description,
+            MAX(p.category) AS category,
+            MAX(p.subcategory) AS subcategory,
+            MAX(p.brand) AS brand,
+            MAX(p.specifications::text) AS specifications,
             MIN(i.price) AS price,
             COALESCE(MAX(i.currency), 'NGN') AS currency,
             COALESCE(SUM(i.quantity), 0) AS quantity,
@@ -181,7 +192,7 @@ async function keywordSearch(query: ParsedQuery, broad: boolean): Promise<Produc
         AND ($6::numeric IS NULL OR MIN(i.price) <= $6)
         AND (COALESCE(SUM(i.quantity), 0) > 0 OR BOOL_OR(i.allow_backorder))
      ORDER BY p.is_featured DESC, p.published_at DESC NULLS LAST
-     LIMIT 10`,
+     LIMIT $7`,
     [
       patterns,
       query.brand ? `%${query.brand}%` : null,
@@ -189,9 +200,12 @@ async function keywordSearch(query: ParsedQuery, broad: boolean): Promise<Produc
       !broad && query.color ? `%${query.color}%` : null,
       query.priceMin,
       query.priceMax,
+      Number(process.env.SEARCH_CANDIDATE_LIMIT ?? 40),
     ],
   );
-  return rows.map(hit);
+  const minimum = Number(process.env.SEARCH_MIN_RELEVANCE ?? 0.15);
+  const limit = Number(process.env.SEARCH_MAX_RESULTS ?? 10);
+  return rankProducts(query, rows.map((row) => ({ ...row, ...hit(row) })), minimum, limit);
 }
 
 function cosine(left: number[], right: number[]): number {
