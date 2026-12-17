@@ -1,6 +1,8 @@
 import type { OutboundMessage } from "./client.js";
 import { sendWhatsAppMessage } from "./client.js";
 import { getMessagingConfig } from "./config.js";
+import { discoverProducts } from "../search/discover.js";
+import { looksLikeRefinement } from "../search/interpret.js";
 import {
   claimInboundMessage,
   findProduct,
@@ -46,6 +48,7 @@ export type MessagingDeps = {
   status: typeof recordStatus;
   send: typeof sendWhatsAppMessage;
   search: (query: string) => Promise<ProductHit[]>;
+  discover?: (from: string, text: string) => Promise<ProductHit[]>;
   product: (id: string) => Promise<ProductHit | null>;
   customer: typeof linkCustomer;
   orders: (customerId: string, orderId?: string) => Promise<OrderHit[]>;
@@ -60,6 +63,7 @@ function defaultDeps(): MessagingDeps {
     status: recordStatus,
     send: sendWhatsAppMessage,
     search: searchProducts,
+    discover: discoverProducts,
     product: findProduct,
     customer: linkCustomer,
     orders: listCustomerOrders,
@@ -92,7 +96,9 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
     }));
     const query = flowSearchQuery(submission.values);
     if (!query) return flowReceivedReply(submission.flowToken);
-    const products = await deps.search(query);
+    const products = deps.discover
+      ? await deps.discover(message.from, query)
+      : await deps.search(query);
     return productCarousel(products, deps.origin) ?? productReplies(products, deps.origin);
   }
   if (content.kind !== "text" && content.kind !== "button" && content.kind !== "list") {
@@ -102,10 +108,10 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
   const intent: Intent = content.kind === "text"
     ? interpretText(content.text)
     : interpretReplyId(content.id, content.title);
-  return respond(intent, message.from, deps);
+  return respond(intent, message.from, content.kind === "text" ? content.text : content.title, deps);
 }
 
-async function respond(intent: Intent, from: string, deps: MessagingDeps): Promise<OutboundMessage[]> {
+async function respond(intent: Intent, from: string, text: string, deps: MessagingDeps): Promise<OutboundMessage[]> {
   if (intent.type === "greeting") return staticReplies("greeting");
   if (intent.type === "help" || (intent.type === "command" && (intent.command === "help" || intent.command === "support"))) {
     return staticReplies(intent.type === "command" && intent.command === "support" ? "support" : "help");
@@ -115,11 +121,20 @@ async function respond(intent: Intent, from: string, deps: MessagingDeps): Promi
   }
   if (intent.type === "command" && intent.command === "returns") return staticReplies("returns");
   if (intent.type === "command" && intent.command === "about") return staticReplies("about");
+  if (intent.type === "fallback" && deps.discover && looksLikeRefinement(text)) {
+    const products = await deps.discover(from, text);
+    if (products.length > 0) return productCarousel(products, deps.origin) ?? productReplies(products, deps.origin);
+  }
   if (intent.type === "fallback") return staticReplies("fallback");
   if (intent.type === "command" && intent.command === "shop") {
     return shopFlow();
   }
-  if (intent.type === "search") return productReplies(await deps.search(intent.query), deps.origin);
+  if (intent.type === "search") {
+    const products = deps.discover
+      ? await deps.discover(from, text)
+      : await deps.search(intent.query);
+    return productCarousel(products, deps.origin) ?? productReplies(products, deps.origin);
+  }
   if (intent.type === "product") {
     const product = await deps.product(intent.id);
     if (!product) return productReplies([], deps.origin);

@@ -16,6 +16,7 @@ import type {
 import { ordersTransformer } from "../../transformers/business/orders.js";
 import { orderTransformer } from "../../transformers/business/order.js";
 import { notifyGoogleMerchantProductChange } from "../integrations/googleMerchantSync.js";
+import { queueProductIndex } from "../../search/discover.js";
 
 /**
  * Create a new product.
@@ -35,6 +36,7 @@ export async function CreateProductService(payload: CreateProductPayload) {
     category_id: payload.category_id ?? null,
   });
   notifyGoogleMerchantProductChange(created?.id, "sync");
+  queueProductIndex(created?.id);
   return created;
 }
 
@@ -74,6 +76,7 @@ export async function UpdateProductService(payload: Partial<UpdateProductPayload
   const result = await productModel.update(merged);
   if (!result) throw new Error("Failed to update product");
   notifyGoogleMerchantProductChange(result.id, "sync");
+  queueProductIndex(result.id);
   return result;
 }
 

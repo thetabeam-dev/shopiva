@@ -25,6 +25,7 @@
     "seed:cart-user": "npx dotenv-cli -e ./.env -- npx --yes tsx src/database/seed-cart-for-user.ts",
     "seed:disputes-shop": "npx dotenv-cli -e ./.env -- npx --yes tsx src/database/seed-disputes-for-shop.ts",
     "seed:disputes-shop:local": "SEED_TARGET=local npx --yes tsx src/database/seed-disputes-for-shop.ts",
+    "search:backfill": "npx dotenv-cli -e ./.env -- npx --yes tsx src/scripts/backfill-product-embeddings.ts",
     "media:dry-run": "npx dotenv-cli -e ./.env -o -- npx --yes tsx src/scripts/migrate-cloudinary-to-r2.ts --dry-run",
     "media:migrate": "npx dotenv-cli -e ./.env -o -- npx --yes tsx src/scripts/migrate-cloudinary-to-r2.ts --migrate",
     "media:verify": "npx dotenv-cli -e ./.env -o -- npx --yes tsx src/scripts/migrate-cloudinary-to-r2.ts --verify",
