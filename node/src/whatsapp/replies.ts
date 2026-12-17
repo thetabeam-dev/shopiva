@@ -154,7 +154,7 @@ export function deliveryDetailsFlow(productId: string, phone: string): OutboundM
   if (!flowId) {
     return [{ kind: "text", body: "Delivery details are not available on WhatsApp yet. Continue from the DeeDyte checkout page." }];
   }
-  const screen = process.env.META_DELIVERY_FLOW_SCREEN?.trim() || "DELIVERY_DETAILS";
+  const screen = process.env.META_DELIVERY_FLOW_SCREEN?.trim() || "DELIVERY_SELECTION";
   const sessionId = openDeliverySession(productId, phone);
   return [{
     kind: "flow",
