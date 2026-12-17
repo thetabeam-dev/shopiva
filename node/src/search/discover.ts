@@ -325,12 +325,15 @@ export async function searchByCategorySelection(categoryId: string, subcategoryK
      WHERE p.is_published = true
        AND p.status = 'active'
        AND LOWER(BTRIM(p.category)) = LOWER($1)
-       AND LOWER(BTRIM(p.subcategory)) = LOWER($2)
+       AND (
+         LOWER(BTRIM(p.subcategory)) = LOWER($2)
+         OR LOWER(REGEXP_REPLACE(BTRIM(p.subcategory), '[^a-zA-Z0-9]+', '-', 'g')) = LOWER($3)
+       )
      GROUP BY p.id
      HAVING COALESCE(SUM(i.quantity), 0) > 0 OR BOOL_OR(i.allow_backorder)
      ORDER BY p.is_featured DESC
      LIMIT 10`,
-    [category.categoryName, title],
+    [category.categoryName, title, subcategoryKey],
   );
   return rows.map(hit);
 }

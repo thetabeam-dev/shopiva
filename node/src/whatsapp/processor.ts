@@ -73,6 +73,12 @@ function defaultDeps(): MessagingDeps {
   };
 }
 
+function flowField(values: Record<string, unknown>, key: string): string {
+  const value = values[key];
+  if (typeof value === "string" || typeof value === "number") return String(value).trim();
+  return "";
+}
+
 function preview(message: InboundMessage): string {
   const content = message.content;
   if (content.kind === "text") return content.text;
@@ -94,14 +100,23 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
       messageId: message.id,
       flowToken: submission.flowToken,
     }));
-    const categoryId = typeof submission.values.category_id === "string" ? submission.values.category_id : "";
-    const subcategoryKey = typeof submission.values.subcategory_id === "string" ? submission.values.subcategory_id : "";
+    const categoryId = flowField(submission.values, "category_id");
+    const subcategoryKey = flowField(submission.values, "subcategory_id");
     if (categoryId && subcategoryKey) {
       const selected = await searchByCategorySelection(categoryId, subcategoryKey);
+      console.info(JSON.stringify({
+        event: "whatsapp.flow_products",
+        messageId: message.id,
+        categoryId,
+        subcategoryKey,
+        count: selected.length,
+      }));
       if (selected.length === 0) {
         return [{ kind: "text", body: "No products are available for that product type yet." }];
       }
-      return productCarousel(selected, deps.origin) ?? productReplies(selected, deps.origin);
+      const list = productReplies(selected, deps.origin);
+      const carousel = productCarousel(selected, deps.origin);
+      return carousel ? [...list, ...carousel] : list;
     }
     const query = flowSearchQuery(submission.values);
     if (!query) return flowReceivedReply(submission.flowToken);
@@ -159,12 +174,23 @@ async function respond(intent: Intent, from: string, text: string, deps: Messagi
 }
 
 async function deliver(to: string, messages: OutboundMessage[], deps: MessagingDeps): Promise<void> {
+  let sent = 0;
   for (const message of messages) {
-    const id = await deps.send(to, message);
-    const body = message.kind === "text" || message.kind === "buttons" || message.kind === "list" || message.kind === "flow" || message.kind === "carousel"
-      ? message.body
-      : message.kind;
-    await deps.recordSent({ id, to, type: message.kind, body });
+    try {
+      const id = await deps.send(to, message);
+      const body = message.kind === "text" || message.kind === "buttons" || message.kind === "list" || message.kind === "flow" || message.kind === "carousel"
+        ? message.body
+        : message.kind;
+      await deps.recordSent({ id, to, type: message.kind, body });
+      sent += 1;
+    } catch (error) {
+      if (sent === 0) throw error;
+      console.error(JSON.stringify({
+        event: "whatsapp.reply_failed",
+        error: error instanceof Error ? error.message : "send failed",
+      }));
+      return;
+    }
   }
 }
 
