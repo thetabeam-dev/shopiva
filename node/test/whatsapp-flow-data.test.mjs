@@ -123,6 +123,52 @@ test("invalid flow token and invalid subcategory are rejected", async () => {
   assert.equal(subcategoryTitle(parseProductTypes(footwear), "sneakers"), "Sneakers");
 });
 
+test("SEARCH opens the product search screen", async () => {
+  const response = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "SELECT_SHOPPING_METHOD", shopping_option: "SEARCH" },
+  }, catalog());
+  assert.deepEqual(response, { screen: "SEARCH_PRODUCTS", data: {} });
+});
+
+test("CATEGORY opens the category list", async () => {
+  const response = await handleFlowDataExchange({
+    action: "SELECT_SHOPPING_METHOD",
+    shopping_option: "CATEGORY",
+    flow_token: "shop-1",
+  }, catalog());
+  assert.equal(response.screen, "CATEGORY_SELECTION");
+  assert.equal(response.data.categories.length, 2);
+  const empty = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "SELECT_SHOPPING_METHOD", shopping_option: "CATEGORY" },
+  }, { categories: async () => [], subcategories: async () => null });
+  assert.deepEqual(empty, { screen: "CATEGORY_SELECTION", data: { categories: [] } });
+});
+
+test("an unknown shopping option stays on welcome", async () => {
+  const response = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "SELECT_SHOPPING_METHOD" },
+  }, catalog());
+  assert.equal(response.screen, "WELCOME");
+  assert.match(response.data.error_message, /search or shop by category/);
+});
+
+test("GET_SUBCATEGORIES still returns product types", async () => {
+  const response = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "GET_SUBCATEGORIES", category_id: "16" },
+  }, catalog());
+  assert.equal(response.screen, "SUBCATEGORY_SELECTION");
+  assert.equal(response.data.category_id, "16");
+  assert.ok(response.data.subcategories.length > 5);
+});
+
 test("encrypted Flow payload round-trips", () => {
   const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const aesKey = randomBytes(16);

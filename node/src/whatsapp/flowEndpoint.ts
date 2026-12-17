@@ -11,6 +11,7 @@ export type FlowExchangeBody = {
   action?: string;
   screen?: string;
   flow_token?: string;
+  shopping_option?: string;
   data?: Record<string, unknown>;
 };
 
@@ -47,8 +48,45 @@ export async function handleFlowDataExchange(
 
   const action = body.action ?? "";
   const data = body.data ?? {};
+  const payloadAction = text(data.action) || action;
+  const shoppingOption = text(data.shopping_option) || text(body.shopping_option);
   const categoryId = text(data.category_id);
   const selectedSubcategory = text(data.subcategory_id);
+
+  if (payloadAction === "SELECT_SHOPPING_METHOD") {
+    if (shoppingOption === "SEARCH") {
+      console.info(JSON.stringify({
+        event: "whatsapp.flow_navigation",
+        shoppingOption,
+        screen: "SEARCH_PRODUCTS",
+      }));
+      return { screen: "SEARCH_PRODUCTS", data: {} };
+    }
+    if (shoppingOption === "CATEGORY") {
+      try {
+        const categories = await catalog.categories();
+        console.info(JSON.stringify({
+          event: "whatsapp.flow_navigation",
+          shoppingOption,
+          screen: "CATEGORY_SELECTION",
+          categories: categories.length,
+        }));
+        return { screen: "CATEGORY_SELECTION", data: { categories } };
+      } catch (error) {
+        console.error(JSON.stringify({
+          event: "whatsapp.flow_categories_failed",
+          error: error instanceof Error ? error.message : "category lookup failed",
+        }));
+        return errorScreen("WELCOME", "Categories are unavailable right now.");
+      }
+    }
+    console.info(JSON.stringify({
+      event: "whatsapp.flow_navigation",
+      shoppingOption: shoppingOption || null,
+      screen: "WELCOME",
+    }));
+    return errorScreen("WELCOME", "Choose search or shop by category.");
+  }
 
   if (action === "BACK" || action === "INIT" || (!categoryId && action !== "data_exchange")) {
     const categories = await catalog.categories();
