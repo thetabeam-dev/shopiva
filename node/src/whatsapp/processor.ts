@@ -26,7 +26,7 @@ import {
   deliveryDetailsFlow,
   pickupCheckoutReply,
   shippingRequestedReply,
-  productCarousel,
+  productDetailReply,
   productReplies,
   shopFlow,
   staticReplies,
@@ -209,7 +209,7 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
     const products = deps.discover
       ? await deps.discover(message.from, query)
       : await deps.search(query);
-    return productCarousel(products, deps.origin) ?? productReplies(products, deps.origin);
+    return productReplies(products, deps.origin);
   }
   if (content.kind !== "text" && content.kind !== "button" && content.kind !== "list") {
     return mediaReply();
@@ -233,7 +233,7 @@ async function respond(intent: Intent, from: string, text: string, deps: Messagi
   if (intent.type === "command" && intent.command === "about") return staticReplies("about");
   if (intent.type === "fallback" && deps.discover && looksLikeRefinement(text)) {
     const products = await deps.discover(from, text);
-    if (products.length > 0) return productCarousel(products, deps.origin) ?? productReplies(products, deps.origin);
+    if (products.length > 0) return productReplies(products, deps.origin);
   }
   if (intent.type === "fallback") return staticReplies("fallback");
   if (intent.type === "command" && intent.command === "shop") {
@@ -243,12 +243,12 @@ async function respond(intent: Intent, from: string, text: string, deps: Messagi
     const products = deps.discover
       ? await deps.discover(from, text)
       : await deps.search(intent.query);
-    return productCarousel(products, deps.origin) ?? productReplies(products, deps.origin);
+    return productReplies(products, deps.origin);
   }
   if (intent.type === "product" || intent.type === "confirm") {
     const product = await deps.product(intent.id);
     if (!product) return [{ kind: "text", body: "That product is no longer available." }];
-    return deliveryDetailsFlow(String(product.id), from);
+    return [...productDetailReply(product, deps.origin), ...deliveryDetailsFlow(String(product.id), from)];
   }
   if (intent.type === "order_status" || (intent.type === "command" && (intent.command === "orders" || intent.command === "track"))) {
     const linked = await deps.customer(from);
@@ -260,9 +260,7 @@ async function respond(intent: Intent, from: string, text: string, deps: Messagi
 }
 
 function presentProducts(products: ProductHit[], origin: string): OutboundMessage[] {
-  const list = productReplies(products, origin);
-  const carousel = productCarousel(products, origin);
-  return carousel ? [...list, ...carousel] : list;
+  return productReplies(products, origin);
 }
 
 async function deliver(to: string, messages: OutboundMessage[], deps: MessagingDeps): Promise<void> {

@@ -127,7 +127,7 @@ test("incoming shop command opens the shop flow", async () => {
   assert.equal(gateway.sent[0].message.kind, "flow");
   assert.equal(gateway.sent[0].message.flowId, "1542270517949931");
   assert.equal(gateway.sent[0].message.screen, "WELCOME");
-  assert.equal(gateway.sent[0].message.cta, "Continue");
+  assert.equal(gateway.sent[0].message.cta, "Start Shopping");
 });
 
 test("unknown commands get a fallback with the command list", async () => {
@@ -215,7 +215,7 @@ test("failed outgoing messages reject without a message id", async () => {
   );
 });
 
-test("flow submission with two products sends a carousel", async () => {
+test("flow submission with two products sends a list without images", async () => {
   const gateway = deps({
     search: async () => [
       { id: 1, name: "Phone A", price: 10, currency: "NGN", quantity: 1, thumbnail_url: "https://cdn.example/a.jpg", path: "/1" },
@@ -239,8 +239,9 @@ test("flow submission with two products sends a carousel", async () => {
       }],
     }],
   }, gateway);
-  assert.equal(gateway.sent[0].message.kind, "carousel");
-  assert.equal(gateway.sent[0].message.cards.length, 2);
+  assert.equal(gateway.sent[0].message.kind, "list");
+  assert.equal(gateway.sent.some((item) => item.message.kind === "image"), false);
+  assert.equal(gateway.sent[0].message.rows.length, 2);
 });
 
 test("rate limit stops a sender after 20 messages in a minute", () => {

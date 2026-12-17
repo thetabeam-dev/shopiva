@@ -70,14 +70,6 @@ export function productReplies(products: ProductHit[], origin: string): Outbound
     }];
   }
   const messages: OutboundMessage[] = [];
-  for (const product of products) {
-    if (!product.thumbnail_url?.startsWith("https://")) continue;
-    messages.push({
-      kind: "image",
-      link: product.thumbnail_url,
-      caption: `${product.name}\n${product.price == null ? "Price on site" : formatMoney(product.currency, product.price)}`,
-    });
-  }
   messages.push({
     kind: "list",
     body: "Here are products on DeeDyte. Open one to see the price and buy it on the site.",

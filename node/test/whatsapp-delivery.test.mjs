@@ -57,7 +57,8 @@ test("confirming a product launches the delivery flow", async () => {
     recordSent: async () => {},
     origin: "https://www.deedyte.com",
   });
-  assert.equal(sent.some((message) => message.kind === "buttons"), false);
+  assert.equal(sent[0].kind, "image");
+  assert.equal(sent[0].link, "https://cdn.example/shoe.jpg");
   assert.equal(sent.at(-1).kind, "flow");
   assert.equal(sent.at(-1).screen, "DELIVERY_SELECTION");
   assert.equal(sent.at(-1).data.product_id, "16");
@@ -78,9 +79,10 @@ test("confirming a product launches the delivery flow", async () => {
     recordSent: async () => {},
     origin: "https://www.deedyte.com",
   });
-  assert.equal(sent[0].kind, "flow");
-  assert.equal(sent[0].data.product_id, "16");
-  assert.equal(sent[0].data.checkout_session_id, sent[0].token);
+  const launched = sent.find((message) => message.kind === "flow");
+  assert.equal(launched.kind, "flow");
+  assert.equal(launched.data.product_id, "16");
+  assert.equal(launched.data.checkout_session_id, launched.token);
 });
 
 test("AI search and category shopping use the same delivery flow", async () => {
@@ -121,9 +123,10 @@ test("AI search and category shopping use the same delivery flow", async () => {
     type: "button_reply",
     button_reply: { id: "product:16", title: "Send" },
   }), base);
-  assert.equal(sent[0].flowId, "999");
-  assert.equal(sent[0].data.product_id, "16");
-  assert.ok(sent[0].data.checkout_session_id.startsWith("delivery-16-"));
+  const launched = sent.find((message) => message.kind === "flow");
+  assert.equal(launched.flowId, "999");
+  assert.equal(launched.data.product_id, "16");
+  assert.ok(launched.data.checkout_session_id.startsWith("delivery-16-"));
 });
 
 const shop = { shopId: "4", vendorId: "9", location: "Ada Shoes, Ikeja, Lagos" };
