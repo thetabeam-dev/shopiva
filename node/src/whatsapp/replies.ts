@@ -51,7 +51,7 @@ export type ProductHit = {
   price: number | null;
   currency: string;
   quantity: number;
-  thumbnailUrl: string | null;
+  thumbnail_url: string | null;
   path: string;
 };
 
@@ -64,10 +64,10 @@ export function productReplies(products: ProductHit[], origin: string): Outbound
   }
   const messages: OutboundMessage[] = [];
   const first = products[0];
-  if (first?.thumbnailUrl?.startsWith("https://")) {
+  if (first?.thumbnail_url?.startsWith("https://")) {
     messages.push({
       kind: "image",
-      link: first.thumbnailUrl,
+      link: first.thumbnail_url,
       caption: first.name,
     });
   }
@@ -111,13 +111,13 @@ export function flowSearchQuery(values: Record<string, unknown>): string {
 
 export function productCarousel(products: ProductHit[], origin: string): OutboundMessage[] | null {
   const cards = products
-    .filter((product) => product.thumbnailUrl?.startsWith("https://"))
+    .filter((product) => product.thumbnail_url?.startsWith("https://"))
     .slice(0, 10)
     .map((product) => {
       const price = product.price == null ? "See price on site" : `${product.currency} ${product.price}`;
       return {
         body: `${product.name}\n${price}`.slice(0, 160),
-        imageUrl: product.thumbnailUrl as string,
+        imageUrl: product.thumbnail_url as string,
         url: `${origin}${product.path}`,
         button: "View",
       };
@@ -134,8 +134,8 @@ export function productDetailReply(product: ProductHit, origin: string): Outboun
   const price = product.price == null ? "See price on the product page" : `${product.currency} ${product.price}`;
   const stock = product.quantity > 0 ? `${product.quantity} available` : "Check availability on the product page";
   const text = `${product.name}\n${price}\n${stock}\n${origin}${product.path}`;
-  if (product.thumbnailUrl?.startsWith("https://")) {
-    return [{ kind: "image", link: product.thumbnailUrl, caption: text.slice(0, 1024) }];
+  if (product.thumbnail_url?.startsWith("https://")) {
+    return [{ kind: "image", link: product.thumbnail_url, caption: text.slice(0, 1024) }];
   }
   return [{ kind: "text", body: text }];
 }
