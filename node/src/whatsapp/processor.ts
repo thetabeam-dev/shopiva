@@ -15,9 +15,11 @@ import { isWhatsAppOptOutReply, parseFlowSubmission, parseWebhook, type InboundM
 import { interpretReplyId, interpretText, type Intent } from "./intent.js";
 import {
   flowReceivedReply,
+  flowSearchQuery,
   identityReply,
   mediaReply,
   orderReplies,
+  productCarousel,
   productDetailReply,
   productReplies,
   shopPrompt,
@@ -88,7 +90,10 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
       messageId: message.id,
       flowToken: submission.flowToken,
     }));
-    return flowReceivedReply(submission.flowToken);
+    const query = flowSearchQuery(submission.values);
+    if (!query) return flowReceivedReply(submission.flowToken);
+    const products = await deps.search(query);
+    return productCarousel(products, deps.origin) ?? productReplies(products, deps.origin);
   }
   if (content.kind !== "text" && content.kind !== "button" && content.kind !== "list") {
     return mediaReply();
@@ -133,7 +138,7 @@ async function respond(intent: Intent, from: string, deps: MessagingDeps): Promi
 async function deliver(to: string, messages: OutboundMessage[], deps: MessagingDeps): Promise<void> {
   for (const message of messages) {
     const id = await deps.send(to, message);
-    const body = message.kind === "text" || message.kind === "buttons" || message.kind === "list" || message.kind === "flow"
+    const body = message.kind === "text" || message.kind === "buttons" || message.kind === "list" || message.kind === "flow" || message.kind === "carousel"
       ? message.body
       : message.kind;
     await deps.recordSent({ id, to, type: message.kind, body });

@@ -213,6 +213,34 @@ test("failed outgoing messages reject without a message id", async () => {
   );
 });
 
+test("flow submission with two products sends a carousel", async () => {
+  const gateway = deps({
+    search: async () => [
+      { id: 1, name: "Phone A", price: 10, currency: "NGN", quantity: 1, thumbnailUrl: "https://cdn.example/a.jpg", path: "/1" },
+      { id: 2, name: "Phone B", price: 20, currency: "NGN", quantity: 1, thumbnailUrl: "https://cdn.example/b.jpg", path: "/2" },
+    ],
+  });
+  await processWhatsAppWebhook({
+    entry: [{
+      changes: [{
+        value: {
+          messages: [{
+            id: "m-flow",
+            from: "2348012345678",
+            type: "interactive",
+            interactive: {
+              type: "nfm_reply",
+              nfm_reply: { response_json: JSON.stringify({ flow_token: "01234", product: "phone" }) },
+            },
+          }],
+        },
+      }],
+    }],
+  }, gateway);
+  assert.equal(gateway.sent[0].message.kind, "carousel");
+  assert.equal(gateway.sent[0].message.cards.length, 2);
+});
+
 test("rate limit stops a sender after 20 messages in a minute", () => {
   const phone = "2348099999999";
   for (let i = 0; i < 20; i += 1) assert.equal(allowSender(phone, 1_000), true);

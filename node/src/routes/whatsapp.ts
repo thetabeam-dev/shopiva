@@ -7,6 +7,7 @@ import {
   ValidateWhatsAppConnectTicketController,
   WhatsAppStatusController,
 } from "../controllers/whatsappConnect.js";
+import { SendWhatsAppFlowController } from "../controllers/whatsappFlow.js";
 
 export const WhatsAppConnectRouter = express.Router();
 
@@ -41,3 +42,6 @@ WhatsAppConnectRouter.post(
   verifyToken,
   DisconnectWhatsAppController,
 );
+
+/** Open a published Flow in the recipient's WhatsApp chat. */
+WhatsAppConnectRouter.post("/api/whatsapp/flow", SendWhatsAppFlowController);

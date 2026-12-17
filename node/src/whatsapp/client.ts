@@ -17,6 +17,11 @@ export type OutboundMessage =
       token: string;
       action: "navigate" | "data_exchange";
       screen?: string;
+    }
+  | {
+      kind: "carousel";
+      body: string;
+      cards: Array<{ body: string; imageUrl: string; url: string; button: string }>;
     };
 
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
@@ -72,6 +77,31 @@ function payloadFor(to: string, message: OutboundMessage): Record<string, unknow
       },
     };
   }
+  if (message.kind === "carousel") {
+    return {
+      ...base,
+      type: "interactive",
+      interactive: {
+        type: "carousel",
+        body: { text: message.body.slice(0, 1024) },
+        action: {
+          cards: message.cards.slice(0, 10).map((card, index) => ({
+            card_index: index,
+            type: "cta_url",
+            header: { type: "image", image: { link: card.imageUrl } },
+            body: { text: card.body.slice(0, 160) },
+            action: {
+              name: "cta_url",
+              parameters: {
+                display_text: card.button.slice(0, 20),
+                url: card.url,
+              },
+            },
+          })),
+        },
+      },
+    };
+  }
   if (message.kind === "template") {
     return {
       ...base,
@@ -103,7 +133,7 @@ function payloadFor(to: string, message: OutboundMessage): Record<string, unknow
           flow_token: message.token,
           flow_action: message.action,
           ...(message.screen
-            ? { flow_action_payload: { screen: message.screen, data: {} } }
+            ? { flow_action_payload: { screen: message.screen } }
             : {}),
         },
       },
@@ -133,13 +163,22 @@ export async function sendWhatsAppMessage(
       body: JSON.stringify(payloadFor(to, message)),
       signal: AbortSignal.timeout(10_000),
     });
+    const result = await response.json().catch(() => ({})) as {
+      messages?: Array<{ id?: string }>;
+      error?: { message?: string; error_data?: { details?: string } };
+    };
     if (response.ok) {
-      const result = await response.json() as { messages?: Array<{ id?: string }> };
       const id = result.messages?.[0]?.id;
       if (!id) throw new Error("WhatsApp provider returned no message ID.");
       return id;
     }
-    lastError = `WhatsApp provider rejected the message (HTTP ${response.status}).`;
+    const detail = [result.error?.message, result.error?.error_data?.details]
+      .map((part) => part?.trim())
+      .filter(Boolean)
+      .join(" ");
+    lastError = detail
+      ? `WhatsApp provider rejected the message (HTTP ${response.status}): ${detail}`
+      : `WhatsApp provider rejected the message (HTTP ${response.status}).`;
     if (!RETRYABLE.has(response.status) || attempt === 1) {
       throw new Error(lastError);
     }

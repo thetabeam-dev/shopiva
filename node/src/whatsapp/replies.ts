@@ -18,7 +18,7 @@ export function menuReply(intro: string): OutboundMessage[] {
 export function staticReplies(kind: "help" | "returns" | "payments" | "support" | "about" | "greeting" | "fallback"): OutboundMessage[] {
   const origin = getMessagingConfig().siteOrigin;
   const copy: Record<typeof kind, string> = {
-    greeting: "Hello, this is DeeDyte. I can help you find products, check an order, or reach support.",
+    greeting: "Hello, this is DeeDyte. I can help you find products, find vendors, check an order, or reach support.",
     help: `Customer options:\n/shop find products\n/orders recent purchases\n/track delivery status\n/returns refunds\n/payments how to pay\n/support talk to us\nYou can also visit ${origin}/contact.`,
     returns: `Returns and refunds are requested from your DeeDyte orders at ${origin}/activities/returns. Open the order, choose the item, and follow the return steps. Refunds go back through the original payment method after the vendor accepts the return.`,
     payments: `DeeDyte checkout uses Paystack. Pay on the site or in the app at ${origin}/checkouts. We never ask for your card PIN or password on WhatsApp.`,
@@ -82,6 +82,43 @@ export function productReplies(products: ProductHit[], origin: string): Outbound
       .join("\n"),
   });
   return messages;
+}
+
+export function flowSearchQuery(values: Record<string, unknown>): string {
+  const preferred = ["query", "search", "product", "product_name", "item", "need", "category"];
+  for (const key of preferred) {
+    const value = values[key];
+    if (typeof value === "string" && value.trim().length >= 2) return value.trim();
+  }
+  const texts = Object.entries(values)
+    .flatMap(([key, value]) => {
+      if (key === "flow_token" || typeof value !== "string") return [];
+      const trimmed = value.trim();
+      return trimmed.length >= 2 ? [trimmed] : [];
+    })
+    .sort((left, right) => right.length - left.length);
+  return texts[0] ?? "";
+}
+
+export function productCarousel(products: ProductHit[], origin: string): OutboundMessage[] | null {
+  const cards = products
+    .filter((product) => product.thumbnailUrl?.startsWith("https://"))
+    .slice(0, 10)
+    .map((product) => {
+      const price = product.price == null ? "See price on site" : `${product.currency} ${product.price}`;
+      return {
+        body: `${product.name}\n${price}`.slice(0, 160),
+        imageUrl: product.thumbnailUrl as string,
+        url: `${origin}${product.path}`,
+        button: "View",
+      };
+    });
+  if (cards.length < 2) return null;
+  return [{
+    kind: "carousel",
+    body: "Products that match your request",
+    cards,
+  }];
 }
 
 export function productDetailReply(product: ProductHit, origin: string): OutboundMessage[] {
