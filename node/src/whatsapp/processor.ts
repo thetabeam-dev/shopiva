@@ -157,9 +157,6 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
       if (choice !== "ship") {
         return [{ kind: "text", body: "Choose pickup or ship to your location." }];
       }
-      if (!recipientName || !address || !state || !city) {
-        return [{ kind: "text", body: "The delivery form is missing a name, address, city, or state." }];
-      }
       if (!claimDeliverySession(submission.flowToken, submittedId)) {
         return [{ kind: "text", body: "This delivery form was already submitted." }];
       }
@@ -367,15 +364,17 @@ export async function processWhatsAppWebhook(
           ? submission.flowToken.split("-")[1] ?? ""
           : "";
         const productId = flowField(submission.values, "product_id") || fromToken;
-        if (productId) {
-          const choice = deliveryChoice(submission.values) === "pickup" ? "pickup" : "shipping";
+        if (productId && deliveryChoice(submission.values) === "pickup") {
           fallback = {
             kind: "cta",
-            body: choice === "pickup"
-              ? "Pick up this order on DeeDyte. We do not take payment on WhatsApp."
-              : "Shipping checkout is ready on DeeDyte. We do not take payment on WhatsApp.",
+            body: "Pick up this order on DeeDyte. We do not take payment on WhatsApp.",
             title: "Checkout Now",
-            url: `${deps.origin}/checkouts?choice=${choice}&product=${encodeURIComponent(productId)}`,
+            url: `${deps.origin}/checkouts?choice=pickup&product=${encodeURIComponent(productId)}`,
+          };
+        } else if (productId) {
+          fallback = {
+            kind: "text",
+            body: "Hold on. The vendor is setting the shipping fee. Your checkout button will arrive here when it is ready.",
           };
         }
       }

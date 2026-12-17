@@ -38,7 +38,7 @@ export function deliveryChoice(values: Record<string, unknown>): DeliveryChoice 
   const text = String(raw ?? "").trim().toLowerCase().replace(/[_-]+/g, " ");
   if (!text) return null;
   if (/\bpick\s?up\b|\bpickup\b|shop location|vendor/.test(text)) return "pickup";
-  if (/\bship\b|my location|deliver/.test(text)) return "ship";
+  if (/ship|my location|deliver/.test(text)) return "ship";
   return null;
 }
 

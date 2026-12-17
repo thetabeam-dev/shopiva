@@ -191,7 +191,7 @@ export function shippingRequestedReply(product: ProductHit): OutboundMessage[] {
   const price = product.price == null ? "The product price" : formatMoney(product.currency, product.price);
   return [{
     kind: "text",
-    body: `${price} is reserved for ${product.name}. The vendor will set the shipping fee, and then you will receive the payment link here.`,
+    body: `Hold on. ${product.name} is ${price}. The vendor is setting the shipping fee, and your checkout button will arrive here when it is ready.`,
   }];
 }
 
