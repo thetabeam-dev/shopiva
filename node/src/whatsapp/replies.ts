@@ -174,10 +174,10 @@ export function vendorShippingFeeFlow(details: {
   const flowId = process.env.WHATSAPP_VENDOR_FEE_FLOW_ID?.trim() || "1518949286811934";
   const screen = process.env.WHATSAPP_VENDOR_FEE_FLOW_SCREEN?.trim() || "SHIPPING_FEE";
   const text = (value: string, fallback: string) => value.trim() || fallback;
-  const price = text(details.unitPrice, "0");
+  const price = `NGN ${text(details.unitPrice, "0")}`;
   return {
     kind: "flow",
-    body: "A buyer chose shipping. Enter the shipping fee for this order.",
+    body: "A buyer wants to purchase your product and have it delivered to their location. Please enter the shipping fee for this order.",
     flowId,
     cta: "Set shipping fee",
     token: `fee-${details.sessionId}`,
