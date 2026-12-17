@@ -1,4 +1,4 @@
-import { getMessagingConfig, isMessagingConfigured, type WhatsAppMessagingConfig } from "./config.js";
+import { getMessagingConfig, missingMessagingSettings, type WhatsAppMessagingConfig } from "./config.js";
 
 export type OutboundButton = { id: string; title: string };
 export type OutboundRow = { id: string; title: string; description?: string };
@@ -117,8 +117,9 @@ export async function sendWhatsAppMessage(
   config: WhatsAppMessagingConfig = getMessagingConfig(),
   fetchImpl: typeof fetch = fetch,
 ): Promise<string> {
-  if (!isMessagingConfigured(config)) {
-    throw new Error("WhatsApp Cloud API is not configured.");
+  const missing = missingMessagingSettings(config);
+  if (missing.length > 0) {
+    throw new Error(`WhatsApp Cloud API is not configured. Missing ${missing.join(", ")}.`);
   }
   const url = `https://graph.facebook.com/${config.apiVersion}/${config.phoneNumberId}/messages`;
   let lastError = "WhatsApp send failed.";

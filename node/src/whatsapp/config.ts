@@ -31,6 +31,14 @@ export function getMessagingConfig(env: NodeJS.ProcessEnv = process.env): WhatsA
   };
 }
 
+export function missingMessagingSettings(config = getMessagingConfig()): string[] {
+  const missing: string[] = [];
+  if (!config.accessToken) missing.push("META_ACCESS_TOKEN or META_APP_TOKEN");
+  if (!config.phoneNumberId) missing.push("META_PHONE_NUMBER_ID");
+  if (!config.apiVersion) missing.push("META_GRAPH_API_VERSION");
+  return missing;
+}
+
 export function isMessagingConfigured(config = getMessagingConfig()): boolean {
-  return Boolean(config.accessToken && config.phoneNumberId && config.apiVersion);
+  return missingMessagingSettings(config).length === 0;
 }
