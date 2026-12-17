@@ -248,9 +248,7 @@ async function respond(intent: Intent, from: string, text: string, deps: Messagi
   if (intent.type === "product" || intent.type === "confirm") {
     const product = await deps.product(intent.id);
     if (!product) return [{ kind: "text", body: "That product is no longer available." }];
-    const checkout = `${deps.origin}/checkouts?product=${product.id}`;
     return [
-      { kind: "text", body: `Checkout for ${product.name}: ${checkout}` },
       ...productDetailReply(product, deps.origin),
       ...deliveryDetailsFlow(String(product.id), from),
     ];
@@ -273,7 +271,7 @@ async function deliver(to: string, messages: OutboundMessage[], deps: MessagingD
   for (const message of messages) {
     try {
       const id = await deps.send(to, message);
-      const body = message.kind === "text" || message.kind === "buttons" || message.kind === "list" || message.kind === "flow" || message.kind === "carousel"
+      const body = message.kind === "text" || message.kind === "buttons" || message.kind === "list" || message.kind === "flow" || message.kind === "carousel" || message.kind === "cta"
         ? message.body
         : message.kind;
       await deps.recordSent({ id, to, type: message.kind, body });
@@ -335,15 +333,10 @@ export async function processWhatsAppWebhook(
         messageId: message.id,
         error: detail,
       }));
-      let body = "I couldn't open the shop just now. Reply /shop again in a moment.";
-      const replyId = message.content.kind === "list" || message.content.kind === "button"
-        ? message.content.id
-        : "";
-      const selectedProduct = replyId.startsWith("product:")
-        ? replyId.slice("product:".length)
-        : replyId.startsWith("confirm:")
-          ? replyId.slice("confirm:".length)
-          : "";
+      let fallback: OutboundMessage = {
+        kind: "text",
+        body: "I couldn't open the shop just now. Reply /shop again in a moment.",
+      };
       if (message.content.kind === "flow") {
         const submission = parseFlowSubmission(message.content.responseJson);
         const fromToken = submission.flowToken?.startsWith("delivery-")
@@ -352,16 +345,18 @@ export async function processWhatsAppWebhook(
         const productId = flowField(submission.values, "product_id") || fromToken;
         if (productId) {
           const choice = deliveryChoice(submission.values) === "pickup" ? "pickup" : "shipping";
-          body = `Continue checkout: ${deps.origin}/checkouts?choice=${choice}&product=${encodeURIComponent(productId)}`;
+          fallback = {
+            kind: "cta",
+            body: choice === "pickup"
+              ? "Pick up this order on DeeDyte. We do not take payment on WhatsApp."
+              : "Shipping checkout is ready on DeeDyte. We do not take payment on WhatsApp.",
+            title: "Checkout Now",
+            url: `${deps.origin}/checkouts?choice=${choice}&product=${encodeURIComponent(productId)}`,
+          };
         }
-      } else if (selectedProduct) {
-        body = `Continue checkout: ${deps.origin}/checkouts?product=${encodeURIComponent(selectedProduct)}`;
       }
       try {
-        await deliver(message.from, [{
-          kind: "text",
-          body,
-        }], deps);
+        await deliver(message.from, [fallback], deps);
       } catch (fallbackError) {
         console.error(JSON.stringify({
           event: "whatsapp.reply_failed",

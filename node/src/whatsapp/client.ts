@@ -8,6 +8,7 @@ export type OutboundMessage =
   | { kind: "buttons"; body: string; buttons: OutboundButton[] }
   | { kind: "list"; body: string; button: string; rows: OutboundRow[] }
   | { kind: "image"; link: string; caption?: string }
+  | { kind: "cta"; body: string; url: string; title: string }
   | { kind: "template"; name: string; language: string; bodyParams?: string[] }
   | {
       kind: "flow";
@@ -100,6 +101,23 @@ function payloadFor(to: string, message: OutboundMessage): Record<string, unknow
               },
             },
           })),
+        },
+      },
+    };
+  }
+  if (message.kind === "cta") {
+    return {
+      ...base,
+      type: "interactive",
+      interactive: {
+        type: "cta_url",
+        body: { text: message.body.slice(0, 1024) },
+        action: {
+          name: "cta_url",
+          parameters: {
+            display_text: message.title.slice(0, 20),
+            url: message.url,
+          },
         },
       },
     };

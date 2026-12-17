@@ -160,12 +160,16 @@ export function deliveryDetailsFlow(productId: string, phone: string): OutboundM
   }];
 }
 
+function checkoutButton(body: string, url: string): OutboundMessage {
+  return { kind: "cta", body, url, title: "Checkout Now" };
+}
+
 export function pickupCheckoutReply(product: ProductHit, location: string, origin: string): OutboundMessage[] {
   const price = product.price == null ? "the price on the product page" : formatMoney(product.currency, product.price);
-  return [{
-    kind: "text",
-    body: `Pick up ${product.name} (${price}) at ${location}. Pay here: ${origin}/checkouts?choice=pickup&product=${product.id}. We do not take payment on WhatsApp.`,
-  }];
+  return [checkoutButton(
+    `Pick up ${product.name} (${price}) at ${location}. We do not take payment on WhatsApp.`,
+    `${origin}/checkouts?choice=pickup&product=${product.id}`,
+  )];
 }
 
 export function shippingRequestedReply(product: ProductHit): OutboundMessage[] {
@@ -196,10 +200,10 @@ export function shippingCheckoutReply(
         country: address.country || "Nigeria",
       }))}`
     : "";
-  return [{
-    kind: "text",
-    body: `${product.name}\nProduct: ${price}\nShipping: ${fee}\nTotal: ${payable}\nPay here: ${origin}/checkouts?choice=shipping&product=${product.id}${addressParam}`,
-  }];
+  return [checkoutButton(
+    `${product.name}\nProduct: ${price}\nShipping: ${fee}\nTotal: ${payable}`,
+    `${origin}/checkouts?choice=shipping&product=${product.id}${addressParam}`,
+  )];
 }
 
 export function deliveryCheckoutReply(
@@ -208,10 +212,10 @@ export function deliveryCheckoutReply(
   origin: string,
 ): OutboundMessage[] {
   const price = product.price == null ? "the price on the product page" : formatMoney(product.currency, product.price);
-  return [{
-    kind: "text",
-    body: `Delivery for ${product.name} (${price}) will go to ${details.recipientName}, ${details.address}, ${details.city}, ${details.state}. Finish payment at ${origin}/checkouts?product=${product.id}. We do not take payment on WhatsApp.`,
-  }];
+  return [checkoutButton(
+    `Delivery for ${product.name} (${price}) will go to ${details.recipientName}, ${details.address}, ${details.city}, ${details.state}.`,
+    `${origin}/checkouts?choice=shipping&product=${product.id}`,
+  )];
 }
 
 export function productDetailReply(product: ProductHit, origin: string): OutboundMessage[] {
