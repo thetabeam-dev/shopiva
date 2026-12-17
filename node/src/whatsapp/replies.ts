@@ -158,13 +158,39 @@ export function deliveryDetailsFlow(productId: string, phone: string): OutboundM
   const sessionId = openDeliverySession(productId, phone);
   return [{
     kind: "flow",
-    body: "Enter the address for this order.",
+    body: "Please Select Delivery Method",
     flowId,
-    cta: "Enter Delivery Details",
+    cta: "Continue",
     token: sessionId,
     action: "navigate",
     screen,
     data: { product_id: productId, checkout_session_id: sessionId },
+  }];
+}
+
+export function pickupCheckoutReply(product: ProductHit, location: string, origin: string): OutboundMessage[] {
+  const price = product.price == null ? "the price on the product page" : formatMoney(product.currency, product.price);
+  return [{
+    kind: "text",
+    body: `Pick up ${product.name} (${price}) at ${location}. Pay here: ${origin}/checkouts?product=${product.id}. We do not take payment on WhatsApp.`,
+  }];
+}
+
+export function shippingRequestedReply(product: ProductHit): OutboundMessage[] {
+  const price = product.price == null ? "The product price" : formatMoney(product.currency, product.price);
+  return [{
+    kind: "text",
+    body: `${price} is reserved for ${product.name}. The vendor will set the shipping fee, and then you will receive the payment link here.`,
+  }];
+}
+
+export function shippingCheckoutReply(product: ProductHit, shippingFee: number, total: number | null, origin: string): OutboundMessage[] {
+  const price = product.price == null ? "Price on site" : formatMoney(product.currency, product.price);
+  const fee = formatMoney(product.currency, shippingFee);
+  const payable = total == null ? "the total on the checkout page" : formatMoney(product.currency, total);
+  return [{
+    kind: "text",
+    body: `${product.name}\nProduct: ${price}\nShipping: ${fee}\nTotal: ${payable}\nPay here: ${origin}/checkouts?product=${product.id}`,
   }];
 }
 

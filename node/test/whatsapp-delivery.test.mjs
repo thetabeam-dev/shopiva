@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { claimDeliverySession, openDeliverySession, readDeliverySession } from "../dist/whatsapp/delivery.js";
 import { deliveryDetailsFlow } from "../dist/whatsapp/replies.js";
 import { processWhatsAppWebhook } from "../dist/whatsapp/processor.js";
+import { confirmShippingFee } from "../dist/whatsapp/shipping.js";
 
 const product = {
   id: 16,
@@ -23,7 +24,7 @@ test("delivery flow carries the selected product id", () => {
   const [message] = deliveryDetailsFlow("16", "2348012345678");
   assert.equal(message.kind, "flow");
   assert.equal(message.flowId, "999");
-  assert.equal(message.cta, "Enter Delivery Details");
+  assert.equal(message.cta, "Continue");
   assert.equal(message.data.product_id, "16");
   assert.equal(message.data.checkout_session_id, message.token);
   assert.equal(readDeliverySession(message.token, "16")?.productId, "16");
@@ -56,12 +57,15 @@ test("confirming a product launches the delivery flow", async () => {
     recordSent: async () => {},
     origin: "https://www.deedyte.com",
   });
-  assert.equal(sent.some((message) => message.kind === "buttons" && message.buttons[0].id === "confirm:16"), true);
+  assert.equal(sent.some((message) => message.kind === "buttons"), false);
+  assert.equal(sent.at(-1).kind, "flow");
+  assert.equal(sent.at(-1).screen, "DELIVERY_SELECTION");
+  assert.equal(sent.at(-1).data.product_id, "16");
 
   sent.length = 0;
   await processWhatsAppWebhook(payload("confirm-1", {
     type: "button_reply",
-    button_reply: { id: "confirm:16", title: "Confirm" },
+    button_reply: { id: "confirm:16", title: "Send" },
   }), {
     claim: async () => true,
     status: async () => {},
@@ -115,47 +119,82 @@ test("AI search and category shopping use the same delivery flow", async () => {
   sent.length = 0;
   await processWhatsAppWebhook(payload("send", {
     type: "button_reply",
-    button_reply: { id: "confirm:16", title: "Send" },
+    button_reply: { id: "product:16", title: "Send" },
   }), base);
   assert.equal(sent[0].flowId, "999");
   assert.equal(sent[0].data.product_id, "16");
   assert.ok(sent[0].data.checkout_session_id.startsWith("delivery-16-"));
 });
 
-test("a completed delivery form names the saved product and ignores a second submit", async () => {
-  process.env.META_DELIVERY_FLOW_ID = "999";
-  const [flow] = deliveryDetailsFlow("16", "2348012345678");
-  const sent = [];
-  const deps = {
+const shop = { shopId: "4", vendorId: "9", location: "Ada Shoes, Ikeja, Lagos" };
+
+function deliveryDeps(sent, notified = []) {
+  return {
     claim: async () => true,
     status: async () => {},
     send: async (_to, message) => { sent.push(message); return "wamid"; },
     search: async () => [],
     product: async () => product,
+    shop: async () => shop,
+    notifyVendor: async (request) => { notified.push(request); },
     customer: async () => ({ reason: "missing" }),
     orders: async () => [],
     optOut: async () => {},
     recordSent: async () => {},
     origin: "https://www.deedyte.com",
   };
+}
+
+test("pickup sends a checkout link without an address", async () => {
+  const [flow] = deliveryDetailsFlow("16", "2348012345678");
+  const sent = [];
   const completion = (id) => payload(id, {
+    type: "nfm_reply",
+    nfm_reply: { response_json: JSON.stringify({ flow_token: flow.token, product_id: "16", delivery_method: "pickup" }) },
+  });
+  await processWhatsAppWebhook(completion("pickup-1"), deliveryDeps(sent));
+  assert.match(sent[0].body, /Pick up Nike Black Sneakers/);
+  assert.match(sent[0].body, /Ada Shoes, Ikeja, Lagos/);
+  assert.match(sent[0].body, /product=16/);
+  assert.doesNotMatch(sent[0].body, /missing a name/);
+  sent.length = 0;
+  await processWhatsAppWebhook(completion("pickup-2"), deliveryDeps(sent));
+  assert.match(sent[0].body, /already submitted|expired/);
+});
+
+test("shipping waits for the product vendor to set the fee", async () => {
+  const [flow] = deliveryDetailsFlow("16", "2348012345678");
+  const sent = [];
+  const notified = [];
+  const missing = payload("ship-missing", {
+    type: "nfm_reply",
+    nfm_reply: { response_json: JSON.stringify({ flow_token: flow.token, product_id: "16", delivery_method: "ship_to_location" }) },
+  });
+  await processWhatsAppWebhook(missing, deliveryDeps(sent, notified));
+  assert.match(sent[0].body, /missing a name, address, city, or state/);
+  assert.equal(notified.length, 0);
+  sent.length = 0;
+  await processWhatsAppWebhook(payload("ship-ok", {
     type: "nfm_reply",
     nfm_reply: {
       response_json: JSON.stringify({
         flow_token: flow.token,
         product_id: "16",
+        delivery_method: "Ship to My Location",
         recipient_name: "Ada",
         address: "12 Market Road",
         state: "Lagos",
         city: "Ikeja",
       }),
     },
-  });
-  await processWhatsAppWebhook(completion("done-1"), deps);
-  assert.match(sent[0].body, /Nike Black Sneakers/);
-  assert.match(sent[0].body, /₦15,000/);
-  assert.match(sent[0].body, /product=16/);
-  sent.length = 0;
-  await processWhatsAppWebhook(completion("done-2"), deps);
-  assert.match(sent[0].body, /already submitted|expired/);
+  }), deliveryDeps(sent, notified));
+  assert.match(sent[0].body, /shipping fee/);
+  assert.doesNotMatch(sent[0].body, /Pay here/);
+  assert.equal(notified[0].vendorId, "9");
+  assert.equal(notified[0].city, "Ikeja");
+  assert.equal(confirmShippingFee(flow.token, "8", 500).ok, false);
+  const priced = confirmShippingFee(flow.token, "9", 500);
+  assert.equal(priced.ok, true);
+  assert.equal(priced.total, 15500);
+  assert.equal(confirmShippingFee(flow.token, "9", 500).ok, false);
 });

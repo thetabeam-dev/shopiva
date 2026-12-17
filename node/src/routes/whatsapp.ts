@@ -8,6 +8,7 @@ import {
   WhatsAppStatusController,
 } from "../controllers/whatsappConnect.js";
 import { SendWhatsAppFlowController } from "../controllers/whatsappFlow.js";
+import { ConfirmWhatsAppShippingFeeController } from "../controllers/whatsappShippingFee.js";
 
 export const WhatsAppConnectRouter = express.Router();
 
@@ -45,3 +46,10 @@ WhatsAppConnectRouter.post(
 
 /** Open a published Flow in the recipient's WhatsApp chat. */
 WhatsAppConnectRouter.post("/api/whatsapp/flow", SendWhatsAppFlowController);
+
+/** Vendor sets the shipping fee for a buyer who chose ship-to-location. */
+WhatsAppConnectRouter.post(
+  "/api/whatsapp/shipping-fee",
+  verifyToken,
+  ConfirmWhatsAppShippingFeeController,
+);
