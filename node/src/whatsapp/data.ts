@@ -156,8 +156,10 @@ export async function linkCustomer(whatsappFrom: string): Promise<LinkedCustomer
 }
 
 function deliveryDate(value: string | null): string | null {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  return value;
+  const raw = value?.trim();
+  if (!raw) return null;
+  const day = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+  return day?.[1] ?? null;
 }
 
 export async function listCustomerOrders(customerId: string, orderId?: string): Promise<OrderHit[]> {
@@ -179,7 +181,7 @@ export async function listCustomerOrders(customerId: string, orderId?: string): 
     currency: string;
   }>(
     `SELECT id, fulfillment_status, payment_status, shipping_method, tracking_number,
-            to_char(estimated_delivery_date, 'YYYY-MM-DD') AS estimated_delivery_date,
+            estimated_delivery_date::text AS estimated_delivery_date,
             total_paid, currency
      FROM orders
      WHERE customer_id = $1${orderFilter}
