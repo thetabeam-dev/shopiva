@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { IoCheckmarkCircle, IoLockClosed } from "react-icons/io5";
 import "./styles/xxl.css";
 import "./styles/s.css";
@@ -9,6 +10,7 @@ import "../styles/xxl.css";
 import CustomerHeader from "@/components/customers/Header";
 import PageH1 from "@/components/PageH1";
 import { API_BACKEND, buyerAuthHeaders } from "@/reusables/shopBackendAuth";
+import { subscribeWalletCredited } from "@/lib/wallet";
 import {
   estimateLocationShipping,
   evaluateDeliveryState,
@@ -29,6 +31,19 @@ function isValidEmail(s) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t);
 }
 
+function escrowNaira(goods) {
+  const kobo = Math.round(Number(goods) * 100);
+  if (!Number.isFinite(kobo) || kobo <= 0) return 0;
+  const fee = Math.floor((kobo * 300) / 10000);
+  return Math.min(150000, Math.max(3000, fee)) / 100;
+}
+
+function roundUpToTen(amount) {
+  const value = Number(amount);
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return Math.ceil(value / 10) * 10;
+}
+
 function digitCount(s) {
   return (String(s || "").match(/\d/g) || []).length;
 }
@@ -37,11 +52,15 @@ function isVideoUrl(url) {
   return /\.(mp4|webm|mov|m4v|ogv|ogg|avi|mkv)(\?|#|$)/i.test(String(url || ""));
 }
 
-function validateCheckoutFields(values) {
+function validateCheckoutFields(values, pickup) {
   const errors = {};
-  const fullName = String(values.fullName || "").trim();
-  if (fullName.length < 2) {
-    errors.fullName = "Enter your full name.";
+  const fname = String(values.fname || "").trim();
+  if (fname.length < 2) {
+    errors.fname = "Enter your first name.";
+  }
+  const lname = String(values.lname || "").trim();
+  if (lname.length < 2) {
+    errors.lname = "Enter your last name.";
   }
 
   const email = String(values.checkoutEmail || "").trim();
@@ -57,6 +76,8 @@ function validateCheckoutFields(values) {
   } else if (digitCount(phone) < 10) {
     errors.phone = "Enter a valid phone number (at least 10 digits).";
   }
+
+  if (pickup) return errors;
 
   const street = String(values.street || "").trim();
   if (street.length < 5) {
@@ -81,7 +102,28 @@ function validateCheckoutFields(values) {
   return errors;
 }
 
+function Field({ id, label, error, children }) {
+  return (
+    <div className="co-field">
+      <label className="co-label" htmlFor={id}>
+        {label}
+      </label>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} className="co-field__error">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export default function CheckoutPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const isPickup = searchParams.get("choice") === "pickup";
+  const checkoutProductId = Number(searchParams.get("product"));
+  const hasCheckoutProduct = Number.isFinite(checkoutProductId) && checkoutProductId > 0;
   const [items, setItems] = useState([]);
   const [shopDeliveries, setShopDeliveries] = useState([]);
   const [deliveryLoading, setDeliveryLoading] = useState(false);
@@ -91,14 +133,25 @@ export default function CheckoutPage() {
   const [authRequired, setAuthRequired] = useState(false);
   const [profileLoading, setProfileLoading] = useState(true);
   const [checkoutEmail, setCheckoutEmail] = useState("");
-  const [fullName, setFullName] = useState("");
+  const [fname, setFname] = useState("");
+  const [lname, setLname] = useState("");
   const [phone, setPhone] = useState("");
   const [street, setStreet] = useState("");
   const [city, setCity] = useState("");
   const [zip, setZip] = useState("");
   const [country, setCountry] = useState("Nigeria");
+  const [addressState, setAddressState] = useState("");
+  const addressApplied = useRef(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [formSummaryError, setFormSummaryError] = useState("");
+  const [walletAccount, setWalletAccount] = useState(null);
+  const [walletLoading, setWalletLoading] = useState(false);
+  const [accountCopied, setAccountCopied] = useState(false);
+  const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [liveBalance, setLiveBalance] = useState(0);
+  const [paymentError, setPaymentError] = useState("");
+  const [placingOrder, setPlacingOrder] = useState(false);
+  const paymentReference = useRef("");
 
   const shopIdsKey = useMemo(() => {
     const ids = [...new Set(items.map((item) => parseShopId(item.shopId)).filter(Boolean))];
@@ -133,9 +186,11 @@ export default function CheckoutPage() {
   );
 
   const selectedDelivery = coverage?.allSupported ? coverage.location : null;
-  const shipping = selectedDelivery
-    ? Number(estimateLocationShipping(selectedDelivery, items) ?? selectedDelivery.checkoutFee) || 0
-    : 0;
+  const shipping = isPickup
+    ? 0
+    : selectedDelivery
+      ? Number(estimateLocationShipping(selectedDelivery, items) ?? selectedDelivery.checkoutFee) || 0
+      : 0;
 
   const totals = useMemo(() => {
     return items.reduce(
@@ -174,8 +229,10 @@ export default function CheckoutPage() {
         const email = typeof result.data.email === "string" ? result.data.email.trim() : "";
         const sessionName =
           typeof result.data.name === "string" ? result.data.name.trim() : "";
+        const [first = "", ...rest] = sessionName.split(/\s+/);
         if (email) setCheckoutEmail((prev) => (prev.trim() ? prev : email));
-        if (sessionName) setFullName((prev) => (prev.trim() ? prev : sessionName));
+        if (first) setFname((prev) => (prev.trim() ? prev : first));
+        if (rest.length) setLname((prev) => (prev.trim() ? prev : rest.join(" ")));
       }
     } catch {
       /* keep email empty */
@@ -183,6 +240,47 @@ export default function CheckoutPage() {
       setProfileLoading(false);
     }
   }, []);
+
+  const loadCheckoutProduct = useCallback(async () => {
+    setCartError("");
+    setAuthRequired(false);
+    setCartLoading(true);
+    try {
+      const res = await fetch(`${API_BACKEND}/storefront/product/${checkoutProductId}`);
+      const data = await res.json().catch(() => ({}));
+      const product = data?.product;
+      if (!res.ok || !product) {
+        setItems([]);
+        setCartError(typeof data.error === "string" ? data.error : "Could not load this product.");
+        return;
+      }
+      const images = Array.isArray(product.images) ? product.images.map(String).filter(Boolean) : [];
+      const thumbnail = images[0] || "";
+      setItems([
+        {
+          id: String(product.id ?? checkoutProductId),
+          productId: Number(product.id) || checkoutProductId,
+          inventoryId: product.inventoryId != null ? Number(product.inventoryId) : null,
+          name: String(product.name || "Product"),
+          price: Number(product.price) || 0,
+          compareAtPrice: 0,
+          quantity: 1,
+          stock: Number(product.stock) || 0,
+          shopId: Number(product.shop_id) || 0,
+          shopSlug: typeof product.slug === "string" ? product.slug : "",
+          shopName: typeof product.shopName === "string" ? product.shopName : "",
+          images,
+          thumbnail,
+          thumbnailIsVideo: isVideoUrl(thumbnail),
+        },
+      ]);
+    } catch {
+      setItems([]);
+      setCartError("Could not load this product.");
+    } finally {
+      setCartLoading(false);
+    }
+  }, [checkoutProductId]);
 
   const loadCart = useCallback(async () => {
     setCartError("");
@@ -229,8 +327,12 @@ export default function CheckoutPage() {
   }, [loadProfile]);
 
   useEffect(() => {
+    if (hasCheckoutProduct) {
+      void loadCheckoutProduct();
+      return;
+    }
     void loadCart();
-  }, [loadCart]);
+  }, [hasCheckoutProduct, loadCheckoutProduct, loadCart]);
 
   useEffect(() => {
     const ids = shopIdsKey ? shopIdsKey.split(",").map((id) => Number(id)) : [];
@@ -267,7 +369,48 @@ export default function CheckoutPage() {
   }, [shopIdsKey]);
 
   useEffect(() => {
+    if (isPickup || addressApplied.current) return;
+    const raw = searchParams.get("address");
+    if (!raw) return;
+    addressApplied.current = true;
+    let row = {};
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") row = parsed;
+    } catch {
+      row = { street: raw };
+    }
+    const text = (value) => String(value || "").trim();
+    const streetValue = text(row.street || row.street_address || row.address);
+    const cityValue = text(row.city);
+    const zipValue = text(row.zip || row.zipcode);
+    const countryValue = text(row.country);
+    const stateValue = text(row.state);
+    const name = text(row.name || row.recipient_name);
+    const [first = "", ...rest] = name.split(/\s+/).filter(Boolean);
+    if (streetValue) setStreet((prev) => (prev.trim() ? prev : streetValue));
+    if (cityValue) setCity((prev) => (prev.trim() ? prev : cityValue));
+    if (zipValue) setZip((prev) => (prev.trim() ? prev : zipValue));
+    if (countryValue) setCountry((prev) => (prev.trim() && prev.trim() !== "Nigeria" ? prev : countryValue));
+    if (first) setFname((prev) => (prev.trim() ? prev : first));
+    if (rest.length) setLname((prev) => (prev.trim() ? prev : rest.join(" ")));
+    if (stateValue) setAddressState(stateValue);
+  }, [isPickup, searchParams]);
+
+  useEffect(() => {
+    if (!addressState || deliveryStates.length === 0) return;
+    const wanted = addressState.trim().toLowerCase();
+    const match = deliveryStates.find((loc) => {
+      const name = String(loc.name || "").trim().toLowerCase();
+      const key = String(loc.key || "").trim().toLowerCase();
+      return key === wanted || name === wanted || name.replace(/\s+state$/i, "") === wanted.replace(/\s+state$/i, "");
+    });
+    if (match) setSelectedDeliveryKey(match.key);
+  }, [addressState, deliveryStates]);
+
+  useEffect(() => {
     if (!selectedDeliveryKey) return;
+    if (deliveryStates.length === 0) return;
     if (!deliveryStates.some((loc) => loc.key === selectedDeliveryKey)) {
       setSelectedDeliveryKey("");
     }
@@ -291,12 +434,13 @@ export default function CheckoutPage() {
     setFormSummaryError("");
   };
 
-  const handlePayClick = () => {
+  const handlePayClick = async () => {
     setFormSummaryError("");
     if (totalNaira <= 0) return;
 
     const values = {
-      fullName,
+      fname,
+      lname,
       checkoutEmail,
       phone,
       street,
@@ -304,18 +448,21 @@ export default function CheckoutPage() {
       zip,
       country,
     };
-    const errors = validateCheckoutFields(values);
-    if (!selectedDeliveryKey) {
-      errors.delivery = "Select a delivery state.";
-    } else if (coverage && !coverage.allSupported) {
-      errors.delivery = "Not all shops in this order ship to the selected state.";
-    } else if (!deliveryLoading && items.length > 0 && deliveryStates.length === 0) {
-      errors.delivery = "Vendors in this cart have not set delivery states yet.";
+    const errors = validateCheckoutFields(values, isPickup);
+    if (!isPickup) {
+      if (!selectedDeliveryKey) {
+        errors.delivery = "Select a delivery state.";
+      } else if (coverage && !coverage.allSupported) {
+        errors.delivery = "Not all shops in this order ship to the selected state.";
+      } else if (!deliveryLoading && items.length > 0 && deliveryStates.length === 0) {
+        errors.delivery = "Vendors in this cart have not set delivery states yet.";
+      }
     }
     setFieldErrors(errors);
 
     const firstKeys = [
-      "fullName",
+      "fname",
+      "lname",
       "checkoutEmail",
       "phone",
       "street",
@@ -327,7 +474,8 @@ export default function CheckoutPage() {
     if (firstInvalid) {
       setFormSummaryError("Please complete all fields correctly before paying.");
       const idMap = {
-        fullName: "co-fullname",
+        fname: "co-fname",
+        lname: "co-lname",
         checkoutEmail: "co-email",
         phone: "co-phone",
         street: "co-street",
@@ -342,66 +490,174 @@ export default function CheckoutPage() {
       return;
     }
 
-    const email = checkoutEmail.trim();
-
-    if (typeof window === "undefined" || !window.PaystackPop) {
-      setFormSummaryError("Payment service not available. Try again in your browser.");
-      return;
-    }
-
+    if (typeof window === "undefined") return;
+    setWalletLoading(true);
     try {
-      const handler = window.PaystackPop.setup({
-        key: PAYSTACK_PUBLIC_KEY,
-        email,
-        amount: amountKobo,
-        ref: `deedyte-co-${Date.now()}`,
-        metadata: {
-          custom_fields: [
-            {
-              display_name: "Shipping address",
-              variable_name: "shipping_address",
-              value: `${street.trim()}, ${city.trim()} ${zip.trim()}, ${country.trim()}${
-                selectedDelivery ? ` · ${selectedDelivery.name}` : ""
-              }`,
-            },
-          ],
-        },
-        callback: function (response) {
-          onSuccess(response);
-        },
-        onClose: function () {
-          onClose();
-        },
+      const res = await fetch(`${API_BACKEND}/buyer/checkout/wallet`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fname: fname.trim(),
+          lname: lname.trim(),
+          email: checkoutEmail.trim(),
+          phone: phone.trim(),
+        }),
       });
-      handler.openIframe();
-    } catch (e) {
-      setFormSummaryError("Failed to initialize payment. Try again.");
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body.wallet?.accountNumber) {
+        setFormSummaryError(body.error || "Could not open the payment account.");
+        return;
+      }
+      const goods = totals.payable;
+      const due = goods + shipping + escrowNaira(goods);
+      const line = items[0] || {};
+      setPaymentError("");
+      setPaymentConfirmed(false);
+      paymentReference.current = `wallet_web_${Date.now()}`;
+      setLiveBalance(Number(body.wallet.balanceNaira) || 0);
+      setWalletAccount({
+        bankName: body.wallet.bankName,
+        accountName: body.wallet.accountName,
+        accountNumber: body.wallet.accountNumber,
+        created: Boolean(body.wallet.created),
+        amount: due,
+        goods,
+        shipping,
+        balanceNaira: Number(body.wallet.balanceNaira) || 0,
+        email: checkoutEmail.trim(),
+        phone: phone.trim(),
+        productId: line.productId,
+        productName: line.name || "Order",
+        shopId: line.shopId,
+        quantity: Number(line.quantity) || 1,
+        unitPrice: Number(line.price) || 0,
+      });
+    } catch {
+      setFormSummaryError("Could not open the payment account.");
+    } finally {
+      setWalletLoading(false);
     }
   };
 
-  function Field({ id, label, error, children }) {
-    return (
-      <div className="co-field">
-        <label className="co-label" htmlFor={id}>
-          {label}
-        </label>
-        {children}
-        {error ? (
-          <p id={`${id}-error`} className="co-field__error">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (!walletAccount || paymentConfirmed) return;
+    const orderTotal = Number(walletAccount.amount) || 0;
+    let cancelled = false;
+    let closed = false;
+    const applyBalance = (balance) => {
+      if (cancelled || closed || !Number.isFinite(balance)) return;
+      setLiveBalance(balance);
+      if (balance + 0.5 < orderTotal) {
+        setPlacingOrder(false);
+        return;
+      }
+      closed = true;
+      setPlacingOrder(true);
+      void (async () => {
+        try {
+          const qty = Number(walletAccount.quantity) || 1;
+          const unitPrice = Number(walletAccount.unitPrice) || 0;
+          const res = await fetch(`${API_BACKEND}/buyer/checkout/wallet/complete`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              email: walletAccount.email,
+              phone: walletAccount.phone,
+              reference: paymentReference.current,
+              tax: 0,
+              shipping_address: isPickup
+                ? { fulfillment: "pickup", label: "Pickup at vendor", state: "", city: "", street_address: "" }
+                : {
+                    fulfillment: "delivery",
+                    state: selectedDelivery?.name || "",
+                    city: city.trim(),
+                    street_address: street.trim(),
+                    zipcode: zip.trim(),
+                  },
+              orders: [
+                {
+                  shop_id: String(walletAccount.shopId || ""),
+                  shipping_fee: isPickup ? 0 : Number(walletAccount.shipping) || 0,
+                  shipping_fee_fixed: isPickup,
+                  shipping_method: isPickup ? "pickup" : `vendor_delivery:${selectedDelivery?.name || ""}`,
+                  subtotal: unitPrice * qty,
+                  items: [
+                    {
+                      item_id: String(walletAccount.productId || ""),
+                      unit: qty,
+                      unit_price: unitPrice,
+                      total: unitPrice * qty,
+                    },
+                  ],
+                },
+              ],
+            }),
+          });
+          const body = await res.json().catch(() => ({}));
+          if (cancelled) return;
+          if (!res.ok || body.success === false) {
+            closed = false;
+            setPlacingOrder(false);
+            setPaymentError(body.error || "Payment was received, but the order could not be placed.");
+            return;
+          }
+          const reference = body.reference || paymentReference.current;
+          const params = new URLSearchParams({
+            reference: String(reference),
+            amount: String(orderTotal),
+            product: String(walletAccount.productName || "Order"),
+          });
+          router.push(`/checkouts/success?${params.toString()}`);
+        } catch {
+          if (!cancelled) {
+            closed = false;
+            setPlacingOrder(false);
+            setPaymentError("Payment was received, but the order could not be placed.");
+          }
+        }
+      })();
+    };
+    const pull = async () => {
+      try {
+        const res = await fetch(`${API_BACKEND}/buyer/checkout/wallet/status`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: walletAccount.email, phone: walletAccount.phone }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (res.ok) applyBalance(Number(body.balanceNaira));
+      } catch {
+        /* keep the last balance on screen */
+      }
+    };
+    void pull();
+    const timer = window.setInterval(() => {
+      void pull();
+    }, 4000);
+    let unsubscribe = () => {};
+    subscribeWalletCredited("customer", () => {
+      setPlacingOrder(true);
+      void pull();
+    }).then((off) => {
+      if (cancelled) off();
+      else unsubscribe = off;
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+      window.clearInterval(timer);
+    };
+  }, [walletAccount, paymentConfirmed]);
 
-  const shippingLabel = !selectedDeliveryKey
-    ? "Select state"
-    : coverage && !coverage.allSupported
-      ? "Unavailable"
-      : shipping === 0
-        ? "FREE"
-        : fmt(shipping);
+  const shippingLabel = isPickup
+    ? "Pickup"
+    : !selectedDeliveryKey
+      ? "Select state"
+      : coverage && !coverage.allSupported
+        ? "Unavailable"
+        : shipping === 0
+          ? "FREE"
+          : fmt(shipping);
 
   return (
     <div className="co-shell">
@@ -419,9 +675,9 @@ export default function CheckoutPage() {
           <span>Checkout</span>
         </nav>
 
-        <PageH1 className="page-h1--compact">
+        {/* <PageH1 className="page-h1--compact">
           Secure checkout
-        </PageH1>
+        </PageH1> */}
 
         {cartLoading || profileLoading ? (
           <div className="co-status co-status--loader" role="status" aria-label="Loading">
@@ -452,156 +708,176 @@ export default function CheckoutPage() {
               ) : null}
 
               <section className="co-panel" aria-labelledby="co-address-title">
-                  <div className="co-panel__head">
-                    <h2 id="co-address-title">Shipping address</h2>
-                  </div>
-                  <Field id="co-fullname" label="Full name" error={fieldErrors.fullName}>
+                <div className="co-panel__head">
+                  <h2 id="co-address-title">{isPickup ? "Your details" : "Shipping address"}</h2>
+                </div>
+                <div className="co-name-row">
+                  <Field id="co-fname" label="First name" error={fieldErrors.fname}>
                     <input
-                      id="co-fullname"
-                      className={`co-input${fieldErrors.fullName ? " co-input--error" : ""}`}
-                      placeholder="Jane Doe"
-                      autoComplete="name"
-                      value={fullName}
+                      id="co-fname"
+                      className={`co-input${fieldErrors.fname ? " co-input--error" : ""}`}
+                      placeholder="Jane"
+                      autoComplete="given-name"
+                      value={fname}
                       onChange={(e) => {
-                        setFullName(e.target.value);
-                        clearFieldError("fullName");
+                        setFname(e.target.value);
+                        clearFieldError("fname");
                       }}
-                      aria-invalid={Boolean(fieldErrors.fullName)}
+                      aria-invalid={Boolean(fieldErrors.fname)}
                     />
                   </Field>
-                  <div className="co-row">
-                    <Field id="co-email" label="Email" error={fieldErrors.checkoutEmail}>
-                      <input
-                        id="co-email"
-                        type="email"
-                        className={`co-input${fieldErrors.checkoutEmail ? " co-input--error" : ""}`}
-                        placeholder="you@example.com"
-                        autoComplete="email"
-                        value={checkoutEmail}
-                        onChange={(e) => {
-                          setCheckoutEmail(e.target.value);
-                          clearFieldError("checkoutEmail");
-                        }}
-                        aria-invalid={Boolean(fieldErrors.checkoutEmail)}
-                      />
-                    </Field>
-                    <Field id="co-phone" label="Phone" error={fieldErrors.phone}>
-                      <input
-                        id="co-phone"
-                        type="tel"
-                        className={`co-input${fieldErrors.phone ? " co-input--error" : ""}`}
-                        placeholder="+234 …"
-                        autoComplete="tel"
-                        value={phone}
-                        onChange={(e) => {
-                          setPhone(e.target.value);
-                          clearFieldError("phone");
-                        }}
-                        aria-invalid={Boolean(fieldErrors.phone)}
-                      />
-                    </Field>
-                  </div>
-                  <Field id="co-street" label="Street address" error={fieldErrors.street}>
+                  <Field id="co-lname" label="Last name" error={fieldErrors.lname}>
                     <input
-                      id="co-street"
-                      className={`co-input${fieldErrors.street ? " co-input--error" : ""}`}
-                      placeholder="123 Main Street"
-                      autoComplete="street-address"
-                      value={street}
+                      id="co-lname"
+                      className={`co-input${fieldErrors.lname ? " co-input--error" : ""}`}
+                      placeholder="Doe"
+                      autoComplete="family-name"
+                      value={lname}
                       onChange={(e) => {
-                        setStreet(e.target.value);
-                        clearFieldError("street");
+                        setLname(e.target.value);
+                        clearFieldError("lname");
                       }}
-                      aria-invalid={Boolean(fieldErrors.street)}
+                      aria-invalid={Boolean(fieldErrors.lname)}
                     />
                   </Field>
-                  <div className="co-grid-2">
-                    <Field id="co-city" label="City" error={fieldErrors.city}>
+                </div>
+                <div className="co-row">
+                  <Field id="co-email" label="Email" error={fieldErrors.checkoutEmail}>
+                    <input
+                      id="co-email"
+                      type="email"
+                      className={`co-input${fieldErrors.checkoutEmail ? " co-input--error" : ""}`}
+                      placeholder="you@example.com"
+                      autoComplete="email"
+                      value={checkoutEmail}
+                      onChange={(e) => {
+                        setCheckoutEmail(e.target.value);
+                        clearFieldError("checkoutEmail");
+                      }}
+                      aria-invalid={Boolean(fieldErrors.checkoutEmail)}
+                    />
+                  </Field>
+                  <Field id="co-phone" label="Phone" error={fieldErrors.phone}>
+                    <input
+                      id="co-phone"
+                      type="tel"
+                      className={`co-input${fieldErrors.phone ? " co-input--error" : ""}`}
+                      placeholder="+234 …"
+                      autoComplete="tel"
+                      value={phone}
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        clearFieldError("phone");
+                      }}
+                      aria-invalid={Boolean(fieldErrors.phone)}
+                    />
+                  </Field>
+                </div>
+                {isPickup ? null : (
+                  <>
+                    <Field id="co-street" label="Street address" error={fieldErrors.street}>
                       <input
-                        id="co-city"
-                        className={`co-input${fieldErrors.city ? " co-input--error" : ""}`}
-                        placeholder="Lagos"
-                        value={city}
+                        id="co-street"
+                        className={`co-input${fieldErrors.street ? " co-input--error" : ""}`}
+                        placeholder="123 Main Street"
+                        autoComplete="street-address"
+                        value={street}
                         onChange={(e) => {
-                          setCity(e.target.value);
-                          clearFieldError("city");
+                          setStreet(e.target.value);
+                          clearFieldError("street");
                         }}
-                        aria-invalid={Boolean(fieldErrors.city)}
+                        aria-invalid={Boolean(fieldErrors.street)}
                       />
                     </Field>
-                    <Field id="co-zip" label="ZIP / Postal code" error={fieldErrors.zip}>
-                      <input
-                        id="co-zip"
-                        className={`co-input${fieldErrors.zip ? " co-input--error" : ""}`}
-                        placeholder="101241"
-                        value={zip}
-                        onChange={(e) => {
-                          setZip(e.target.value);
-                          clearFieldError("zip");
-                        }}
-                        aria-invalid={Boolean(fieldErrors.zip)}
-                      />
-                    </Field>
-                  </div>
-                  <div className="co-grid-2">
-                    <Field id="co-country" label="Country" error={fieldErrors.country}>
-                      <input
-                        id="co-country"
-                        className={`co-input${fieldErrors.country ? " co-input--error" : ""}`}
-                        placeholder="Nigeria"
-                        autoComplete="country-name"
-                        value={country}
-                        onChange={(e) => {
-                          setCountry(e.target.value);
-                          clearFieldError("country");
-                        }}
-                        aria-invalid={Boolean(fieldErrors.country)}
-                      />
-                    </Field>
-                    <Field id="co-delivery-state" label="Delivery state" error={fieldErrors.delivery}>
-                      <select
-                        id="co-delivery-state"
-                        className={`co-input${fieldErrors.delivery ? " co-input--error" : ""}`}
-                        value={selectedDeliveryKey}
-                        disabled={deliveryLoading || deliveryStates.length === 0}
-                        onChange={(e) => {
-                          setSelectedDeliveryKey(e.target.value);
-                          clearFieldError("delivery");
-                        }}
-                        aria-invalid={Boolean(fieldErrors.delivery)}
-                      >
-                        <option value="">
-                          {deliveryLoading
-                            ? "Loading states…"
-                            : deliveryStates.length
-                              ? "Select a state"
-                              : "No delivery states available"}
-                        </option>
-                        {deliveryStates.map((loc) => (
-                          <option key={loc.key} value={loc.key}>
-                            {loc.name}
+                    <div className="co-grid-2">
+                      <Field id="co-city" label="City" error={fieldErrors.city}>
+                        <input
+                          id="co-city"
+                          className={`co-input${fieldErrors.city ? " co-input--error" : ""}`}
+                          placeholder="Lagos"
+                          value={city}
+                          onChange={(e) => {
+                            setCity(e.target.value);
+                            clearFieldError("city");
+                          }}
+                          aria-invalid={Boolean(fieldErrors.city)}
+                        />
+                      </Field>
+                      <Field id="co-zip" label="ZIP / Postal code" error={fieldErrors.zip}>
+                        <input
+                          id="co-zip"
+                          className={`co-input${fieldErrors.zip ? " co-input--error" : ""}`}
+                          placeholder="101241"
+                          value={zip}
+                          onChange={(e) => {
+                            setZip(e.target.value);
+                            clearFieldError("zip");
+                          }}
+                          aria-invalid={Boolean(fieldErrors.zip)}
+                        />
+                      </Field>
+                    </div>
+                    <div className="co-grid-2">
+                      <Field id="co-country" label="Country" error={fieldErrors.country}>
+                        <input
+                          id="co-country"
+                          className={`co-input${fieldErrors.country ? " co-input--error" : ""}`}
+                          placeholder="Nigeria"
+                          autoComplete="country-name"
+                          value={country}
+                          onChange={(e) => {
+                            setCountry(e.target.value);
+                            clearFieldError("country");
+                          }}
+                          aria-invalid={Boolean(fieldErrors.country)}
+                        />
+                      </Field>
+                      <Field id="co-delivery-state" label="Delivery state" error={fieldErrors.delivery}>
+                        <select
+                          id="co-delivery-state"
+                          className={`co-input${fieldErrors.delivery ? " co-input--error" : ""}`}
+                          value={selectedDeliveryKey}
+                          disabled={deliveryLoading || deliveryStates.length === 0}
+                          onChange={(e) => {
+                            setSelectedDeliveryKey(e.target.value);
+                            clearFieldError("delivery");
+                          }}
+                          aria-invalid={Boolean(fieldErrors.delivery)}
+                        >
+                          <option value="">
+                            {deliveryLoading
+                              ? "Loading states…"
+                              : deliveryStates.length
+                                ? "Select a state"
+                                : "No delivery states available"}
                           </option>
-                        ))}
-                      </select>
-                    </Field>
-                  </div>
-                  {coverage ? (
-                    <p
-                      className={`co-coverage${coverage.allSupported ? " is-ok" : " is-warn"}`}
-                      role="status"
-                    >
-                      {coverage.allSupported
-                        ? `All shops in this order ship to ${coverage.name}.`
-                        : `Not all shops ship to ${coverage.name}. These shops do not deliver there: ${coverage.unsupported.join(", ")}.`}
-                    </p>
-                  ) : (
-                    <p className="co-delivery-hint">
-                      Select a delivery state to see whether every shop in this order ships there.
-                    </p>
-                  )}
+                          {deliveryStates.map((loc) => (
+                            <option key={loc.key} value={loc.key}>
+                              {loc.name}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                    </div>
+                    {coverage ? (
+                      <p
+                        className={`co-coverage${coverage.allSupported ? " is-ok" : " is-warn"}`}
+                        role="status"
+                      >
+                        {coverage.allSupported
+                          ? `All shops in this order ship to ${coverage.name}.`
+                          : `Not all shops ship to ${coverage.name}. These shops do not deliver there: ${coverage.unsupported.join(", ")}.`}
+                      </p>
+                    ) : (
+                      <p className="co-delivery-hint">
+                        Select a delivery state to see whether every shop in this order ships there.
+                      </p>
+                    )}
+                  </>
+                )}
               </section>
 
-              <section className="co-items" aria-labelledby="co-items-title">
+              {/* <section className="co-items" aria-labelledby="co-items-title">
                 <div className="co-panel__head">
                   <h2 id="co-items-title">Item details ({totals.units})</h2>
                   <Link href="/cart/items">View all ›</Link>
@@ -639,11 +915,17 @@ export default function CheckoutPage() {
                     );
                   })}
                 </div>
-              </section>
+              </section> */}
             </div>
 
             <aside className="co-summary" aria-label="Order summary">
               <h2>Order summary</h2>
+              {cartError ? (
+                <p className="co-status" role="alert">{cartError}</p>
+              ) : null}
+              {items[0]?.name ? (
+                <p className="co-status">{items[0].name}</p>
+              ) : null}
               <dl>
                 <div>
                   <dt>Item(s) total:</dt>
@@ -677,9 +959,9 @@ export default function CheckoutPage() {
                 onClick={handlePayClick}
                 type="button"
                 className="co-cta"
-                disabled={items.length === 0 || totalNaira <= 0 || !selectedDelivery}
+                disabled={items.length === 0 || totalNaira <= 0 || (!isPickup && !selectedDelivery) || walletLoading}
               >
-                Submit order ({totals.units})
+                {walletLoading ? "Opening account…" : `Submit order (${totals.units})`}
               </button>
               <p className="co-summary__lock">
                 <IoLockClosed size={14} />
@@ -689,6 +971,97 @@ export default function CheckoutPage() {
           </div>
         )}
       </div>
+      {walletAccount ? (
+        <div className="co-modal" role="dialog" aria-modal="true" aria-labelledby="co-wallet-title">
+          <div className="co-modal__card">
+            <h2 id="co-wallet-title">
+              Transfer to your <span>wallet</span>
+            </h2>
+            <p className="co-modal__lead">
+              {paymentConfirmed
+                ? "Payment received. The order is confirmed."
+                : "Transfer this amount to your wallet. Payment is completed automatically once the top-up arrives."}
+            </p>
+            <div className="co-modal__sheet">
+              <div className="co-modal__row">
+                <span>Bank</span>
+                <strong>{walletAccount.bankName}</strong>
+              </div>
+              <div className="co-modal__row">
+                <span>Account name</span>
+                <strong>{walletAccount.accountName}</strong>
+              </div>
+              <div className="co-modal__row">
+                <span>Account number</span>
+                <strong className="is-accent co-modal__copy">
+                  {walletAccount.accountNumber}
+                  <button
+                    type="button"
+                    className="co-modal__copy-btn"
+                    onClick={() => {
+                      const text = String(walletAccount.accountNumber || "").replace(/\D/g, "");
+                      if (!text || !navigator.clipboard?.writeText) return;
+                      void navigator.clipboard.writeText(text).then(() => {
+                        setAccountCopied(true);
+                        window.setTimeout(() => setAccountCopied(false), 1600);
+                      });
+                    }}
+                  >
+                    {accountCopied ? "Copied" : "Copy"}
+                  </button>
+                </strong>
+              </div>
+              <div className="co-modal__row">
+                <span>Order total</span>
+                <strong>{fmt(walletAccount.amount)}</strong>
+              </div>
+              <div className="co-modal__row">
+                <span>Wallet balance</span>
+                <strong>{fmt(liveBalance)}</strong>
+              </div>
+              <div className="co-modal__row">
+                <span>Still needed</span>
+                <strong>{fmt(Math.max(0, Number(walletAccount.amount) - liveBalance))}</strong>
+              </div>
+              <hr />
+              <div className="co-modal__row co-modal__row--total">
+                <span>Amount to transfer</span>
+                <strong>{fmt(roundUpToTen(Math.max(0, Number(walletAccount.amount) - liveBalance)))}</strong>
+              </div>
+            </div>
+            <p className="co-modal__note">
+              {paymentError
+                ? paymentError
+                : "Wallet balance updates as soon as the transfer is confirmed. The order is placed automatically."}
+            </p>
+            <div className="co-modal__actions co-modal__actions--single">
+              <button
+                type="button"
+                className="co-modal__confirm"
+                onClick={() => {
+                  const text = String(walletAccount.accountNumber || "").replace(/\D/g, "");
+                  if (text && navigator.clipboard?.writeText) {
+                    void navigator.clipboard.writeText(text).then(() => {
+                      setAccountCopied(true);
+                      window.setTimeout(() => setAccountCopied(false), 1600);
+                    });
+                  }
+                }}
+              >
+                {accountCopied ? "Copied" : "Copy account number"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {placingOrder ? (
+        <div className="co-backdrop" role="status" aria-live="polite" aria-label="Processing your order">
+          <div className="co-backdrop__card">
+            <span className="site-process-loader__spinner site-process-loader__spinner--brand" />
+            <p>Processing your order</p>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

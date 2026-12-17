@@ -2,6 +2,8 @@ import type { Response } from "express";
 import type { AuthRequest } from "../../middleware/auth.js";
 import { confirmCartCheckoutAndCreateChatRoom, createUnpaidCheckoutOrders } from "../../services/buyer/checkoutConfirm.js";
 import { persistShippingAddress } from "../../utils/shippingAddress.js";
+import { checkoutBuyerId, checkoutWalletAccount, checkoutWalletBalance } from "../../services/checkoutWallet.js";
+import { CompleteCheckoutController } from "../webhooks/paystack.js";
 
 type UnpaidClientItem = {
   item_id?: unknown;
@@ -93,5 +95,48 @@ export async function PostBuyerCheckoutConfirmPaymentController(req: AuthRequest
   } catch (err) {
     console.log(err);
     res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+/** POST /buyer/checkout/wallet — returning or new buyer wallet account for a transfer. */
+export async function PostCheckoutWalletController(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const account = await checkoutWalletAccount({
+      fname: String(body.fname ?? ""),
+      lname: String(body.lname ?? ""),
+      email: String(body.email ?? ""),
+      phone: String(body.phone ?? ""),
+    });
+    res.status(200).json({ ok: true, wallet: account });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err instanceof Error ? err.message : "Could not open the wallet." });
+  }
+}
+
+/** POST /buyer/checkout/wallet/status — balance after a transfer to the checkout account. */
+export async function PostCheckoutWalletStatusController(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const balance = await checkoutWalletBalance(String(body.email ?? ""), String(body.phone ?? ""));
+    res.status(200).json({ ok: true, balanceNaira: balance });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err instanceof Error ? err.message : "Could not check the wallet." });
+  }
+}
+
+/**
+ * POST /buyer/checkout/wallet/complete
+ * Runs the same wallet debit and order creation as POST /buyer/checkout/complete.
+ */
+export async function PostCheckoutWalletCompleteController(req: AuthRequest, res: Response): Promise<void> {
+  try {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const userId = await checkoutBuyerId(String(body.email ?? ""), String(body.phone ?? ""));
+    req.user = { id: userId } as AuthRequest["user"];
+    req.body = { ...body, customer_id: String(userId) };
+    await CompleteCheckoutController(req, res);
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err instanceof Error ? err.message : "Could not complete checkout." });
   }
 }

@@ -22,7 +22,7 @@ import {
   PatchVendorOrderLineController,
   PostVendorOrderController,
 } from "../controllers/buyer/vendorOrder.js";
-import { PostBuyerCheckoutConfirmPaymentController, PostBuyerUnpaidOrderController } from "../controllers/buyer/checkout.js";
+import { PostBuyerCheckoutConfirmPaymentController, PostBuyerUnpaidOrderController, PostCheckoutWalletCompleteController, PostCheckoutWalletController, PostCheckoutWalletStatusController } from "../controllers/buyer/checkout.js";
 import { CompleteCheckoutController } from "../controllers/webhooks/paystack.js";
 import {
   PostBuyerShopReviewController,
@@ -61,6 +61,9 @@ BuyerRouter.patch("/buyer/vendor-order/:lineId", verifyToken, PatchVendorOrderLi
 BuyerRouter.delete("/buyer/vendor-order/shop/:shopId", verifyToken, ClearVendorOrderController);
 BuyerRouter.delete("/buyer/vendor-order/:lineId", verifyToken, DeleteVendorOrderLineController);
 
+BuyerRouter.post("/buyer/checkout/wallet", PostCheckoutWalletController);
+BuyerRouter.post("/buyer/checkout/wallet/status", PostCheckoutWalletStatusController);
+BuyerRouter.post("/buyer/checkout/wallet/complete", PostCheckoutWalletCompleteController);
 BuyerRouter.post("/buyer/checkout/unpaid-order", verifyToken, PostBuyerUnpaidOrderController);
 BuyerRouter.post("/buyer/checkout/confirm-payment", verifyToken, PostBuyerCheckoutConfirmPaymentController);
 BuyerRouter.post("/buyer/checkout/complete", verifyToken, CompleteCheckoutController);

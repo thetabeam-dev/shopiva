@@ -27,7 +27,18 @@ export async function ConfirmWhatsAppShippingFeeController(
     response.status(409).json({ ok: false, error: "That product is no longer available." });
     return;
   }
-  const messages = shippingCheckoutReply(product, result.request.shippingFee, result.total, getMessagingConfig().siteOrigin);
+  const messages = shippingCheckoutReply(
+    product,
+    result.request.shippingFee,
+    result.total,
+    getMessagingConfig().siteOrigin,
+    {
+      name: result.request.recipientName,
+      street: result.request.address,
+      city: result.request.city,
+      state: result.request.state,
+    },
+  );
   try {
     for (const message of messages) {
       await sendWhatsAppMessage(result.request.phone, message);
