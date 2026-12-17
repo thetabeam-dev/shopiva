@@ -35,6 +35,8 @@ export async function ConfirmWhatsAppShippingFeeController(
     {
       name: result.request.recipientName,
       street: result.request.address,
+      addressLine2: result.request.addressLine2,
+      addressLine3: result.request.addressLine3,
       city: result.request.city,
       state: result.request.state,
     },

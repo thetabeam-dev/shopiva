@@ -81,7 +81,7 @@ function validateCheckoutFields(values, pickup) {
 
   const street = String(values.street || "").trim();
   if (street.length < 5) {
-    errors.street = "Enter a complete street address.";
+    errors.street = "Enter address line 1.";
   }
 
   const city = String(values.city || "").trim();
@@ -89,14 +89,9 @@ function validateCheckoutFields(values, pickup) {
     errors.city = "Enter your city.";
   }
 
-  const zip = String(values.zip || "").trim();
-  if (zip.length < 3) {
-    errors.zip = "Enter a ZIP or postal code.";
-  }
-
-  const country = String(values.country || "").trim();
-  if (country.length < 2) {
-    errors.country = "Enter your country.";
+  const state = String(values.state || "").trim();
+  if (state.length < 2) {
+    errors.state = "Enter your state.";
   }
 
   return errors;
@@ -138,9 +133,9 @@ export default function CheckoutPage() {
   const [lname, setLname] = useState("");
   const [phone, setPhone] = useState("");
   const [street, setStreet] = useState("");
+  const [addressLine2, setAddressLine2] = useState("");
+  const [addressLine3, setAddressLine3] = useState("");
   const [city, setCity] = useState("");
-  const [zip, setZip] = useState("");
-  const [country, setCountry] = useState("Nigeria");
   const [addressState, setAddressState] = useState("");
   const addressApplied = useRef(false);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -382,17 +377,17 @@ export default function CheckoutPage() {
       row = { street: raw };
     }
     const text = (value) => String(value || "").trim();
-    const streetValue = text(row.street || row.street_address || row.address);
+    const streetValue = text(row.address_line_1 || row.street || row.street_address || row.address);
+    const line2Value = text(row.address_line_2 || row.line2);
+    const line3Value = text(row.address_line_3 || row.line3);
     const cityValue = text(row.city);
-    const zipValue = text(row.zip || row.zipcode);
-    const countryValue = text(row.country);
     const stateValue = text(row.state);
     const name = text(row.name || row.recipient_name);
     const [first = "", ...rest] = name.split(/\s+/).filter(Boolean);
     if (streetValue) setStreet((prev) => (prev.trim() ? prev : streetValue));
-    if (cityValue) setCity((prev) => (prev.trim() ? prev : cityValue));
-    if (zipValue) setZip((prev) => (prev.trim() ? prev : zipValue));
-    if (countryValue) setCountry((prev) => (prev.trim() && prev.trim() !== "Nigeria" ? prev : countryValue));
+    if (line2Value && line2Value !== "-") setAddressLine2((prev) => (prev.trim() ? prev : line2Value));
+    if (line3Value && line3Value !== "-") setAddressLine3((prev) => (prev.trim() ? prev : line3Value));
+    if (cityValue && cityValue !== "-") setCity((prev) => (prev.trim() ? prev : cityValue));
     if (first) setFname((prev) => (prev.trim() ? prev : first));
     if (rest.length) setLname((prev) => (prev.trim() ? prev : rest.join(" ")));
     if (stateValue) setAddressState(stateValue);
@@ -446,8 +441,7 @@ export default function CheckoutPage() {
       phone,
       street,
       city,
-      zip,
-      country,
+      state: addressState,
     };
     const errors = validateCheckoutFields(values, isPickup);
     if (!isPickup) {
@@ -468,8 +462,7 @@ export default function CheckoutPage() {
       "phone",
       "street",
       "city",
-      "zip",
-      "country",
+      "state",
     ];
     const firstInvalid = firstKeys.find((k) => errors[k]) || (errors.delivery ? "delivery" : "");
     if (firstInvalid) {
@@ -481,9 +474,8 @@ export default function CheckoutPage() {
         phone: "co-phone",
         street: "co-street",
         city: "co-city",
-        zip: "co-zip",
-        country: "co-country",
-        delivery: "co-delivery-state",
+        state: "co-state",
+        delivery: "co-state",
       };
       requestAnimationFrame(() => {
         document.getElementById(idMap[firstInvalid])?.focus();
@@ -570,10 +562,12 @@ export default function CheckoutPage() {
                 ? { fulfillment: "pickup", label: "Pickup at vendor", state: "", city: "", street_address: "" }
                 : {
                     fulfillment: "delivery",
-                    state: selectedDelivery?.name || "",
+                    state: addressState.trim() || selectedDelivery?.name || "",
                     city: city.trim(),
                     street_address: street.trim(),
-                    zipcode: zip.trim(),
+                    area_1: addressLine2.trim(),
+                    area_2: addressLine3.trim(),
+                    zipcode: "",
                   },
               orders: [
                 {
@@ -710,7 +704,7 @@ export default function CheckoutPage() {
 
               <section className="co-panel" aria-labelledby="co-address-title">
                 <div className="co-panel__head">
-                  <h2 id="co-address-title">{isPickup ? "Your details" : "Shipping address"}</h2>
+                  <h2 id="co-address-title">Personal details</h2>
                 </div>
                 <div className="co-name-row">
                   <Field id="co-fname" label="First name" error={fieldErrors.fname}>
@@ -776,12 +770,16 @@ export default function CheckoutPage() {
                 </div>
                 {isPickup ? null : (
                   <>
-                    <Field id="co-street" label="Street address" error={fieldErrors.street}>
+                    <div className="co-demarcation" role="separator" />
+                    <div className="co-panel__head">
+                      <h2 id="co-shipping-title">Shipping details</h2>
+                    </div>
+                    <Field id="co-street" label="Address line 1" error={fieldErrors.street}>
                       <input
                         id="co-street"
                         className={`co-input${fieldErrors.street ? " co-input--error" : ""}`}
-                        placeholder="123 Main Street"
-                        autoComplete="street-address"
+                        placeholder="12 Nnamdi Azikiwe Street"
+                        autoComplete="address-line1"
                         value={street}
                         onChange={(e) => {
                           setStreet(e.target.value);
@@ -790,12 +788,32 @@ export default function CheckoutPage() {
                         aria-invalid={Boolean(fieldErrors.street)}
                       />
                     </Field>
+                    <Field id="co-address-2" label="Address line 2">
+                      <input
+                        id="co-address-2"
+                        className="co-input"
+                        placeholder="Independence Layout"
+                        autoComplete="address-line2"
+                        value={addressLine2}
+                        onChange={(e) => setAddressLine2(e.target.value)}
+                      />
+                    </Field>
+                    <Field id="co-address-3" label="Address line 3">
+                      <input
+                        id="co-address-3"
+                        className="co-input"
+                        placeholder="Near the central market"
+                        autoComplete="address-line3"
+                        value={addressLine3}
+                        onChange={(e) => setAddressLine3(e.target.value)}
+                      />
+                    </Field>
                     <div className="co-grid-2">
                       <Field id="co-city" label="City" error={fieldErrors.city}>
                         <input
                           id="co-city"
                           className={`co-input${fieldErrors.city ? " co-input--error" : ""}`}
-                          placeholder="Lagos"
+                          placeholder="Awka"
                           value={city}
                           onChange={(e) => {
                             setCity(e.target.value);
@@ -804,60 +822,20 @@ export default function CheckoutPage() {
                           aria-invalid={Boolean(fieldErrors.city)}
                         />
                       </Field>
-                      <Field id="co-zip" label="ZIP / Postal code" error={fieldErrors.zip}>
+                      <Field id="co-state" label="State" error={fieldErrors.state || fieldErrors.delivery}>
                         <input
-                          id="co-zip"
-                          className={`co-input${fieldErrors.zip ? " co-input--error" : ""}`}
-                          placeholder="101241"
-                          value={zip}
+                          id="co-state"
+                          className={`co-input${fieldErrors.state || fieldErrors.delivery ? " co-input--error" : ""}`}
+                          placeholder="Anambra"
+                          autoComplete="address-level1"
+                          value={addressState}
                           onChange={(e) => {
-                            setZip(e.target.value);
-                            clearFieldError("zip");
-                          }}
-                          aria-invalid={Boolean(fieldErrors.zip)}
-                        />
-                      </Field>
-                    </div>
-                    <div className="co-grid-2">
-                      <Field id="co-country" label="Country" error={fieldErrors.country}>
-                        <input
-                          id="co-country"
-                          className={`co-input${fieldErrors.country ? " co-input--error" : ""}`}
-                          placeholder="Nigeria"
-                          autoComplete="country-name"
-                          value={country}
-                          onChange={(e) => {
-                            setCountry(e.target.value);
-                            clearFieldError("country");
-                          }}
-                          aria-invalid={Boolean(fieldErrors.country)}
-                        />
-                      </Field>
-                      <Field id="co-delivery-state" label="Delivery state" error={fieldErrors.delivery}>
-                        <select
-                          id="co-delivery-state"
-                          className={`co-input${fieldErrors.delivery ? " co-input--error" : ""}`}
-                          value={selectedDeliveryKey}
-                          disabled={deliveryLoading || deliveryStates.length === 0}
-                          onChange={(e) => {
-                            setSelectedDeliveryKey(e.target.value);
+                            setAddressState(e.target.value);
+                            clearFieldError("state");
                             clearFieldError("delivery");
                           }}
-                          aria-invalid={Boolean(fieldErrors.delivery)}
-                        >
-                          <option value="">
-                            {deliveryLoading
-                              ? "Loading states…"
-                              : deliveryStates.length
-                                ? "Select a state"
-                                : "No delivery states available"}
-                          </option>
-                          {deliveryStates.map((loc) => (
-                            <option key={loc.key} value={loc.key}>
-                              {loc.name}
-                            </option>
-                          ))}
-                        </select>
+                          aria-invalid={Boolean(fieldErrors.state || fieldErrors.delivery)}
+                        />
                       </Field>
                     </div>
                     {coverage ? (
@@ -871,7 +849,7 @@ export default function CheckoutPage() {
                       </p>
                     ) : (
                       <p className="co-delivery-hint">
-                        Select a delivery state to see whether every shop in this order ships there.
+                        Enter the state so we can confirm the shops in this order deliver there.
                       </p>
                     )}
                   </>

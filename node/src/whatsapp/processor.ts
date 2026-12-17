@@ -127,6 +127,8 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
       const checkout = shippingCheckoutReply(priced, saved.request.shippingFee ?? fee, saved.total, deps.origin, {
         name: pendingFee.recipientName,
         street: pendingFee.address,
+        addressLine2: pendingFee.addressLine2,
+        addressLine3: pendingFee.addressLine3,
         city: pendingFee.city,
         state: pendingFee.state,
       });

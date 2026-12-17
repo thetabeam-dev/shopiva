@@ -227,7 +227,14 @@ export function shippingCheckoutReply(
   shippingFee: number,
   total: number | null,
   origin: string,
-  address?: { name?: string; street?: string; city?: string; state?: string; zip?: string; country?: string },
+  address?: {
+    name?: string;
+    street?: string;
+    addressLine2?: string;
+    addressLine3?: string;
+    city?: string;
+    state?: string;
+  },
 ): OutboundMessage[] {
   const price = product.price == null ? "Price on site" : formatMoney(product.currency, product.price);
   const fee = formatMoney(product.currency, shippingFee);
@@ -235,11 +242,11 @@ export function shippingCheckoutReply(
   const addressParam = address
     ? `&address=${encodeURIComponent(JSON.stringify({
         name: address.name || "",
-        street: address.street || "",
+        address_line_1: address.street || "",
+        address_line_2: address.addressLine2 || "",
+        address_line_3: address.addressLine3 || "",
         city: address.city || "",
         state: address.state || "",
-        zip: address.zip || "",
-        country: address.country || "Nigeria",
       }))}`
     : "";
   return [checkoutButton(
