@@ -274,6 +274,13 @@ async function deliver(to: string, messages: OutboundMessage[], deps: MessagingD
       await deps.recordSent({ id, to, type: message.kind, body });
       sent += 1;
     } catch (error) {
+      if (message.kind === "image") {
+        console.error(JSON.stringify({
+          event: "whatsapp.reply_failed",
+          error: error instanceof Error ? error.message : "send failed",
+        }));
+        continue;
+      }
       if (sent === 0) throw error;
       console.error(JSON.stringify({
         event: "whatsapp.reply_failed",
@@ -323,10 +330,19 @@ export async function processWhatsAppWebhook(
         messageId: message.id,
         error: detail,
       }));
+      let body = "I couldn't open the shop just now. Reply /shop again in a moment.";
+      if (message.content.kind === "flow") {
+        const submission = parseFlowSubmission(message.content.responseJson);
+        const productId = flowField(submission.values, "product_id");
+        if (productId) {
+          const choice = deliveryChoice(submission.values) === "pickup" ? "pickup" : "shipping";
+          body = `Continue checkout: ${deps.origin}/checkouts?choice=${choice}&product=${encodeURIComponent(productId)}`;
+        }
+      }
       try {
         await deliver(message.from, [{
           kind: "text",
-          body: "I couldn't open the shop just now. Reply /shop again in a moment.",
+          body,
         }], deps);
       } catch (fallbackError) {
         console.error(JSON.stringify({

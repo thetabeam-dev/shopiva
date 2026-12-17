@@ -31,7 +31,7 @@ const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 function payloadFor(to: string, message: OutboundMessage): Record<string, unknown> {
   const base = { messaging_product: "whatsapp", recipient_type: "individual", to };
   if (message.kind === "text") {
-    return { ...base, type: "text", text: { preview_url: true, body: message.body } };
+    return { ...base, type: "text", text: { preview_url: false, body: message.body } };
   }
   if (message.kind === "image") {
     return {
