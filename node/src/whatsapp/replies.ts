@@ -251,7 +251,7 @@ export function shippingCheckoutReply(
     : "";
   return [checkoutButton(
     `${product.name}\nProduct: ${price}\nShipping: ${fee}\nTotal: ${payable}`,
-    `${origin}/checkouts?choice=shipping&product=${product.id}${addressParam}`,
+    `${origin}/checkouts?choice=shipping&product=${product.id}&fee=${encodeURIComponent(String(shippingFee))}${addressParam}`,
   )];
 }
 

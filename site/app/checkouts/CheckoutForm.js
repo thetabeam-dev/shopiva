@@ -18,6 +18,7 @@ import {
   normalizeShopDelivery,
   parseShopId,
 } from "@/lib/vendorDelivery";
+import { citiesForState, matchCity, matchNgState, ngStates } from "@/lib/ngZones";
 import Image from "next/image";
 
 const AUTH_URL = "/api/user/authorization";
@@ -81,17 +82,17 @@ function validateCheckoutFields(values, pickup) {
 
   const street = String(values.street || "").trim();
   if (street.length < 5) {
-    errors.street = "Enter address line 1.";
+    errors.street = "Enter a complete street address.";
   }
-
-  const city = String(values.city || "").trim();
-  if (city.length < 2) {
-    errors.city = "Enter your city.";
+  const area1 = String(values.area1 || "").trim();
+  if (!area1) {
+    errors.area1 = "Area 1 is required.";
   }
-
-  const state = String(values.state || "").trim();
-  if (state.length < 2) {
-    errors.state = "Enter your state.";
+  if (!values.matchedState) {
+    errors.state = "Select a state.";
+  }
+  if (!values.matchedCity) {
+    errors.city = "Select a city.";
   }
 
   return errors;
@@ -118,6 +119,8 @@ export default function CheckoutPage() {
   const searchParams = useSearchParams();
   const isPickup = searchParams.get("choice") === "pickup";
   const guestCheckout = isPickup || searchParams.get("choice") === "shipping";
+  const quotedFee = Number(searchParams.get("fee"));
+  const vendorShippingFee = !isPickup && Number.isFinite(quotedFee) && quotedFee >= 0 ? quotedFee : null;
   const checkoutProductId = Number(searchParams.get("product"));
   const hasCheckoutProduct = Number.isFinite(checkoutProductId) && checkoutProductId > 0;
   const [items, setItems] = useState([]);
@@ -133,9 +136,10 @@ export default function CheckoutPage() {
   const [lname, setLname] = useState("");
   const [phone, setPhone] = useState("");
   const [street, setStreet] = useState("");
-  const [addressLine2, setAddressLine2] = useState("");
-  const [addressLine3, setAddressLine3] = useState("");
+  const [area1, setArea1] = useState("");
+  const [area2, setArea2] = useState("");
   const [city, setCity] = useState("");
+  const [zip, setZip] = useState("");
   const [addressState, setAddressState] = useState("");
   const addressApplied = useRef(false);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -184,9 +188,11 @@ export default function CheckoutPage() {
   const selectedDelivery = coverage?.allSupported ? coverage.location : null;
   const shipping = isPickup
     ? 0
-    : selectedDelivery
-      ? Number(estimateLocationShipping(selectedDelivery, items) ?? selectedDelivery.checkoutFee) || 0
-      : 0;
+    : vendorShippingFee != null
+      ? vendorShippingFee
+      : selectedDelivery
+        ? Number(estimateLocationShipping(selectedDelivery, items) ?? selectedDelivery.checkoutFee) || 0
+        : 0;
 
   const totals = useMemo(() => {
     return items.reduce(
@@ -378,19 +384,21 @@ export default function CheckoutPage() {
     }
     const text = (value) => String(value || "").trim();
     const streetValue = text(row.address_line_1 || row.street || row.street_address || row.address);
-    const line2Value = text(row.address_line_2 || row.line2);
-    const line3Value = text(row.address_line_3 || row.line3);
-    const cityValue = text(row.city);
-    const stateValue = text(row.state);
+    const line2Value = text(row.address_line_2 || row.area_1 || row.area1 || row.line2);
+    const line3Value = text(row.address_line_3 || row.area_2 || row.area2 || row.line3);
+    const stateValue = matchNgState(row.state);
+    const cityValue = stateValue ? matchCity(stateValue, row.city) : "";
+    const zipValue = text(row.zip || row.zipcode);
     const name = text(row.name || row.recipient_name);
     const [first = "", ...rest] = name.split(/\s+/).filter(Boolean);
     if (streetValue) setStreet((prev) => (prev.trim() ? prev : streetValue));
-    if (line2Value && line2Value !== "-") setAddressLine2((prev) => (prev.trim() ? prev : line2Value));
-    if (line3Value && line3Value !== "-") setAddressLine3((prev) => (prev.trim() ? prev : line3Value));
-    if (cityValue && cityValue !== "-") setCity((prev) => (prev.trim() ? prev : cityValue));
+    if (line2Value && line2Value !== "-") setArea1((prev) => (prev.trim() ? prev : line2Value));
+    if (line3Value && line3Value !== "-") setArea2((prev) => (prev.trim() ? prev : line3Value));
+    if (zipValue) setZip((prev) => (prev.trim() ? prev : zipValue));
+    if (stateValue) setAddressState((prev) => (prev.trim() ? prev : stateValue));
+    if (cityValue) setCity((prev) => (prev.trim() ? prev : cityValue));
     if (first) setFname((prev) => (prev.trim() ? prev : first));
     if (rest.length) setLname((prev) => (prev.trim() ? prev : rest.join(" ")));
-    if (stateValue) setAddressState(stateValue);
   }, [isPickup, searchParams]);
 
   useEffect(() => {
@@ -440,11 +448,13 @@ export default function CheckoutPage() {
       checkoutEmail,
       phone,
       street,
+      area1,
       city,
-      state: addressState,
+      matchedState: matchNgState(addressState),
+      matchedCity: matchCity(matchNgState(addressState), city),
     };
     const errors = validateCheckoutFields(values, isPickup);
-    if (!isPickup) {
+    if (!isPickup && vendorShippingFee == null) {
       if (!selectedDeliveryKey) {
         errors.delivery = "Select a delivery state.";
       } else if (coverage && !coverage.allSupported) {
@@ -461,8 +471,9 @@ export default function CheckoutPage() {
       "checkoutEmail",
       "phone",
       "street",
-      "city",
+      "area1",
       "state",
+      "city",
     ];
     const firstInvalid = firstKeys.find((k) => errors[k]) || (errors.delivery ? "delivery" : "");
     if (firstInvalid) {
@@ -473,6 +484,7 @@ export default function CheckoutPage() {
         checkoutEmail: "co-email",
         phone: "co-phone",
         street: "co-street",
+        area1: "co-area-1",
         city: "co-city",
         state: "co-state",
         delivery: "co-state",
@@ -562,19 +574,19 @@ export default function CheckoutPage() {
                 ? { fulfillment: "pickup", label: "Pickup at vendor", state: "", city: "", street_address: "" }
                 : {
                     fulfillment: "delivery",
-                    state: addressState.trim() || selectedDelivery?.name || "",
+                    state: matchNgState(addressState) || addressState.trim(),
                     city: city.trim(),
                     street_address: street.trim(),
-                    area_1: addressLine2.trim(),
-                    area_2: addressLine3.trim(),
-                    zipcode: "",
+                    area_1: area1.trim(),
+                    area_2: area2.trim(),
+                    zipcode: zip.trim(),
                   },
               orders: [
                 {
                   shop_id: String(walletAccount.shopId || ""),
                   shipping_fee: isPickup ? 0 : Number(walletAccount.shipping) || 0,
-                  shipping_fee_fixed: isPickup,
-                  shipping_method: isPickup ? "pickup" : `vendor_delivery:${selectedDelivery?.name || ""}`,
+                  shipping_fee_fixed: isPickup || vendorShippingFee != null,
+                  shipping_method: isPickup ? "pickup" : `vendor_delivery:${addressState.trim() || selectedDelivery?.name || ""}`,
                   subtotal: unitPrice * qty,
                   items: [
                     {
@@ -646,13 +658,17 @@ export default function CheckoutPage() {
 
   const shippingLabel = isPickup
     ? "Pickup"
-    : !selectedDeliveryKey
-      ? "Select state"
-      : coverage && !coverage.allSupported
-        ? "Unavailable"
-        : shipping === 0
-          ? "FREE"
-          : fmt(shipping);
+    : vendorShippingFee != null
+      ? shipping === 0
+        ? "FREE"
+        : fmt(shipping)
+      : !selectedDeliveryKey
+        ? "Select state"
+        : coverage && !coverage.allSupported
+          ? "Unavailable"
+          : shipping === 0
+            ? "FREE"
+            : fmt(shipping);
 
   return (
     <div className="co-shell">
@@ -772,13 +788,13 @@ export default function CheckoutPage() {
                   <>
                     <div className="co-demarcation" role="separator" />
                     <div className="co-panel__head">
-                      <h2 id="co-shipping-title">Shipping details</h2>
+                      <h2 id="co-shipping-title">Shipping address</h2>
                     </div>
-                    <Field id="co-street" label="Address line 1" error={fieldErrors.street}>
+                    <Field id="co-street" label="Street address" error={fieldErrors.street}>
                       <input
                         id="co-street"
                         className={`co-input${fieldErrors.street ? " co-input--error" : ""}`}
-                        placeholder="12 Nnamdi Azikiwe Street"
+                        placeholder="123 Main Street"
                         autoComplete="address-line1"
                         value={street}
                         onChange={(e) => {
@@ -788,57 +804,78 @@ export default function CheckoutPage() {
                         aria-invalid={Boolean(fieldErrors.street)}
                       />
                     </Field>
-                    <Field id="co-address-2" label="Address line 2">
+                    <Field id="co-area-1" label="Area 1 (e.g: Junction/Landmark)" error={fieldErrors.area1}>
                       <input
-                        id="co-address-2"
-                        className="co-input"
-                        placeholder="Independence Layout"
-                        autoComplete="address-line2"
-                        value={addressLine2}
-                        onChange={(e) => setAddressLine2(e.target.value)}
+                        id="co-area-1"
+                        className={`co-input${fieldErrors.area1 ? " co-input--error" : ""}`}
+                        placeholder="Estate, landmark, or nearest bus stop"
+                        value={area1}
+                        onChange={(e) => {
+                          setArea1(e.target.value);
+                          clearFieldError("area1");
+                        }}
+                        aria-invalid={Boolean(fieldErrors.area1)}
                       />
                     </Field>
-                    <Field id="co-address-3" label="Address line 3">
+                    <Field id="co-area-2" label="Area 2 (optional)">
                       <input
-                        id="co-address-3"
+                        id="co-area-2"
                         className="co-input"
-                        placeholder="Near the central market"
-                        autoComplete="address-line3"
-                        value={addressLine3}
-                        onChange={(e) => setAddressLine3(e.target.value)}
+                        placeholder="Extra landmark or direction"
+                        value={area2}
+                        onChange={(e) => setArea2(e.target.value)}
                       />
                     </Field>
-                    <div className="co-grid-2">
-                      <Field id="co-city" label="City" error={fieldErrors.city}>
-                        <input
-                          id="co-city"
-                          className={`co-input${fieldErrors.city ? " co-input--error" : ""}`}
-                          placeholder="Awka"
-                          value={city}
-                          onChange={(e) => {
-                            setCity(e.target.value);
-                            clearFieldError("city");
-                          }}
-                          aria-invalid={Boolean(fieldErrors.city)}
-                        />
-                      </Field>
-                      <Field id="co-state" label="State" error={fieldErrors.state || fieldErrors.delivery}>
-                        <input
-                          id="co-state"
-                          className={`co-input${fieldErrors.state || fieldErrors.delivery ? " co-input--error" : ""}`}
-                          placeholder="Anambra"
-                          autoComplete="address-level1"
-                          value={addressState}
-                          onChange={(e) => {
-                            setAddressState(e.target.value);
-                            clearFieldError("state");
-                            clearFieldError("delivery");
-                          }}
-                          aria-invalid={Boolean(fieldErrors.state || fieldErrors.delivery)}
-                        />
-                      </Field>
-                    </div>
-                    {coverage ? (
+                    <Field id="co-state" label="State" error={fieldErrors.state || fieldErrors.delivery}>
+                      <select
+                        id="co-state"
+                        className={`co-input${fieldErrors.state || fieldErrors.delivery ? " co-input--error" : ""}`}
+                        value={matchNgState(addressState)}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setAddressState(next);
+                          setCity((current) => (matchCity(next, current) ? current : ""));
+                          clearFieldError("state");
+                          clearFieldError("delivery");
+                        }}
+                        aria-invalid={Boolean(fieldErrors.state || fieldErrors.delivery)}
+                      >
+                        <option value="">Select a state</option>
+                        {ngStates.map((name) => (
+                          <option key={name} value={name}>{name}</option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field id="co-city" label="City" error={fieldErrors.city}>
+                      <select
+                        id="co-city"
+                        className={`co-input${fieldErrors.city ? " co-input--error" : ""}`}
+                        value={matchCity(matchNgState(addressState), city)}
+                        disabled={!matchNgState(addressState)}
+                        onChange={(e) => {
+                          setCity(e.target.value);
+                          clearFieldError("city");
+                        }}
+                        aria-invalid={Boolean(fieldErrors.city)}
+                      >
+                        <option value="">
+                          {matchNgState(addressState) ? "Select a city" : "Select a state first"}
+                        </option>
+                        {citiesForState(matchNgState(addressState)).map((name) => (
+                          <option key={name} value={name}>{name}</option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field id="co-zip" label="ZIP / Postal code (optional)">
+                      <input
+                        id="co-zip"
+                        className="co-input"
+                        placeholder="101241"
+                        value={zip}
+                        onChange={(e) => setZip(e.target.value)}
+                      />
+                    </Field>
+                    {vendorShippingFee != null ? null : coverage ? (
                       <p
                         className={`co-coverage${coverage.allSupported ? " is-ok" : " is-warn"}`}
                         role="status"
@@ -938,7 +975,7 @@ export default function CheckoutPage() {
                 onClick={handlePayClick}
                 type="button"
                 className="co-cta"
-                disabled={items.length === 0 || totalNaira <= 0 || (!isPickup && !selectedDelivery) || walletLoading}
+                disabled={items.length === 0 || totalNaira <= 0 || (!isPickup && vendorShippingFee == null && !selectedDelivery) || walletLoading}
               >
                 {walletLoading ? "Opening account…" : `Submit order (${totals.units})`}
               </button>
