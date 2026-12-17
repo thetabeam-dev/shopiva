@@ -135,8 +135,23 @@ export async function WhatsAppFlowDataController(request: Request, response: Res
   try {
     const decrypted = decryptFlowRequest(request.body as EncryptedFlowRequest);
     const body = (decrypted.decryptedBody ?? {}) as FlowExchangeBody;
+    const data = body.data ?? {};
+    console.info(JSON.stringify({
+      event: "whatsapp.flow_request",
+      action: body.action ?? null,
+      payloadAction: typeof data.action === "string" ? data.action : null,
+      shoppingOption: typeof data.shopping_option === "string" ? data.shopping_option : body.shopping_option ?? null,
+    }));
+    const flowResponse = await handleFlowDataExchange(body);
+    console.info(JSON.stringify({
+      event: "whatsapp.flow_response",
+      screen: flowResponse.screen ?? null,
+      dataKeys: flowResponse.data && typeof flowResponse.data === "object"
+        ? Object.keys(flowResponse.data as Record<string, unknown>)
+        : [],
+    }));
     const encrypted = encryptFlowResponse(
-      await handleFlowDataExchange(body),
+      flowResponse,
       decrypted.aesKey,
       decrypted.initialVector,
     );
