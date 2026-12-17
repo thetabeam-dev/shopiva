@@ -187,7 +187,9 @@ test("shipping waits for the product vendor to set the fee", async () => {
         product_id: "16",
         delivery_method: "Ship to My Location",
         recipient_name: "Ada",
-        address: "12 Market Road",
+        address_line_1: "12 Market Road",
+        address_line_2: "Suite 4",
+        address_line_3: "Near the market",
         state: "Lagos",
         city: "Ikeja",
       }),
@@ -197,6 +199,9 @@ test("shipping waits for the product vendor to set the fee", async () => {
   assert.equal(sent[0].kind, "text");
   assert.equal(notified[1].vendorId, "9");
   assert.equal(notified[1].city, "Ikeja");
+  assert.equal(notified[1].address, "12 Market Road");
+  assert.equal(notified[1].addressLine2, "Suite 4");
+  assert.equal(notified[1].addressLine3, "Near the market");
   assert.equal(confirmShippingFee(complete.token, "8", 500).ok, false);
   const priced = confirmShippingFee(complete.token, "9", 500);
   assert.equal(priced.ok, true);

@@ -151,7 +151,11 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
         return pickupCheckoutReply(product, shop.location, deps.origin);
       }
       const recipientName = flowField(submission.values, "recipient_name");
-      const address = flowField(submission.values, "address") || flowField(submission.values, "street_address");
+      const address = flowField(submission.values, "address_line_1")
+        || flowField(submission.values, "address")
+        || flowField(submission.values, "street_address");
+      const addressLine2 = flowField(submission.values, "address_line_2");
+      const addressLine3 = flowField(submission.values, "address_line_3");
       const state = flowField(submission.values, "state");
       const city = flowField(submission.values, "city") || flowField(submission.values, "area");
       if (choice !== "ship") {
@@ -170,6 +174,8 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
         currency: product.currency,
         recipientName,
         address,
+        addressLine2,
+        addressLine3,
         city,
         state,
         instructions: flowField(submission.values, "instructions"),

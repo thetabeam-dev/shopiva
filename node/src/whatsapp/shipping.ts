@@ -22,6 +22,8 @@ export type ShippingRequest = {
   currency: string;
   recipientName: string;
   address: string;
+  addressLine2: string;
+  addressLine3: string;
   city: string;
   state: string;
   instructions: string;
@@ -94,6 +96,19 @@ export async function vendorWhatsAppPhone(vendorId: string): Promise<string | nu
   return subscriber ? `234${subscriber}` : null;
 }
 
+async function flowProductImage(url: string): Promise<string> {
+  if (!url.startsWith("https://")) return "";
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return "";
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length === 0 || bytes.length > 200_000) return url;
+    return bytes.toString("base64");
+  } catch {
+    return url;
+  }
+}
+
 export async function notifyVendorOfShipping(request: ShippingRequest): Promise<void> {
   const vendorId = Number(request.vendorId);
   const productId = Number(request.productId);
@@ -115,10 +130,12 @@ export async function notifyVendorOfShipping(request: ShippingRequest): Promise<
     sessionId: request.sessionId,
     productId: request.productId,
     productName: request.productName || "Product",
-    productImage: request.productImage || "",
+    productImage: await flowProductImage(request.productImage || ""),
     quantity: request.quantityLabel || "1",
     unitPrice: request.productPrice == null ? "0" : String(request.productPrice),
     address: request.address,
+    addressLine2: request.addressLine2,
+    addressLine3: request.addressLine3,
     city: request.city,
     state: request.state,
   }));

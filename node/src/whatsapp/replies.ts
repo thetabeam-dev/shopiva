@@ -168,13 +168,16 @@ export function vendorShippingFeeFlow(details: {
   quantity: string;
   unitPrice: string;
   address: string;
+  addressLine2: string;
+  addressLine3: string;
   city: string;
   state: string;
 }): OutboundMessage {
   const flowId = process.env.WHATSAPP_VENDOR_FEE_FLOW_ID?.trim() || "1518949286811934";
   const screen = process.env.WHATSAPP_VENDOR_FEE_FLOW_SCREEN?.trim() || "SHIPPING_FEE";
   const text = (value: string, fallback: string) => value.trim() || fallback;
-  const price = `NGN ${text(details.unitPrice, "0")}`;
+  const price = text(details.unitPrice, "0");
+  const blankImage = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
   return {
     kind: "flow",
     body: "A buyer wants to purchase your product and have it delivered to their location. Please enter the shipping fee for this order.",
@@ -186,16 +189,13 @@ export function vendorShippingFeeFlow(details: {
     data: {
       order_id: details.sessionId,
       product_name: text(details.productName, "Product"),
-      product_image: details.productImage.startsWith("https://")
-        ? details.productImage
-        : "https://www.deedyte.com/favicon.ico",
-      variant: "Standard",
+      product_image: details.productImage.trim() || blankImage,
       quantity: text(details.quantity, "1"),
       unit_price: price,
       subtotal: price,
       address_line_1: text(details.address, "Address not provided"),
-      address_line_2: "-",
-      address_line_3: "-",
+      address_line_2: text(details.addressLine2, "-"),
+      address_line_3: text(details.addressLine3, "-"),
       city: text(details.city, "-"),
       state: text(details.state, "-"),
     },
