@@ -19,7 +19,7 @@ function pick(env: NodeJS.ProcessEnv, ...names: string[]): string {
 export function getMessagingConfig(env: NodeJS.ProcessEnv = process.env): WhatsAppMessagingConfig {
   const apiVersion = pick(env, "META_GRAPH_API_VERSION", "WHATSAPP_API_VERSION") || "v23.0";
   return {
-    accessToken: pick(env, "META_ACCESS_TOKEN", "WHATSAPP_ACCESS_TOKEN"),
+    accessToken: pick(env, "META_ACCESS_TOKEN", "WHATSAPP_ACCESS_TOKEN", "META_APP_TOKEN"),
     phoneNumberId: pick(env, "META_PHONE_NUMBER_ID", "WHATSAPP_PHONE_NUMBER_ID"),
     wabaId: pick(env, "META_WABA_ID"),
     appSecret: pick(env, "META_APP_SECRET", "WHATSAPP_APP_SECRET"),

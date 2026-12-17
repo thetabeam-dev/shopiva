@@ -155,6 +155,11 @@ export async function linkCustomer(whatsappFrom: string): Promise<LinkedCustomer
   return { id };
 }
 
+function deliveryDate(value: string | null): string | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  return value;
+}
+
 export async function listCustomerOrders(customerId: string, orderId?: string): Promise<OrderHit[]> {
   const pool = await db();
   const params: Array<string> = [customerId];
@@ -169,12 +174,13 @@ export async function listCustomerOrders(customerId: string, orderId?: string): 
     payment_status: string;
     shipping_method: string | null;
     tracking_number: string | null;
-    estimated_delivery_date: Date | null;
+    estimated_delivery_date: string | null;
     total_paid: string;
     currency: string;
   }>(
     `SELECT id, fulfillment_status, payment_status, shipping_method, tracking_number,
-            estimated_delivery_date, total_paid, currency
+            to_char(estimated_delivery_date, 'YYYY-MM-DD') AS estimated_delivery_date,
+            total_paid, currency
      FROM orders
      WHERE customer_id = $1${orderFilter}
      ORDER BY created_at DESC
@@ -187,9 +193,7 @@ export async function listCustomerOrders(customerId: string, orderId?: string): 
     paymentStatus: row.payment_status,
     shippingMethod: row.shipping_method,
     trackingNumber: row.tracking_number,
-    estimatedDelivery: row.estimated_delivery_date
-      ? new Date(row.estimated_delivery_date).toISOString().slice(0, 10)
-      : null,
+    estimatedDelivery: deliveryDate(row.estimated_delivery_date),
     total: Number(row.total_paid),
     currency: row.currency || "NGN",
   }));
