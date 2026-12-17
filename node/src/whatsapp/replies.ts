@@ -45,6 +45,12 @@ export function shopFlow(): OutboundMessage[] {
   }];
 }
 
+function formatMoney(currency: string, amount: number): string {
+  const formatted = amount.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const symbol = currency.trim().toUpperCase() === "NGN" ? "₦" : currency;
+  return `${symbol}${formatted}`;
+}
+
 export type ProductHit = {
   id: number;
   name: string;
@@ -79,17 +85,17 @@ export function productReplies(products: ProductHit[], origin: string): Outbound
       id: `product:${product.id}`,
       title: product.name,
       description: [
-        product.price == null ? "Price on site" : `${product.currency} ${product.price}`,
+        product.price == null ? "Price on site" : formatMoney(product.currency, product.price),
         product.quantity > 0 ? "In stock" : "Check availability",
       ].join(" · "),
     })),
   });
-  messages.push({
-    kind: "text",
-    body: products
-      .map((product) => `${product.name}: ${origin}${product.path}`)
-      .join("\n"),
-  });
+  // messages.push({
+  //   kind: "text",
+  //   body: products
+  //     .map((product) => `${product.name}: ${origin}${product.path}`)
+  //     .join("\n"),
+  // });
   return messages;
 }
 
@@ -114,7 +120,7 @@ export function productCarousel(products: ProductHit[], origin: string): Outboun
     .filter((product) => product.thumbnail_url?.startsWith("https://"))
     .slice(0, 10)
     .map((product) => {
-      const price = product.price == null ? "See price on site" : `${product.currency} ${product.price}`;
+      const price = product.price == null ? "See price on site" : formatMoney(product.currency, product.price);
       return {
         body: `${product.name}\n${price}`.slice(0, 160),
         imageUrl: product.thumbnail_url as string,
@@ -131,7 +137,7 @@ export function productCarousel(products: ProductHit[], origin: string): Outboun
 }
 
 export function productDetailReply(product: ProductHit, origin: string): OutboundMessage[] {
-  const price = product.price == null ? "See price on the product page" : `${product.currency} ${product.price}`;
+  const price = product.price == null ? "See price on the product page" : formatMoney(product.currency, product.price);
   const stock = product.quantity > 0 ? `${product.quantity} available` : "Check availability on the product page";
   const text = `${product.name}\n${price}\n${stock}\n${origin}${product.path}`;
   if (product.thumbnail_url?.startsWith("https://")) {
