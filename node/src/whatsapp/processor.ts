@@ -1,7 +1,7 @@
 import type { OutboundMessage } from "./client.js";
 import { sendWhatsAppMessage } from "./client.js";
 import { getMessagingConfig } from "./config.js";
-import { discoverProducts } from "../search/discover.js";
+import { discoverProducts, searchByCategorySelection } from "../search/discover.js";
 import { looksLikeRefinement } from "../search/interpret.js";
 import {
   claimInboundMessage,
@@ -94,6 +94,15 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
       messageId: message.id,
       flowToken: submission.flowToken,
     }));
+    const categoryId = typeof submission.values.category_id === "string" ? submission.values.category_id : "";
+    const subcategoryKey = typeof submission.values.subcategory_id === "string" ? submission.values.subcategory_id : "";
+    if (categoryId && subcategoryKey) {
+      const selected = await searchByCategorySelection(categoryId, subcategoryKey);
+      if (selected.length === 0) {
+        return [{ kind: "text", body: "No products are available for that product type yet." }];
+      }
+      return productCarousel(selected, deps.origin) ?? productReplies(selected, deps.origin);
+    }
     const query = flowSearchQuery(submission.values);
     if (!query) return flowReceivedReply(submission.flowToken);
     const products = deps.discover

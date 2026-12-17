@@ -30,14 +30,16 @@ export function loadWhatsAppPublicKey(): KeyObject {
 }
 
 export function loadWhatsAppPrivateKey(): KeyObject {
-  const passphrase = process.env.WHATSAPP_PRIVATE_KEY_PASSPHRASE;
+  const passphrase =
+    process.env.WHATSAPP_FLOW_PASSPHRASE?.trim() ||
+    process.env.WHATSAPP_PRIVATE_KEY_PASSPHRASE?.trim();
   if (!passphrase) {
     throw new Error(
-      "Set WHATSAPP_PRIVATE_KEY_PASSPHRASE to unlock the WhatsApp private key.",
+      "Set WHATSAPP_FLOW_PASSPHRASE to unlock the WhatsApp private key.",
     );
   }
   return createPrivateKey({
-    key: readWhatsAppPrivateKeyPem(),
+    key: pemFromEnv("WHATSAPP_FLOW_PRIVATE_KEY") ?? readWhatsAppPrivateKeyPem(),
     format: "pem",
     passphrase,
   });

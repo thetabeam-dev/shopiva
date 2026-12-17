@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { db } from "../config/database.js";
 import type { ProductHit } from "../whatsapp/replies.js";
+import { subcategoryTitle, subcategoriesForCategory } from "../whatsapp/flowCatalog.js";
 import { interpretQuery, type ParsedQuery, type SearchContext } from "./interpret.js";
 
 const SESSION_MS = 6 * 60 * 60 * 1000;
@@ -305,6 +306,33 @@ export async function discoverProducts(from: string, text: string): Promise<Prod
     }));
   }
   return products;
+}
+
+export async function searchByCategorySelection(categoryId: string, subcategoryKey: string): Promise<ProductHit[]> {
+  const category = await subcategoriesForCategory(categoryId);
+  const title = category ? subcategoryTitle(category.subcategories, subcategoryKey) : null;
+  if (!category || !title) return [];
+  const pool = await db();
+  const { rows } = await pool.query<ProductRow>(
+    `SELECT p.id, p.name, p.thumbnail_url,
+            MIN(i.price) AS price,
+            COALESCE(MAX(i.currency), 'NGN') AS currency,
+            COALESCE(SUM(i.quantity), 0) AS quantity,
+            0 AS score
+     FROM products p
+     INNER JOIN shops s ON s.id = p.shop_id AND s.status IN ('active', 'pending_approval')
+     LEFT JOIN inventory i ON i.product_id = p.id
+     WHERE p.is_published = true
+       AND p.status = 'active'
+       AND LOWER(BTRIM(p.category)) = LOWER($1)
+       AND LOWER(BTRIM(p.subcategory)) = LOWER($2)
+     GROUP BY p.id
+     HAVING COALESCE(SUM(i.quantity), 0) > 0 OR BOOL_OR(i.allow_backorder)
+     ORDER BY p.is_featured DESC
+     LIMIT 10`,
+    [category.categoryName, title],
+  );
+  return rows.map(hit);
 }
 
 export async function backfillProductEmbeddings(limit = 200): Promise<number> {

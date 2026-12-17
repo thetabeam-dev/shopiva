@@ -105,7 +105,7 @@ app.use(
 app.use(morgan("dev"));
 /** Disputes may include several image data URLs (up to ~5MB each client-side). */
 app.use(json({ limit: "22mb" }));
-app.post("/webhook/whatsapp/flow", WhatsAppFlowDataController);
+app.post(["/webhook/whatsapp/flow", "/api/whatsapp/flows/data-exchange"], WhatsAppFlowDataController);
 app.use(express.urlencoded({ extended: true, limit: "22mb" }));
 app.use(passport.initialize());
 

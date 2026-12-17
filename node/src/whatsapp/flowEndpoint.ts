@@ -1,43 +1,104 @@
 import type { Request, Response } from "express";
+import {
+  listFlowCategories,
+  subcategoriesForCategory,
+  subcategoryTitle,
+  type FlowOption,
+} from "./flowCatalog.js";
 import { decryptFlowRequest, encryptFlowResponse, type EncryptedFlowRequest } from "./flows.js";
 
-type FlowAction = {
+export type FlowExchangeBody = {
   action?: string;
   screen?: string;
   flow_token?: string;
   data?: Record<string, unknown>;
 };
 
-/**
- * Meta calls this endpoint during Flow data exchange. It is not the messages webhook.
- * Buyer delivery, address, and vendor shipping-fee screens should be handled here
- * once each Flow's screen names are confirmed in Meta.
- */
-export function handleFlowDataExchange(body: FlowAction): Record<string, unknown> {
-  if (body.action === "ping") return { data: { status: "active" } };
-  console.info(JSON.stringify({
-    event: "whatsapp.flow_exchange",
-    action: body.action ?? "unknown",
-    screen: body.screen ?? null,
-    hasToken: Boolean(body.flow_token),
-  }));
-  if (body.screen) {
-    return {
-      screen: body.screen,
-      data: {
-        error_message: "This step is not connected on DeeDyte yet.",
-      },
-    };
-  }
-  return { data: { acknowledged: true } };
+type Catalog = {
+  categories: () => Promise<FlowOption[]>;
+  subcategories: typeof subcategoriesForCategory;
+};
+
+const databaseCatalog: Catalog = {
+  categories: listFlowCategories,
+  subcategories: subcategoriesForCategory,
+};
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
 }
 
-export function WhatsAppFlowDataController(request: Request, response: Response): void {
+function errorScreen(screen: string, message: string): Record<string, unknown> {
+  return { screen, data: { error_message: message } };
+}
+
+export async function handleFlowDataExchange(
+  body: FlowExchangeBody,
+  catalog: Catalog = databaseCatalog,
+): Promise<Record<string, unknown>> {
+  if (body.action === "ping") return { data: { status: "active" } };
+
+  const token = text(body.flow_token);
+  const secret = process.env.WHATSAPP_FLOW_TOKEN_SECRET?.trim();
+  const tokenOk = Boolean(token) && (!secret || token === secret || token.startsWith("shop-"));
+  if (!tokenOk) {
+    return errorScreen(body.screen || "CATEGORY_SELECTION", "This shopping session is not valid.");
+  }
+
+  const action = body.action ?? "";
+  const data = body.data ?? {};
+  const categoryId = text(data.category_id);
+  const selectedSubcategory = text(data.subcategory_id);
+
+  if (action === "BACK" || action === "INIT" || (!categoryId && action !== "data_exchange")) {
+    const categories = await catalog.categories();
+    return { screen: "CATEGORY_SELECTION", data: { categories } };
+  }
+
+  if (!categoryId) {
+    const categories = await catalog.categories();
+    return { screen: "CATEGORY_SELECTION", data: { categories } };
+  }
+
+  const category = await catalog.subcategories(categoryId);
+  if (!category) {
+    return errorScreen("CATEGORY_SELECTION", "That category is not available.");
+  }
+  if (category.subcategories.length === 0) {
+    return errorScreen("CATEGORY_SELECTION", "This category has no product types yet.");
+  }
+
+  if (selectedSubcategory) {
+    const title = subcategoryTitle(category.subcategories, selectedSubcategory);
+    if (!title) {
+      return {
+        screen: "SUBCATEGORY_SELECTION",
+        data: {
+          category_id: category.categoryId,
+          category_name: category.categoryName,
+          subcategories: category.subcategories,
+          error_message: "Choose a product type from the list.",
+        },
+      };
+    }
+  }
+
+  return {
+    screen: "SUBCATEGORY_SELECTION",
+    data: {
+      category_id: category.categoryId,
+      category_name: category.categoryName,
+      subcategories: category.subcategories,
+    },
+  };
+}
+
+export async function WhatsAppFlowDataController(request: Request, response: Response): Promise<void> {
   try {
     const decrypted = decryptFlowRequest(request.body as EncryptedFlowRequest);
-    const body = (decrypted.decryptedBody ?? {}) as FlowAction;
+    const body = (decrypted.decryptedBody ?? {}) as FlowExchangeBody;
     const encrypted = encryptFlowResponse(
-      handleFlowDataExchange(body),
+      await handleFlowDataExchange(body),
       decrypted.aesKey,
       decrypted.initialVector,
     );
