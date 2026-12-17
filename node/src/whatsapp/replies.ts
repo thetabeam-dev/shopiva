@@ -160,6 +160,21 @@ export function deliveryDetailsFlow(productId: string, phone: string): OutboundM
   }];
 }
 
+export function vendorShippingFeeFlow(sessionId: string, productId: string): OutboundMessage {
+  const flowId = process.env.WHATSAPP_VENDOR_FEE_FLOW_ID?.trim() || "1518949286811934";
+  const screen = process.env.WHATSAPP_VENDOR_FEE_FLOW_SCREEN?.trim() || "SHIPPING_FEE";
+  return {
+    kind: "flow",
+    body: "A buyer chose shipping. Enter the shipping fee for this order.",
+    flowId,
+    cta: "Set shipping fee",
+    token: `fee-${sessionId}`,
+    action: "navigate",
+    screen,
+    data: { product_id: productId, checkout_session_id: sessionId },
+  };
+}
+
 function checkoutButton(body: string, url: string): OutboundMessage {
   return { kind: "cta", body, url, title: "Checkout Now" };
 }

@@ -127,6 +127,14 @@ export default function CustomerRestrictedLayout({ children }) {
   const { isLoading, isAuthenticated, recheck } = useVerifyAuth("customer", {
     redirectOnFail: false,
   });
+  const [guestCheckout, setGuestCheckout] = useState(false);
+  const [checkedQuery, setCheckedQuery] = useState(false);
+
+  useEffect(() => {
+    const choice = new URLSearchParams(window.location.search).get("choice");
+    setGuestCheckout(choice === "pickup" || choice === "shipping");
+    setCheckedQuery(true);
+  }, [pathname]);
   const [authModalOpen, setAuthModalOpen] = useState(true);
   const { floater_src } = useSelector((state) => state.floater_src);
   const showAside = shouldShowCustomerCheckoutAside(pathname);
@@ -218,7 +226,12 @@ export default function CustomerRestrictedLayout({ children }) {
   }
 
   const needsAuthModal =
-    !isLoading && !isAuthenticated && requiresAuth(pathname) && authModalOpen;
+    checkedQuery
+    && !guestCheckout
+    && !isLoading
+    && !isAuthenticated
+    && requiresAuth(pathname)
+    && authModalOpen;
 
   return (
     <div

@@ -122,6 +122,7 @@ export default function CheckoutPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isPickup = searchParams.get("choice") === "pickup";
+  const guestCheckout = isPickup || searchParams.get("choice") === "shipping";
   const checkoutProductId = Number(searchParams.get("product"));
   const hasCheckoutProduct = Number.isFinite(checkoutProductId) && checkoutProductId > 0;
   const [items, setItems] = useState([]);
@@ -686,7 +687,7 @@ export default function CheckoutPage() {
               style={{ borderColor: "#ededed", borderTopColor: "#00926e" }}
             />
           </div>
-        ) : authRequired ? (
+        ) : authRequired && !guestCheckout ? (
           <p className="co-status" role="status">
             Sign in to continue checkout.
           </p>

@@ -15,7 +15,7 @@ import {
 } from "./data.js";
 import { isWhatsAppOptOutReply, parseFlowSubmission, parseWebhook, type InboundMessage, type WebhookPayload } from "./inbound.js";
 import { claimDeliverySession, readDeliverySession } from "./delivery.js";
-import { deliveryChoice, loadProductShop, notifyVendorOfShipping, openShippingRequest, type ProductShop } from "./shipping.js";
+import { confirmShippingFee, deliveryChoice, loadProductShop, notifyVendorOfShipping, openShippingRequest, readShippingRequest, type ProductShop } from "./shipping.js";
 import { interpretReplyId, interpretText, type Intent } from "./intent.js";
 import {
   flowReceivedReply,
@@ -25,6 +25,7 @@ import {
   orderReplies,
   deliveryDetailsFlow,
   pickupCheckoutReply,
+  shippingCheckoutReply,
   shippingRequestedReply,
   productDetailReply,
   productReplies,
@@ -109,6 +110,29 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
       messageId: message.id,
       flowToken: submission.flowToken,
     }));
+    if (submission.flowToken?.startsWith("fee-")) {
+      const sessionId = submission.flowToken.slice("fee-".length);
+      const pendingFee = readShippingRequest(sessionId);
+      if (!pendingFee) {
+        return [{ kind: "text", body: "This shipping fee request has expired. Ask the buyer to choose shipping again." }];
+      }
+      const rawFee = ["shipping_fee", "fee", "shipping_price", "price"]
+        .map((key) => flowField(submission.values, key))
+        .find((value) => value.length > 0) ?? "";
+      const fee = Number(rawFee.replace(/[^\d.]/g, ""));
+      const saved = confirmShippingFee(sessionId, pendingFee.vendorId, fee);
+      if (!saved.ok) return [{ kind: "text", body: saved.reason }];
+      const priced = await deps.product(pendingFee.productId);
+      if (!priced) return [{ kind: "text", body: "That product is no longer available." }];
+      const checkout = shippingCheckoutReply(priced, saved.request.shippingFee ?? fee, saved.total, deps.origin, {
+        name: pendingFee.recipientName,
+        street: pendingFee.address,
+        city: pendingFee.city,
+        state: pendingFee.state,
+      });
+      await deps.send(pendingFee.phone, checkout[0]!);
+      return [{ kind: "text", body: "The buyer has the checkout button." }];
+    }
     if (submission.flowToken?.startsWith("delivery-")) {
       const submittedId = flowField(submission.values, "product_id");
       const pending = readDeliverySession(submission.flowToken, submittedId);

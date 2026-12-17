@@ -1,5 +1,8 @@
 import { db } from "../config/database.js";
 import { createAndEmitNotification } from "../services/notifications.js";
+import { sendWhatsAppMessage } from "./client.js";
+import { vendorShippingFeeFlow } from "./replies.js";
+import { formatPhoneNumber } from "../utils/phone.js";
 
 export type DeliveryChoice = "pickup" | "ship";
 
@@ -73,6 +76,18 @@ export async function loadProductShop(productId: string): Promise<ProductShop | 
   return { shopId: String(row.id), vendorId: String(row.ownerid), location: location || "the vendor's shop" };
 }
 
+export async function vendorWhatsAppPhone(vendorId: string): Promise<string | null> {
+  const id = Number(vendorId);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const pool = await db();
+  const { rows } = await pool.query<{ phone: string | null }>(
+    `SELECT phone FROM users WHERE id = $1`,
+    [id],
+  );
+  const subscriber = formatPhoneNumber(rows[0]?.phone);
+  return subscriber ? `234${subscriber}` : null;
+}
+
 export async function notifyVendorOfShipping(request: ShippingRequest): Promise<void> {
   const vendorId = Number(request.vendorId);
   const productId = Number(request.productId);
@@ -85,6 +100,12 @@ export async function notifyVendorOfShipping(request: ShippingRequest): Promise<
     sourceId: productId,
     role: "vendor",
   });
+  const phone = await vendorWhatsAppPhone(request.vendorId);
+  if (!phone) {
+    console.error(JSON.stringify({ event: "whatsapp.vendor_phone_missing", vendorId: request.vendorId }));
+    return;
+  }
+  await sendWhatsAppMessage(phone, vendorShippingFeeFlow(request.sessionId, request.productId));
 }
 
 export function confirmShippingFee(
