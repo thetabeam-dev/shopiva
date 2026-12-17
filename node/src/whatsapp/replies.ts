@@ -31,7 +31,7 @@ export function staticReplies(kind: "help" | "returns" | "payments" | "support" 
 
 export function shopFlow(): OutboundMessage[] {
   const flowId = process.env.WHATSAPP_SHOP_FLOW_ID?.trim() || "1542270517949931";
-  const screen = process.env.WHATSAPP_SHOP_FLOW_SCREEN?.trim() || "QUESTION_ONE";
+  const screen = process.env.WHATSAPP_SHOP_FLOW_SCREEN?.trim() || "WELCOME";
   return [{
     kind: "flow",
     body: "Choose how this order should be delivered.",

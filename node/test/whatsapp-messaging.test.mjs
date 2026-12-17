@@ -126,7 +126,7 @@ test("incoming shop command opens the shop flow", async () => {
   await processWhatsAppWebhook(textPayload("m1", "/shop"), gateway);
   assert.equal(gateway.sent[0].message.kind, "flow");
   assert.equal(gateway.sent[0].message.flowId, "1542270517949931");
-  assert.equal(gateway.sent[0].message.screen, "QUESTION_ONE");
+  assert.equal(gateway.sent[0].message.screen, "WELCOME");
   assert.equal(gateway.sent[0].message.cta, "Continue");
 });
 
