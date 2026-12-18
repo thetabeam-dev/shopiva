@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { constants, createCipheriv, generateKeyPairSync, publicEncrypt, randomBytes } from "node:crypto";
+import { constants, createCipheriv, createDecipheriv, generateKeyPairSync, publicEncrypt, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { collectProductTypes, parseProductTypes, subcategoryId, subcategoryTitle } from "../dist/whatsapp/flowCatalog.js";
 import { flowProductImageBase64, imageMime, listingLocation, shopLocationLabel } from "../dist/whatsapp/flowEndpoint.js";
 import { decryptFlowRequest, encryptFlowResponse } from "../dist/whatsapp/flows.js";
@@ -104,8 +105,16 @@ test("INIT returns the dashboard", async () => {
     action: "INIT",
     flow_token: "shop-1",
   }, catalog(), linkedCustomers);
-  assert.equal(response.screen, "WELCOME");
-  assert.deepEqual(response.data, {});
+  assert.equal(response.screen, "START");
+  assert.equal(typeof response.data.message, "string");
+  const opened = await handleFlowDataExchange({
+    action: "data_exchange",
+    screen: "START",
+    flow_token: "shop-1",
+    data: { action: "OPEN_SHOP" },
+  }, catalog(), linkedCustomers);
+  assert.equal(opened.screen, "WELCOME");
+  assert.deepEqual(opened.data, {});
 });
 
 test("INIT opens signup when the WhatsApp identity is not registered", async () => {
@@ -113,7 +122,14 @@ test("INIT opens signup when the WhatsApp identity is not registered", async () 
     action: "INIT",
     flow_token: "shop-1",
   }, catalog(), { ...linkedCustomers, customerId: async () => null });
-  assert.equal(response.screen, "SIGNUP");
+  assert.equal(response.screen, "START");
+  const opened = await handleFlowDataExchange({
+    action: "data_exchange",
+    screen: "START",
+    flow_token: "shop-1",
+    data: { action: "OPEN_SHOP" },
+  }, catalog(), { ...linkedCustomers, customerId: async () => null });
+  assert.equal(opened.screen, "SIGNUP");
 });
 
 test("INIT uses the launch session and does not look the customer up again", async () => {
@@ -121,10 +137,69 @@ test("INIT uses the launch session and does not look the customer up again", asy
   const signup = await rememberFlowSession({ phone: "2348099990000", bsuid: "" }, "SIGNUP", null);
   const existing = await handleFlowDataExchange({ action: "INIT", flow_token: welcome });
   const created = await handleFlowDataExchange({ action: "INIT", flow_token: signup });
-  assert.equal(existing.screen, "WELCOME");
-  assert.deepEqual(existing.data, {});
-  assert.equal(created.screen, "SIGNUP");
-  assert.equal(created.data.error_message, "");
+  assert.equal(existing.screen, "START");
+  assert.equal(created.screen, "START");
+  const openedExisting = await handleFlowDataExchange({
+    action: "data_exchange",
+    screen: "START",
+    flow_token: welcome,
+    data: { action: "OPEN_SHOP" },
+  });
+  const openedNew = await handleFlowDataExchange({
+    action: "data_exchange",
+    screen: "START",
+    flow_token: signup,
+    data: { action: "OPEN_SHOP" },
+  });
+  assert.equal(openedExisting.screen, "WELCOME");
+  assert.deepEqual(openedExisting.data, {});
+  assert.equal(openedNew.screen, "SIGNUP");
+  assert.equal(openedNew.data.error_message, "");
+});
+
+test("INIT screens are published entry screens and WELCOME data stays empty", async () => {
+  const flow = JSON.parse(readFileSync(new URL("../src/whatsapp/shop-flow.json", import.meta.url), "utf8"));
+  const inbound = new Set(Object.values(flow.routing_model).flat());
+  const entryScreens = Object.keys(flow.routing_model).filter((screen) => !inbound.has(screen));
+  assert.deepEqual(entryScreens, ["START"]);
+  const welcome = await rememberFlowSession({ phone: "2348012345678", bsuid: "" }, "WELCOME", "42");
+  const response = await handleFlowDataExchange({ action: "INIT", flow_token: welcome, version: "3.0", screen: "" });
+  assert.equal(response.screen, "START");
+  assert.equal(typeof response.data.message, "string");
+  assert.equal(Object.prototype.hasOwnProperty.call(response, "version"), false);
+  assert.equal(entryScreens.includes(response.screen), true);
+});
+
+test("missing Flow session INIT returns signup with the required error field", async () => {
+  const response = await handleFlowDataExchange({ action: "INIT", flow_token: "shop-missing-session" });
+  assert.equal(response.screen, "START");
+  assert.match(response.data.message, /expired/);
+});
+
+test("Meta client error notifications are acknowledged", async () => {
+  const response = await handleFlowDataExchange({
+    action: "INIT",
+    flow_token: "shop-1",
+    data: { error: "INVALID_SCREEN_RESPONSE", error_message: "The first screen is invalid." },
+  });
+  assert.deepEqual(response, { data: { acknowledged: true } });
+});
+
+test("incorrect Flow response encryption cannot be decrypted with the request IV", () => {
+  const aesKey = randomBytes(16);
+  const iv = randomBytes(12);
+  const encrypted = encryptFlowResponse({ screen: "WELCOME", data: {} }, aesKey, iv);
+  const raw = Buffer.from(encrypted, "base64");
+  const flipped = Buffer.from(iv.map((byte) => ~byte));
+  const good = createDecipheriv("aes-128-gcm", aesKey, flipped);
+  good.setAuthTag(raw.subarray(raw.length - 16));
+  const plaintext = Buffer.concat([good.update(raw.subarray(0, raw.length - 16)), good.final()]).toString("utf8");
+  assert.equal(plaintext, JSON.stringify({ screen: "WELCOME", data: {} }));
+  assert.throws(() => {
+    const bad = createDecipheriv("aes-128-gcm", aesKey, iv);
+    bad.setAuthTag(raw.subarray(raw.length - 16));
+    Buffer.concat([bad.update(raw.subarray(0, raw.length - 16)), bad.final()]);
+  });
 });
 
 test("GET_CATEGORIES returns the category list", async () => {
@@ -177,7 +252,7 @@ test("invalid category and empty product types return an error screen", async ()
 
 test("invalid flow token and invalid subcategory are rejected", async () => {
   const token = await handleFlowDataExchange({ action: "INIT", flow_token: "" }, catalog());
-  assert.equal(token.screen, "SIGNUP");
+  assert.equal(token.screen, "START");
   const bad = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",

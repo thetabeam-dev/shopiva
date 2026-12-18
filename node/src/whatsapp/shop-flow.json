@@ -2,6 +2,10 @@
   "version": "7.3",
   "data_api_version": "4.0",
   "routing_model": {
+    "START": [
+      "SIGNUP",
+      "WELCOME"
+    ],
     "SIGNUP": [
       "WELCOME"
     ],
@@ -41,6 +45,40 @@
     "WALLET_TRANSACTIONS": []
   },
   "screens": [
+    {
+      "id": "START",
+      "title": "DeeDyte",
+      "terminal": false,
+      "data": {
+        "message": {
+          "type": "string",
+          "__example__": "Tap Continue to open DeeDyte."
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "DeeDyte"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.message}"
+          },
+          {
+            "type": "Footer",
+            "label": "Continue",
+            "on-click-action": {
+              "name": "data_exchange",
+              "payload": {
+                "action": "OPEN_SHOP"
+              }
+            }
+          }
+        ]
+      }
+    },
     {
       "id": "SIGNUP",
       "title": "Create Your DeeDyte Account",

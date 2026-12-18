@@ -20,6 +20,7 @@ const MAX_IMAGE_BYTES = 300_000;
 const IMAGE_TIMEOUT_MS = 8_000;
 
 export type FlowExchangeBody = {
+  version?: string;
   action?: string;
   screen?: string;
   flow_token?: string;
@@ -365,10 +366,23 @@ export async function handleFlowDataExchange(
   const secret = process.env.WHATSAPP_FLOW_TOKEN_SECRET?.trim();
   const tokenOk = Boolean(token) && (!secret || token === secret || token.startsWith("shop-"));
   if (!tokenOk) {
+    if (body.action === "INIT" || body.action === "BACK") {
+      return startScreen("This signup session has expired. Open Start Shopping again.");
+    }
     return signupError("This signup session has expired. Open Start Shopping again.");
   }
 
   const data = body.data ?? {};
+  if (typeof data.error === "string") {
+    console.error(JSON.stringify({
+      event: "whatsapp.flow_client_error",
+      action: body.action ?? null,
+      screen: body.screen ?? null,
+      error: data.error,
+      errorMessage: typeof data.error_message === "string" ? data.error_message : null,
+    }));
+    return { data: { acknowledged: true } };
+  }
   const requested = flowAction(body);
 
   if (body.action === "BACK" || body.action === "INIT") {
@@ -405,6 +419,8 @@ export async function handleFlowDataExchange(
       return walletTransactions(token, customers);
     case "REGISTER_CUSTOMER":
       return registerCustomer(token, data);
+    case "OPEN_SHOP":
+      return openShopScreen(token, customers);
     default:
       console.error(JSON.stringify({
         event: "whatsapp.flow_unsupported_action",
@@ -427,6 +443,7 @@ function flowAction(body: FlowExchangeBody): string {
     return "CATEGORY_PRODUCT_SEARCH";
   }
   if (screen === "CATEGORY_SELECTION" || text(data.category_id)) return "GET_SUBCATEGORIES";
+  if (screen === "START") return "OPEN_SHOP";
   if (screen === "SIGNUP") return "REGISTER_CUSTOMER";
   if (screen === "EXPLORE") return "GET_CATEGORIES";
   if (screen === "WALLET") return "GET_WALLET_TRANSACTIONS";
@@ -437,24 +454,37 @@ function signupError(message: string): Record<string, unknown> {
   return { screen: "SIGNUP", data: { error_message: message } };
 }
 
+function startScreen(message: string): Record<string, unknown> {
+  return { screen: "START", data: { message } };
+}
+
 async function initialScreen(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
   if (customers !== databaseCustomers) {
-    const customerId = await customers.customerId(token);
-    if (customerId) return { screen: "WELCOME", data: {} };
-    return { screen: "SIGNUP", data: { error_message: "" } };
+    return startScreen("Tap Continue to open DeeDyte.");
   }
   try {
     const session = await resolveFlowSession(token);
-    if (!session) return signupError("This signup session has expired. Open Start Shopping again.");
-    if (session.screen === "WELCOME" || session.customerId) return { screen: "WELCOME", data: {} };
-    return { screen: "SIGNUP", data: { error_message: "" } };
+    if (!session) return startScreen("This signup session has expired. Open Start Shopping again.");
+    return startScreen("Tap Continue to open DeeDyte.");
   } catch (error) {
     console.error(JSON.stringify({
       event: "whatsapp.flow_init_failed",
       error: error instanceof Error ? error.message : "init failed",
     }));
-    return signupError("The shop could not be opened. Close this form and tap Start Shopping again.");
+    return startScreen("The shop could not be opened. Close this form and tap Start Shopping again.");
   }
+}
+
+async function openShopScreen(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
+  if (customers !== databaseCustomers) {
+    const customerId = await customers.customerId(token);
+    if (customerId) return { screen: "WELCOME", data: {} };
+    return { screen: "SIGNUP", data: { error_message: "" } };
+  }
+  const session = await resolveFlowSession(token);
+  if (!session) return signupError("This signup session has expired. Open Start Shopping again.");
+  if (session.screen === "WELCOME" || session.customerId) return { screen: "WELCOME", data: {} };
+  return { screen: "SIGNUP", data: { error_message: "" } };
 }
 
 async function registerCustomer(token: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -745,19 +775,30 @@ export async function WhatsAppFlowDataController(request: Request, response: Res
       screen: body.screen ?? null,
     }));
     const flowResponse = await handleFlowDataExchange(body);
+    const dataKeys = flowResponse.data && typeof flowResponse.data === "object"
+      ? Object.keys(flowResponse.data as Record<string, unknown>)
+      : [];
     console.info(JSON.stringify({
       event: "whatsapp.flow_response",
       action: body.action ?? null,
+      version: typeof body.version === "string" ? body.version : null,
       screen: flowResponse.screen ?? null,
-      dataKeys: flowResponse.data && typeof flowResponse.data === "object"
-        ? Object.keys(flowResponse.data as Record<string, unknown>)
-        : [],
+      dataKeys,
+      hasVersionField: Object.prototype.hasOwnProperty.call(flowResponse, "version"),
     }));
     const encrypted = encryptFlowResponse(
       flowResponse,
       decrypted.aesKey,
       decrypted.initialVector,
     );
+    console.info(JSON.stringify({
+      event: "whatsapp.flow_response_encrypted",
+      action: body.action ?? null,
+      screen: flowResponse.screen ?? null,
+      status: 200,
+      contentType: "text/plain",
+      encryptedChars: encrypted.length,
+    }));
     response.status(200).type("text/plain").send(encrypted);
   } catch (error) {
     console.error(JSON.stringify({

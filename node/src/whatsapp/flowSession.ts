@@ -34,6 +34,13 @@ export async function rememberFlowSession(
     customerId,
   };
   sessions.set(token, session);
+  console.info(JSON.stringify({
+    event: "whatsapp.flow_session_created",
+    screen,
+    existingCustomer: Boolean(customerId),
+    hasPhone: Boolean(session.phone),
+    hasBsuid: Boolean(session.bsuid),
+  }));
   try {
     const pool = await db();
     await pool.query(
