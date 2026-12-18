@@ -120,13 +120,15 @@ test("invalid category and empty product types return an error screen", async ()
     flow_token: "shop-1",
     data: { category_id: "404" },
   }, catalog());
-  assert.match(missing.data.error_message, /not available/);
+  assert.equal(missing.screen, "PRODUCT_RESULTS");
+  assert.match(missing.data.results_message, /not available/);
   const empty = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
     data: { category_id: "9" },
   }, catalog());
-  assert.match(empty.data.error_message, /no product types/);
+  assert.equal(empty.screen, "PRODUCT_RESULTS");
+  assert.match(empty.data.results_message, /no product types/);
 });
 
 test("invalid flow token and invalid subcategory are rejected", async () => {
@@ -137,7 +139,8 @@ test("invalid flow token and invalid subcategory are rejected", async () => {
     flow_token: "shop-1",
     data: { category_id: "16", subcategory_id: "not-a-type" },
   }, catalog());
-  assert.match(bad.data.error_message, /Choose a product type/);
+  assert.equal(bad.screen, "PRODUCT_RESULTS");
+  assert.match(bad.data.results_message, /not available/);
   assert.equal(subcategoryTitle(parseProductTypes(footwear), "sneakers"), "Sneakers");
 });
 
@@ -149,6 +152,18 @@ test("a shopping-method request does not choose the search screen", async () => 
   }, catalog());
   assert.notEqual(response.screen, "SEARCH_PRODUCTS");
   assert.notEqual(response.screen, "CATEGORY_SELECTION");
+});
+
+test("AI search ignores a missing shopping option", async () => {
+  const response = await handleFlowDataExchange({
+    action: "data_exchange",
+    screen: "SEARCH_PRODUCTS",
+    flow_token: "shop-1",
+    data: { search_query: "black Nike sneakers" },
+  }, catalog());
+  assert.equal(response.screen, "PRODUCT_RESULTS");
+  assert.equal(response.data.products[0].id, "16");
+  assert.match(response.data.results_message, /found these products/);
 });
 
 test("AI search returns product results", async () => {
@@ -215,8 +230,8 @@ test("an unknown shopping option stays on welcome", async () => {
     flow_token: "shop-1",
     data: { action: "SELECT_SHOPPING_METHOD", shopping_option: "CATEGORY" },
   }, catalog());
-  assert.equal(response.screen, "WELCOME");
-  assert.match(response.data.error_message, /Search for products or Shop by category/);
+  assert.notEqual(response.screen, "WELCOME");
+  assert.equal(response.screen, "PRODUCT_RESULTS");
 });
 
 test("GET_SUBCATEGORIES still returns product types", async () => {

@@ -15,7 +15,6 @@ export type FlowExchangeBody = {
   action?: string;
   screen?: string;
   flow_token?: string;
-  shopping_option?: string;
   data?: Record<string, unknown>;
 };
 
@@ -142,77 +141,10 @@ export async function handleFlowDataExchange(
     return errorScreen(body.screen || "CATEGORY_SELECTION", "This shopping session is not valid.");
   }
 
-  const action = body.action ?? "";
   const data = body.data ?? {};
-  const payloadAction = text(data.action) || action;
-  const categoryId = text(data.category_id);
-  const selectedSubcategory = text(data.subcategory_id);
+  const requested = flowAction(body);
 
-  if (payloadAction === "AI_PRODUCT_SEARCH") {
-    const query = text(data.search_query);
-    if (!query || query.length > Number(process.env.SEARCH_QUERY_MAX_LENGTH ?? 500)) {
-      return productResults("Enter a short description of the product you want.", []);
-    }
-    try {
-      const products = await catalog.search(query, token);
-      return productResults(
-        products.length ? "We found these products for you." : "No products matched that search. Try another description.",
-        products,
-      );
-    } catch (error) {
-      console.error(JSON.stringify({
-        event: "whatsapp.flow_search_failed",
-        error: error instanceof Error ? error.message : "search failed",
-      }));
-      return productResults("Search is unavailable right now. Try again in a moment.", []);
-    }
-  }
-
-  if (payloadAction === "CATEGORY_PRODUCT_SEARCH") {
-    if (!categoryId || !selectedSubcategory) {
-      return productResults("Choose a category and a product type.", []);
-    }
-    const category = await catalog.subcategories(categoryId);
-    const title = category ? subcategoryTitle(category.subcategories, selectedSubcategory) : null;
-    if (!category || !title) {
-      return productResults("That product type is not available.", []);
-    }
-    try {
-      const products = await catalog.categoryProducts(categoryId, selectedSubcategory);
-      return productResults(
-        products.length ? `${title} in ${category.categoryName}` : `No ${title} products are available yet.`,
-        products,
-      );
-    } catch (error) {
-      console.error(JSON.stringify({
-        event: "whatsapp.flow_category_products_failed",
-        error: error instanceof Error ? error.message : "category search failed",
-      }));
-      return productResults("Those products could not be loaded. Try again.", []);
-    }
-  }
-
-  if (payloadAction === "GET_PRODUCT_DETAILS") {
-    const productId = text(data.product_id);
-    if (!productId || productId === "0") {
-      return productResults("Select a product from the list.", []);
-    }
-    try {
-      const product = await catalog.product(productId);
-      if (!product) {
-        return productResults("That product is no longer available.", []);
-      }
-      return { screen: "PRODUCT_DETAILS", data: product };
-    } catch (error) {
-      console.error(JSON.stringify({
-        event: "whatsapp.flow_product_failed",
-        error: error instanceof Error ? error.message : "product lookup failed",
-      }));
-      return productResults("That product could not be opened. Try another one.", []);
-    }
-  }
-
-  if (action === "BACK" || action === "INIT") {
+  if (body.action === "BACK" || body.action === "INIT") {
     try {
       const categories = await catalog.categories();
       return { screen: "CATEGORY_SELECTION", data: { categories } };
@@ -221,37 +153,72 @@ export async function handleFlowDataExchange(
         event: "whatsapp.flow_categories_failed",
         error: error instanceof Error ? error.message : "category lookup failed",
       }));
-      return errorScreen("WELCOME", "Categories are unavailable right now.");
+      return productResults("Categories are unavailable right now. Try again.", []);
     }
   }
 
-  if (!categoryId) {
-    return errorScreen("WELCOME", "Choose Search for products or Shop by category.");
+  switch (requested) {
+    case "AI_PRODUCT_SEARCH":
+      return searchProducts(data, catalog, token);
+    case "GET_SUBCATEGORIES":
+      return getSubcategories(text(data.category_id), catalog);
+    case "CATEGORY_PRODUCT_SEARCH":
+      return searchByCategory(text(data.category_id), text(data.subcategory_id), catalog);
+    case "GET_PRODUCT_DETAILS":
+      return getProductDetails(text(data.product_id), catalog);
+    default:
+      console.error(JSON.stringify({
+        event: "whatsapp.flow_unsupported_action",
+        action: requested || null,
+        screen: body.screen ?? null,
+      }));
+      return productResults("That step could not be completed. Try again.", []);
   }
+}
 
+function flowAction(body: FlowExchangeBody): string {
+  const data = body.data ?? {};
+  const named = text(data.action);
+  if (named && named !== "data_exchange") return named;
+  const screen = text(body.screen);
+  if (screen === "SEARCH_PRODUCTS" || text(data.search_query)) return "AI_PRODUCT_SEARCH";
+  if (screen === "PRODUCT_RESULTS" || text(data.product_id)) return "GET_PRODUCT_DETAILS";
+  if (screen === "SUBCATEGORY_SELECTION" || (text(data.category_id) && text(data.subcategory_id))) {
+    return "CATEGORY_PRODUCT_SEARCH";
+  }
+  if (screen === "CATEGORY_SELECTION" || text(data.category_id)) return "GET_SUBCATEGORIES";
+  return "";
+}
+
+async function searchProducts(
+  data: Record<string, unknown>,
+  catalog: Catalog,
+  token: string,
+): Promise<Record<string, unknown>> {
+  const query = text(data.search_query);
+  if (!query || query.length > Number(process.env.SEARCH_QUERY_MAX_LENGTH ?? 500)) {
+    return productResults("Enter a short description of the product you want.", []);
+  }
+  try {
+    const products = await catalog.search(query, token);
+    return productResults(
+      products.length ? "We found these products for you." : "No products matched that search. Try another description.",
+      products,
+    );
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.flow_search_failed",
+      error: error instanceof Error ? error.message : "search failed",
+    }));
+    return productResults("Search is unavailable right now. Try again in a moment.", []);
+  }
+}
+
+async function getSubcategories(categoryId: string, catalog: Catalog): Promise<Record<string, unknown>> {
+  if (!categoryId) return productResults("Choose a category.", []);
   const category = await catalog.subcategories(categoryId);
-  if (!category) {
-    return errorScreen("CATEGORY_SELECTION", "That category is not available.");
-  }
-  if (category.subcategories.length === 0) {
-    return errorScreen("CATEGORY_SELECTION", "This category has no product types yet.");
-  }
-
-  if (selectedSubcategory) {
-    const title = subcategoryTitle(category.subcategories, selectedSubcategory);
-    if (!title) {
-      return {
-        screen: "SUBCATEGORY_SELECTION",
-        data: {
-          category_id: category.categoryId,
-          category_name: category.categoryName,
-          subcategories: category.subcategories,
-          error_message: "Choose a product type from the list.",
-        },
-      };
-    }
-  }
-
+  if (!category) return productResults("That category is not available.", []);
+  if (category.subcategories.length === 0) return productResults("This category has no product types yet.", []);
   return {
     screen: "SUBCATEGORY_SELECTION",
     data: {
@@ -260,6 +227,51 @@ export async function handleFlowDataExchange(
       subcategories: category.subcategories,
     },
   };
+}
+
+async function searchByCategory(
+  categoryId: string,
+  subcategoryId: string,
+  catalog: Catalog,
+): Promise<Record<string, unknown>> {
+  if (!categoryId || !subcategoryId) {
+    return productResults("Choose a category and a product type.", []);
+  }
+  const category = await catalog.subcategories(categoryId);
+  const title = category ? subcategoryTitle(category.subcategories, subcategoryId) : null;
+  if (!category || !title) {
+    return productResults("That product type is not available.", []);
+  }
+  try {
+    const products = await catalog.categoryProducts(categoryId, subcategoryId);
+    return productResults(
+      products.length ? `${title} in ${category.categoryName}` : `No ${title} products are available yet.`,
+      products,
+    );
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.flow_category_products_failed",
+      error: error instanceof Error ? error.message : "category search failed",
+    }));
+    return productResults("Those products could not be loaded. Try again.", []);
+  }
+}
+
+async function getProductDetails(productId: string, catalog: Catalog): Promise<Record<string, unknown>> {
+  if (!productId || productId === "0") {
+    return productResults("Select a product from the list.", []);
+  }
+  try {
+    const product = await catalog.product(productId);
+    if (!product) return productResults("That product is no longer available.", []);
+    return { screen: "PRODUCT_DETAILS", data: product };
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.flow_product_failed",
+      error: error instanceof Error ? error.message : "product lookup failed",
+    }));
+    return productResults("That product could not be opened. Try another one.", []);
+  }
 }
 
 export async function WhatsAppFlowDataController(request: Request, response: Response): Promise<void> {
@@ -271,7 +283,7 @@ export async function WhatsAppFlowDataController(request: Request, response: Res
       event: "whatsapp.flow_request",
       action: body.action ?? null,
       payloadAction: typeof data.action === "string" ? data.action : null,
-      shoppingOption: typeof data.shopping_option === "string" ? data.shopping_option : body.shopping_option ?? null,
+      screen: body.screen ?? null,
     }));
     const flowResponse = await handleFlowDataExchange(body);
     console.info(JSON.stringify({

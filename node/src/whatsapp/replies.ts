@@ -37,7 +37,7 @@ export function shopFlow(categories: Array<{ id: string; title: string }> = []):
   return [{
     kind: "flow",
     ...(media ? { media } : {}),
-    body: "Hi!",
+    body: "Discover products from DeeDyte.",
     flowId,
     cta: "Start Shopping",
     token: `shop-${Date.now()}`,
