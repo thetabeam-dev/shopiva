@@ -413,6 +413,23 @@ test("viewing a product returns details and does not complete the flow", async (
   assert.equal(productScreen.terminal, false);
   assert.equal(selectFooter["on-click-action"].next.name, "DELIVERY_SELECTION");
   assert.deepEqual(shopping.routing_model.DELIVERY_SELECTION, ["PICKUP_CONFIRMATION", "DELIVERY_ADDRESS"]);
+  const pickupScreen = shopping.screens.find((screen) => screen.id === "PICKUP_CONFIRMATION");
+  const pickupFooter = pickupScreen.layout.children[0].children.find((child) => child.type === "Footer");
+  assert.equal(pickupScreen.terminal, false);
+  assert.equal(pickupFooter["on-click-action"].name, "data_exchange");
+  assert.equal(pickupFooter["on-click-action"].payload.action, "GET_PICKUP_CHECKOUT");
+  const checkoutScreen = shopping.screens.find((screen) => screen.id === "CHECKOUT_LINK");
+  const checkoutLink = checkoutScreen.layout.children.find((child) => child.type === "EmbeddedLink");
+  assert.equal(checkoutLink["on-click-action"].name, "open_url");
+  assert.equal(checkoutLink["on-click-action"].url, "${data.checkout_url}");
+  const checkout = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    screen: "PICKUP_CONFIRMATION",
+    data: { action: "GET_PICKUP_CHECKOUT", product_id: "16" },
+  }, catalog());
+  assert.equal(checkout.screen, "CHECKOUT_LINK");
+  assert.match(checkout.data.checkout_url, /\/checkouts\?choice=pickup&product=16$/);
   assert.equal(response.data.vendor_name, "Ada Shoes");
   assert.equal(response.data.vendor_location, "Awka, Anambra");
   const gone = await handleFlowDataExchange({

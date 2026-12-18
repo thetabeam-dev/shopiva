@@ -60,8 +60,12 @@
       "PICKUP_CONFIRMATION",
       "DELIVERY_ADDRESS"
     ],
-    "PICKUP_CONFIRMATION": [],
-    "DELIVERY_ADDRESS": []
+    "PICKUP_CONFIRMATION": [
+      "CHECKOUT_LINK",
+      "PRODUCT_RESULTS"
+    ],
+    "DELIVERY_ADDRESS": [],
+    "CHECKOUT_LINK": []
   },
   "screens": [
     {
@@ -1602,8 +1606,7 @@
     {
       "id": "PICKUP_CONFIRMATION",
       "title": "Pickup Confirmation",
-      "terminal": true,
-      "success": true,
+      "terminal": false,
       "data": {
         "product_id": {
           "type": "string",
@@ -1629,14 +1632,46 @@
                 "type": "Footer",
                 "label": "Continue to Checkout",
                 "on-click-action": {
-                  "name": "complete",
+                  "name": "data_exchange",
                   "payload": {
-                    "delivery_method": "PICKUP",
+                    "action": "GET_PICKUP_CHECKOUT",
                     "product_id": "${data.product_id}"
                   }
                 }
               }
             ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "CHECKOUT_LINK",
+      "title": "Checkout",
+      "terminal": false,
+      "data": {
+        "checkout_url": {
+          "type": "string",
+          "__example__": "https://www.deedyte.com/checkouts?choice=pickup&product=16"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Complete your purchase"
+          },
+          {
+            "type": "TextBody",
+            "text": "Open checkout to finish this order. We do not take payment on WhatsApp."
+          },
+          {
+            "type": "EmbeddedLink",
+            "text": "Continue to Checkout",
+            "on-click-action": {
+              "name": "open_url",
+              "url": "${data.checkout_url}"
+            }
           }
         ]
       }
