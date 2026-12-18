@@ -11,13 +11,20 @@ async function ensureTable(): Promise<void> {
     CREATE TABLE IF NOT EXISTS whatsapp_checkout_links (
       id TEXT PRIMARY KEY,
       phone TEXT NOT NULL DEFAULT '',
-      used_at TIMESTAMPTZ
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      expired_at TIMESTAMPTZ
     )
   `);
+  await pool.query(`ALTER TABLE whatsapp_checkout_links ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
+  await pool.query(`ALTER TABLE whatsapp_checkout_links ADD COLUMN IF NOT EXISTS expired_at TIMESTAMPTZ`);
 }
 
 function phoneDigits(phone: string): string {
   return phone.replace(/\D/g, "");
+}
+
+export function isCheckoutLinkCode(id: string): boolean {
+  return LINK_ID.test(id);
 }
 
 export async function issueCheckoutLink(phone: string): Promise<string> {
@@ -35,12 +42,12 @@ export async function checkoutLinkExpired(id: string): Promise<boolean> {
   if (!LINK_ID.test(id)) return true;
   await ensureTable();
   const pool = await db();
-  const { rows } = await pool.query<{ used_at: Date | null }>(
-    `SELECT used_at FROM whatsapp_checkout_links WHERE id = $1`,
+  const { rows } = await pool.query<{ expired_at: Date | null }>(
+    `SELECT expired_at FROM whatsapp_checkout_links WHERE id = $1`,
     [id],
   );
   const row = rows[0];
-  return !row || row.used_at != null;
+  return !row || row.expired_at != null;
 }
 
 export async function consumeCheckoutLink(id: string): Promise<"used" | "already" | "missing"> {
@@ -49,8 +56,8 @@ export async function consumeCheckoutLink(id: string): Promise<"used" | "already
   const pool = await db();
   const { rows } = await pool.query<{ phone: string }>(
     `UPDATE whatsapp_checkout_links
-        SET used_at = NOW()
-      WHERE id = $1 AND used_at IS NULL
+        SET expired_at = NOW()
+      WHERE id = $1 AND expired_at IS NULL
       RETURNING phone`,
     [id],
   );

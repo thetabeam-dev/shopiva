@@ -4,6 +4,7 @@ import { confirmCartCheckoutAndCreateChatRoom, createUnpaidCheckoutOrders } from
 import { persistShippingAddress } from "../../utils/shippingAddress.js";
 import { checkoutBuyerId, checkoutWalletAccount, checkoutWalletBalance } from "../../services/checkoutWallet.js";
 import { CompleteCheckoutController } from "../webhooks/paystack.js";
+import { consumeCheckoutLink, isCheckoutLinkCode } from "../../whatsapp/checkoutLink.js";
 
 type UnpaidClientItem = {
   item_id?: unknown;
@@ -135,6 +136,26 @@ export async function PostCheckoutWalletCompleteController(req: AuthRequest, res
     const userId = await checkoutBuyerId(String(body.email ?? ""), String(body.phone ?? ""));
     req.user = { id: userId } as AuthRequest["user"];
     req.body = { ...body, customer_id: String(userId) };
+    const cid = String(body.cid ?? "").trim();
+    const sendJson = res.json.bind(res);
+    res.json = ((payload: unknown) => {
+      const paid = res.statusCode < 400
+        && payload
+        && typeof payload === "object"
+        && (payload as { success?: unknown }).success !== false;
+      if (!paid || !isCheckoutLinkCode(cid)) return sendJson(payload);
+      void consumeCheckoutLink(cid)
+        .catch((error) => {
+          console.error(JSON.stringify({
+            event: "whatsapp.checkout_link_expire_failed",
+            error: error instanceof Error ? error.message : "expire failed",
+          }));
+        })
+        .finally(() => {
+          sendJson(payload);
+        });
+      return res;
+    }) as typeof res.json;
     await CompleteCheckoutController(req, res);
   } catch (err) {
     res.status(400).json({ ok: false, error: err instanceof Error ? err.message : "Could not complete checkout." });

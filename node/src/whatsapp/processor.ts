@@ -220,6 +220,11 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
           event: "whatsapp.checkout_link_issue_failed",
           error: error instanceof Error ? error.message : "issue failed",
         }));
+        await deps.send(pendingFee.phone, {
+          kind: "text",
+          body: "Checkout could not be opened just now. Please try again.",
+        });
+        return [{ kind: "text", body: "The buyer has the checkout button." }];
       }
       await deps.send(pendingFee.phone, checkoutMessage.kind === "cta"
         ? { ...checkoutMessage, url: checkoutUrlWithBuyer(checkoutMessage.url, buyer, linkId) }
@@ -399,6 +404,7 @@ async function fulfillDelivery(
         event: "whatsapp.checkout_link_issue_failed",
         error: error instanceof Error ? error.message : "issue failed",
       }));
+      return [{ kind: "text", body: "Checkout could not be opened just now. Please try again." }];
     }
     return pickupCheckoutReply(product, shop.location, deps.origin).map((reply) => (
       reply.kind === "cta" ? { ...reply, url: checkoutUrlWithBuyer(reply.url, buyer, linkId) } : reply

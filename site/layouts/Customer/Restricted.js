@@ -34,6 +34,13 @@ import SiteFooter from "../../components/SiteFooter";
 const ASIDE_MIN_WIDTH = 1200;
 const RESIZE_DEBOUNCE_DELAY = 150;
 
+function checkoutQueryValue(searchParams, key) {
+  const fromRouter = searchParams?.get?.(key);
+  if (fromRouter) return fromRouter;
+  if (typeof window === "undefined") return "";
+  return new URLSearchParams(window.location.search).get(key) || "";
+}
+
 /** `/store/*` segments that use shell chrome — not vendor storefront slugs. */
 const STORE_APP_SEGMENTS = new Set([
   "cart",
@@ -129,10 +136,10 @@ function CustomerRestrictedLayout({ children }) {
   });
   const searchParams = useSearchParams();
   const pathOnly = (pathname || "").split("?")[0].replace(/\/+$/, "") || "/";
-  const whatsAppCheckout = searchParams.get("src") === "wa" && pathOnly.startsWith("/checkouts");
-  const guestCheckout = whatsAppCheckout
-    || searchParams.get("choice") === "pickup"
-    || searchParams.get("choice") === "shipping";
+  const onCheckout = pathOnly === "/checkouts" || pathOnly.startsWith("/checkouts/");
+  const whatsAppCheckout = onCheckout && checkoutQueryValue(searchParams, "src") === "wa";
+  const choice = checkoutQueryValue(searchParams, "choice");
+  const guestCheckout = whatsAppCheckout || choice === "pickup" || choice === "shipping";
   const [authModalOpen, setAuthModalOpen] = useState(true);
   const { floater_src } = useSelector((state) => state.floater_src);
   const showAside = shouldShowCustomerCheckoutAside(pathname);

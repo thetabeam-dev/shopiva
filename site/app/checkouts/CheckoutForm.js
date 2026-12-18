@@ -134,6 +134,7 @@ export default function CheckoutPage() {
   const [cartError, setCartError] = useState("");
   const [authRequired, setAuthRequired] = useState(false);
   const [linkExpired, setLinkExpired] = useState(false);
+  const [linkChecking, setLinkChecking] = useState(fromWhatsApp);
   const [profileLoading, setProfileLoading] = useState(true);
   const [checkoutEmail, setCheckoutEmail] = useState("");
   const [fname, setFname] = useState("");
@@ -375,14 +376,29 @@ export default function CheckoutPage() {
   }, [shopIdsKey]);
 
   useEffect(() => {
-    if (!fromWhatsApp || !checkoutLinkId) return undefined;
+    if (!fromWhatsApp) {
+      setLinkChecking(false);
+      return undefined;
+    }
+    if (!/^[a-f0-9]{32}$/.test(checkoutLinkId)) {
+      setLinkExpired(true);
+      setLinkChecking(false);
+      return undefined;
+    }
     let cancelled = false;
+    setLinkChecking(true);
     fetch(`${API_BACKEND}/l/checkout-link/${encodeURIComponent(checkoutLinkId)}`)
       .then(async (res) => {
         const body = await res.json().catch(() => ({}));
-        if (!cancelled && (res.status === 410 || body.expired)) setLinkExpired(true);
+        if (cancelled) return;
+        if (res.status === 410 || body.expired || !res.ok || body.ok === false) setLinkExpired(true);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setLinkExpired(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLinkChecking(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -613,6 +629,7 @@ export default function CheckoutPage() {
               email: walletAccount.email,
               phone: walletAccount.phone,
               reference: paymentReference.current,
+              cid: checkoutLinkId,
               tax: 0,
               shipping_address: isPickup
                 ? { fulfillment: "pickup", label: "Pickup at vendor", state: "", city: "", street_address: "" }
@@ -658,8 +675,10 @@ export default function CheckoutPage() {
             amount: String(orderTotal),
             product: String(walletAccount.productName || "Order"),
           });
-          if (fromWhatsApp) params.set("src", "wa");
-          if (fromWhatsApp && checkoutLinkId) {
+          const openedFromWhatsApp = fromWhatsApp
+            || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("src") === "wa");
+          if (openedFromWhatsApp) params.set("src", "wa");
+          if (openedFromWhatsApp && checkoutLinkId) {
             await fetch(`${API_BACKEND}/l/checkout-link/${encodeURIComponent(checkoutLinkId)}/consume`, {
               method: "POST",
             }).catch(() => {});
@@ -742,7 +761,14 @@ export default function CheckoutPage() {
           Secure checkout
         </PageH1> */}
 
-        {linkExpired ? (
+        {linkChecking ? (
+          <div className="co-status co-status--loader" role="status" aria-label="Loading">
+            <span
+              className="site-process-loader__spinner"
+              style={{ borderColor: "#ededed", borderTopColor: "#00926e" }}
+            />
+          </div>
+        ) : linkExpired ? (
           <p className="co-status" role="status">
             This link is expired.
           </p>
