@@ -36,6 +36,7 @@
   }
 
   .co-modal {
+    height: 90%;
     align-items: flex-start;
     padding: 12px;
   }
