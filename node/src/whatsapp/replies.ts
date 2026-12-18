@@ -31,14 +31,6 @@ export function staticReplies(kind: "help" | "returns" | "payments" | "support" 
 }
 
 
-export function shopFlow(): OutboundMessage[] {
-  return [{
-    kind: "buttons",
-    body: "Discover products from DeeDyte.",
-    buttons: [{ id: "cmd:shop", title: "Start Shopping" }],
-  }];
-}
-
 export function openShopFlow(categories: Array<{ id: string; title: string }> = []): OutboundMessage[] {
   const flowId = process.env.WHATSAPP_SHOP_FLOW_ID?.trim() || "1542270517949931";
   const screen = process.env.WHATSAPP_SHOP_FLOW_SCREEN?.trim() || "WELCOME";

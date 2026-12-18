@@ -31,7 +31,6 @@ import {
   productDetailReply,
   productReplies,
   openShopFlow,
-  shopFlow,
   staticReplies,
   type OrderHit,
   type ProductHit,
@@ -99,25 +98,26 @@ function preview(message: InboundMessage): string {
   return content.kind;
 }
 
+async function openShop(): Promise<OutboundMessage[]> {
+  try {
+    return openShopFlow(await listFlowCategories());
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.shop_categories_failed",
+      error: error instanceof Error ? error.message : "category lookup failed",
+    }));
+    return openShopFlow();
+  }
+}
+
 async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise<OutboundMessage[]> {
   const content = message.content;
   if (content.kind === "text" && isWhatsAppOptOutReply(content.text)) {
     await deps.optOut(message.from);
     return [{ kind: "text", body: "You are opted out of DeeDyte marketing messages on WhatsApp." }];
   }
-  if (content.kind === "button" && (content.id === "cmd:orders" || content.id === "cmd:help")) {
-    return [];
-  }
   if (content.kind === "button" && content.id === "cmd:shop") {
-    try {
-      return openShopFlow(await listFlowCategories());
-    } catch (error) {
-      console.error(JSON.stringify({
-        event: "whatsapp.shop_categories_failed",
-        error: error instanceof Error ? error.message : "category lookup failed",
-      }));
-      return openShopFlow();
-    }
+    return openShop();
   }
   if (content.kind === "flow") {
     const submission = parseFlowSubmission(content.responseJson);
@@ -297,7 +297,7 @@ async function respond(intent: Intent, from: string, text: string, deps: Messagi
   }
   if (intent.type === "fallback") return staticReplies("fallback");
   if (intent.type === "command" && intent.command === "shop") {
-    return shopFlow();
+    return openShop();
   }
   if (intent.type === "search") {
     const products = deps.discover

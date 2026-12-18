@@ -121,11 +121,15 @@ test("accepts a valid webhook signature", () => {
   assert.equal(verifyWhatsAppWebhookSignature(raw, signature, "secret"), true);
 });
 
-test("incoming shop command offers the Start Shopping button", async () => {
+test("incoming shop command opens the shop flow", async () => {
   const gateway = deps();
   await processWhatsAppWebhook(textPayload("m1", "/shop"), gateway);
-  assert.equal(gateway.sent[0].message.kind, "buttons");
-  assert.deepEqual(gateway.sent[0].message.buttons, [{ id: "cmd:shop", title: "Start Shopping" }]);
+  assert.equal(gateway.sent.length, 1);
+  assert.equal(gateway.sent[0].message.kind, "flow");
+  assert.equal(gateway.sent[0].message.flowId, "1542270517949931");
+  assert.equal(gateway.sent[0].message.screen, "WELCOME");
+  assert.equal(gateway.sent[0].message.cta, "Start Shopping");
+  assert.equal(gateway.sent[0].message.action, "navigate");
 });
 
 test("Start Shopping opens the shop flow", async () => {
@@ -138,10 +142,40 @@ test("Start Shopping opens the shop flow", async () => {
       interactive: { type: "button_reply", button_reply: { id: "cmd:shop", title: "Start Shopping" } },
     }] } }] }],
   }, gateway);
+  assert.equal(gateway.sent.length, 1);
   assert.equal(gateway.sent[0].message.kind, "flow");
   assert.equal(gateway.sent[0].message.flowId, "1542270517949931");
   assert.equal(gateway.sent[0].message.screen, "WELCOME");
   assert.equal(gateway.sent[0].message.cta, "Start Shopping");
+  assert.equal(gateway.sent[0].message.action, "navigate");
+  assert.match(gateway.sent[0].message.token, /^shop-/);
+});
+
+test("shop flow is sent as a WhatsApp interactive flow message", async () => {
+  let payload;
+  await sendWhatsAppMessage("2348012345678", {
+    kind: "flow",
+    body: "Discover products from DeeDyte.",
+    flowId: "1542270517949931",
+    cta: "Start Shopping",
+    token: "shop-1",
+    action: "navigate",
+    screen: "WELCOME",
+    data: { categories: [{ id: "1", title: "Shoes" }] },
+  }, config, async (_url, init) => {
+    payload = JSON.parse(init.body);
+    return { ok: true, status: 200, json: async () => ({ messages: [{ id: "wamid.flow" }] }) };
+  });
+  assert.equal(payload.type, "interactive");
+  assert.equal(payload.interactive.type, "flow");
+  assert.equal(payload.interactive.action.name, "flow");
+  assert.equal(payload.interactive.action.parameters.flow_message_version, "3");
+  assert.equal(payload.interactive.action.parameters.flow_id, "1542270517949931");
+  assert.equal(payload.interactive.action.parameters.flow_cta, "Start Shopping");
+  assert.equal(payload.interactive.action.parameters.flow_token, "shop-1");
+  assert.equal(payload.interactive.action.parameters.flow_action, "navigate");
+  assert.equal(payload.interactive.action.parameters.flow_action_payload.screen, "WELCOME");
+  assert.deepEqual(payload.interactive.action.parameters.flow_action_payload.data.categories, [{ id: "1", title: "Shoes" }]);
 });
 
 test("unknown commands get a fallback with the command list", async () => {
@@ -164,25 +198,42 @@ test("order lookup uses the linked customer and hides other accounts", async () 
   assert.match(gateway.sent[0].message.body, /shipped/);
 });
 
-test("orders and support menu buttons stay empty until their flows exist", async () => {
+test("interactive button replies route to the command", async () => {
   const gateway = deps();
-  for (const [id, title] of [["cmd:orders", "View My Orders"], ["cmd:help", "I Need Support Now"]]) {
-    await processWhatsAppWebhook({
-      entry: [{
-        changes: [{
-          value: {
-            messages: [{
-              id: `m5-${id}`,
-              from: "2348012345678",
-              type: "interactive",
-              interactive: { type: "button_reply", button_reply: { id, title } },
-            }],
-          },
-        }],
+  await processWhatsAppWebhook({
+    entry: [{
+      changes: [{
+        value: {
+          messages: [{
+            id: "m5",
+            from: "2348012345678",
+            type: "interactive",
+            interactive: { type: "button_reply", button_reply: { id: "cmd:help", title: "Help" } },
+          }],
+        },
       }],
-    }, gateway);
-  }
-  assert.equal(gateway.sent.length, 0);
+    }],
+  }, gateway);
+  assert.match(gateway.sent[0].message.body, /\/orders/);
+});
+
+test("orders menu button returns the linked orders", async () => {
+  const gateway = deps();
+  await processWhatsAppWebhook({
+    entry: [{
+      changes: [{
+        value: {
+          messages: [{
+            id: "m5b",
+            from: "2348012345678",
+            type: "interactive",
+            interactive: { type: "button_reply", button_reply: { id: "cmd:orders", title: "View My Orders" } },
+          }],
+        },
+      }],
+    }],
+  }, gateway);
+  assert.match(gateway.sent[0].message.body, /#7/);
 });
 
 test("flow submission parsing keeps the flow token", () => {
