@@ -7,6 +7,7 @@ export const COMMANDS = [
   "payments",
   "support",
   "about",
+  "faqs",
 ] as const;
 
 export type CommandName = (typeof COMMANDS)[number];

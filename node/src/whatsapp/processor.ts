@@ -34,6 +34,8 @@ import {
   productDetailReply,
   productReplies,
   openShopFlow,
+  openFaqFlow,
+  menuReply,
   staticReplies,
   type OrderHit,
   type ProductHit,
@@ -147,6 +149,9 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
   if (content.kind === "button" && content.id === "cmd:shop") {
     return openShop(message, deps);
   }
+  if (content.kind === "button" && content.id === "cmd:faqs") {
+    return openFaqFlow();
+  }
   if (content.kind === "flow") {
     const submission = parseFlowSubmission(content.responseJson);
     console.info(JSON.stringify({
@@ -154,6 +159,13 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
       messageId: message.id,
       flowToken: submission.flowToken,
     }));
+    if (submission.flowToken?.startsWith("faq-")) {
+      const section = flowField(submission.values, "section");
+      if (section === "CONTACT_SUPPORT") {
+        return [{ kind: "text", body: "We received your message. DeeDyte support will reply by email." }];
+      }
+      return menuReply("You can keep exploring DeeDyte or start shopping.");
+    }
     if (submission.flowToken?.startsWith("fee-")) {
       const sessionId = submission.flowToken.slice("fee-".length);
       const pendingFee = readShippingRequest(sessionId);
@@ -295,6 +307,7 @@ async function respond(intent: Intent, message: InboundMessage, text: string, de
   }
   if (intent.type === "command" && intent.command === "returns") return staticReplies("returns");
   if (intent.type === "command" && intent.command === "about") return staticReplies("about");
+  if (intent.type === "command" && intent.command === "faqs") return openFaqFlow();
   if (intent.type === "fallback" && deps.discover && looksLikeRefinement(text)) {
     const products = await deps.discover(from, text);
     if (products.length > 0) return productReplies(products, deps.origin);

@@ -8,10 +8,7 @@ const MENU: OutboundMessage = {
   body: "What would you like to do?",
   buttons: [
     { id: "cmd:shop", title: "Start Shopping" },
-    { id: "cmd:help", title: "Contact Support Now" },
-    { id: "cmd:partner", title: "Partner With DeeDyte" },
-    { id: "cmd:download", title: "Download The DeeDyte App" },
-    { id: "cmd:faqs", title: "Faqs About DeeDyte Mobile App" },
+    { id: "cmd:faqs", title: "Explore DeeDyte Now" },
   ],
 };  
 
@@ -33,6 +30,21 @@ export function staticReplies(kind: "help" | "returns" | "payments" | "support" 
   return [{ kind: "buttons", body: copy[kind], buttons: MENU.kind === "buttons" ? MENU.buttons : [] }];
 }
 
+
+const FAQ_FLOW_ID = "1031321023380128";
+
+export function openFaqFlow(): OutboundMessage[] {
+  const flowId = process.env.WHATSAPP_FAQ_FLOW_ID?.trim() || FAQ_FLOW_ID;
+  return [{
+    kind: "flow",
+    body: "Explore DeeDyte: answers, the app, and support.",
+    flowId,
+    cta: "Explore DeeDyte",
+    token: `faq-${Date.now()}`,
+    action: "navigate",
+    screen: "WELCOME_SCREEN",
+  }];
+}
 
 export async function openShopFlow(
   identity: { phone: string; bsuid: string },
@@ -231,7 +243,7 @@ export function pickupCheckoutReply(product: ProductHit, location: string, origi
   const price = product.price == null ? "the price on the product page" : formatMoney(product.currency, product.price);
   return [checkoutButton(
     `Pick up ${product.name} (${price}) at ${location}. We do not take payment on WhatsApp.`,
-    `${origin}/checkouts?choice=pickup&product=${product.id}&src=wa`,
+    `${origin}/checkouts?choice=pickup&product=${product.id}`,
     "Continue to Checkout",
   )];
 }
@@ -273,7 +285,7 @@ export function shippingCheckoutReply(
     : "";
   return [checkoutButton(
     `${product.name}\nProduct: ${price}\nShipping: ${fee}\nTotal: ${payable}`,
-    `${origin}/checkouts?choice=shipping&product=${product.id}&fee=${encodeURIComponent(String(shippingFee))}${addressParam}&src=wa`,
+    `${origin}/checkouts?choice=shipping&product=${product.id}&fee=${encodeURIComponent(String(shippingFee))}${addressParam}`,
   )];
 }
 
@@ -285,7 +297,7 @@ export function deliveryCheckoutReply(
   const price = product.price == null ? "the price on the product page" : formatMoney(product.currency, product.price);
   return [checkoutButton(
     `Delivery for ${product.name} (${price}) will go to ${details.recipientName}, ${details.address}, ${details.city}, ${details.state}.`,
-    `${origin}/checkouts?choice=shipping&product=${product.id}&src=wa`,
+    `${origin}/checkouts?choice=shipping&product=${product.id}`,
   )];
 }
 

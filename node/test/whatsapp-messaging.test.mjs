@@ -348,6 +348,23 @@ test("BSUID-only Start Shopping still opens the shop flow", async () => {
   assert.equal(gateway.sent[0].message.cta, "Create Account");
 });
 
+test("Explore DeeDyte Now opens the FAQ flow", async () => {
+  const gateway = deps();
+  await processWhatsAppWebhook({
+    entry: [{ changes: [{ value: { messages: [{
+      id: "m-faq",
+      from: "2348012345678",
+      type: "interactive",
+      interactive: { type: "button_reply", button_reply: { id: "cmd:faqs", title: "Explore DeeDyte Now" } },
+    }] } }] }],
+  }, gateway);
+  assert.equal(gateway.sent[0].message.kind, "flow");
+  assert.equal(gateway.sent[0].message.flowId, "1031321023380128");
+  assert.equal(gateway.sent[0].message.action, "navigate");
+  assert.equal(gateway.sent[0].message.screen, "WELCOME_SCREEN");
+  assert.equal(gateway.sent[0].message.cta, "Explore DeeDyte");
+});
+
 test("database lookup failure does not open the flow", async () => {
   const gateway = deps({
     findIdentity: async () => {
