@@ -414,7 +414,6 @@ function disputesScreen(
 
 function walletScreen(
   balance: string,
-  currency: string,
   transactions: Array<{ id: string; title: string; description: string }> = [],
 ): Record<string, unknown> {
   const recent = listRows(transactions, "No transactions yet", "No wallet transactions yet.");
@@ -423,7 +422,6 @@ function walletScreen(
     screen: "WALLET",
     data: {
       balance,
-      currency,
       results_message: empty ? "No wallet transactions yet." : "Recent wallet transactions.",
       recent_transactions: recent,
     },
@@ -599,7 +597,7 @@ function unsupportedAction(screen: string): Record<string, unknown> {
     return ordersScreen("That activity could not be opened. Go back and choose Orders, Returns, or Disputes.");
   }
   if (screen === "WELCOME") {
-    return walletScreen("NGN 0", "NGN", [{ id: "0", title: "Wallet unavailable", description: "That option could not be opened. Go back and choose Wallet again." }]);
+    return walletScreen("NGN 0", [{ id: "0", title: "Wallet unavailable", description: "That option could not be opened. Go back and choose Wallet again." }]);
   }
   if (screen === "WALLET") {
     return walletTransactionsScreen("That wallet step could not be completed. Go back and try again.");
@@ -803,17 +801,17 @@ async function customerDispute(token: string, disputeId: string, customers: Cust
 async function walletOverview(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
   const customer = await requireCustomer(token, customers);
   if ("message" in customer) {
-    return walletScreen("NGN 0", "NGN", [{ id: "0", title: "Account not linked", description: customer.message }]);
+    return walletScreen("NGN 0", [{ id: "0", title: "Account not linked", description: customer.message }]);
   }
   try {
     const wallet = await customers.wallet(customer.id);
-    return walletScreen(wallet.balance, wallet.currency, wallet.transactions);
+    return walletScreen(wallet.balance, wallet.transactions);
   } catch (error) {
     console.error(JSON.stringify({
       event: "whatsapp.flow_wallet_failed",
       error: error instanceof Error ? error.message : "wallet lookup failed",
     }));
-    return walletScreen("NGN 0", "NGN", [{ id: "0", title: "Wallet unavailable", description: "Wallet is unavailable right now." }]);
+    return walletScreen("NGN 0", [{ id: "0", title: "Wallet unavailable", description: "Wallet is unavailable right now." }]);
   }
 }
 

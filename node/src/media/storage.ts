@@ -8,6 +8,7 @@ import {
   putR2Object,
 } from "./r2.js";
 import { parseCloudinaryUrl } from "./cloudinaryUrl.js";
+import { classifyMediaUrl } from "./productThumbnail.js";
 
 export type UploadedMedia = {
   url: string;
@@ -102,8 +103,5 @@ export function isManagedMediaUrl(url: string): boolean {
 }
 
 export function isVideoMediaUrl(url: string): boolean {
-  const value = String(url ?? "").trim();
-  if (!value) return false;
-  if (/\.(mp4|webm|mov|m4v|ogv|ogg|avi|mkv)(\?|#|$)/i.test(value)) return true;
-  return /\/video\/upload\//i.test(value);
+  return classifyMediaUrl(String(url ?? "").trim()) === "video";
 }

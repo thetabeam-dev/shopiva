@@ -23,7 +23,9 @@
     "PRODUCT_RESULTS": [
       "PRODUCT_DETAILS"
     ],
-    "PRODUCT_DETAILS": [],
+    "PRODUCT_DETAILS": [
+      "DELIVERY_SELECTION"
+    ],
     "ACTIVITIES": [
       "ORDERS",
       "RETURNS",
@@ -50,7 +52,13 @@
     "RETURN_DETAILS": [],
     "DISPUTE_DETAILS": [],
     "TRANSACTION_DETAILS": [],
-    "ORDER_APP_LINK": []
+    "ORDER_APP_LINK": [],
+    "DELIVERY_SELECTION": [
+      "PICKUP_CONFIRMATION",
+      "DELIVERY_ADDRESS"
+    ],
+    "PICKUP_CONFIRMATION": [],
+    "DELIVERY_ADDRESS": []
   },
   "screens": [
     {
@@ -440,10 +448,6 @@
           "type": "string",
           "__example__": "NGN 125,000.00"
         },
-        "currency": {
-          "type": "string",
-          "__example__": "NGN"
-        },
         "results_message": {
           "type": "string",
           "__example__": "Recent wallet transactions."
@@ -488,10 +492,6 @@
           {
             "type": "TextSubheading",
             "text": "${data.balance}"
-          },
-          {
-            "type": "TextBody",
-            "text": "Currency: ${data.currency}"
           },
           {
             "type": "TextHeading",
@@ -1363,8 +1363,7 @@
     {
       "id": "PRODUCT_DETAILS",
       "title": "Product Details",
-      "terminal": true,
-      "success": true,
+      "terminal": false,
       "data": {
         "product_id": {
           "type": "string",
@@ -1437,12 +1436,221 @@
             "type": "Footer",
             "label": "Select This Product",
             "on-click-action": {
-              "name": "complete",
+              "name": "navigate",
+              "next": {
+                "type": "screen",
+                "name": "DELIVERY_SELECTION"
+              },
               "payload": {
-                "action": "PRODUCT_SELECTED",
                 "product_id": "${data.product_id}"
               }
             }
+          }
+        ]
+      }
+    },
+    {
+      "id": "DELIVERY_SELECTION",
+      "title": "Delivery Method",
+      "terminal": false,
+      "data": {
+        "product_id": {
+          "type": "string",
+          "__example__": "16"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "delivery_form",
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "How would you like to receive your order?"
+              },
+              {
+                "type": "TextBody",
+                "text": "Choose your preferred delivery method for this purchase."
+              },
+              {
+                "type": "RadioButtonsGroup",
+                "name": "delivery_method",
+                "label": "Delivery method",
+                "required": true,
+                "data-source": [
+                  {
+                    "id": "PICKUP",
+                    "title": "Pickup from vendor"
+                  },
+                  {
+                    "id": "SHIPPING",
+                    "title": "Ship to my location"
+                  }
+                ]
+              },
+              {
+                "type": "If",
+                "condition": "${form.delivery_method} == 'PICKUP'",
+                "then": [
+                  {
+                    "type": "Footer",
+                    "label": "Continue",
+                    "on-click-action": {
+                      "name": "navigate",
+                      "next": {
+                        "type": "screen",
+                        "name": "PICKUP_CONFIRMATION"
+                      },
+                      "payload": {
+                        "product_id": "${data.product_id}"
+                      }
+                    }
+                  }
+                ],
+                "else": [
+                  {
+                    "type": "Footer",
+                    "label": "Continue",
+                    "on-click-action": {
+                      "name": "navigate",
+                      "next": {
+                        "type": "screen",
+                        "name": "DELIVERY_ADDRESS"
+                      },
+                      "payload": {
+                        "product_id": "${data.product_id}"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "PICKUP_CONFIRMATION",
+      "title": "Pickup Confirmation",
+      "terminal": true,
+      "success": true,
+      "data": {
+        "product_id": {
+          "type": "string",
+          "__example__": "16"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "pickup_form",
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "Pickup from Vendor"
+              },
+              {
+                "type": "TextBody",
+                "text": "You have selected to pick up your order directly from the vendor. Continue to proceed with checkout."
+              },
+              {
+                "type": "Footer",
+                "label": "Continue to Checkout",
+                "on-click-action": {
+                  "name": "complete",
+                  "payload": {
+                    "delivery_method": "PICKUP",
+                    "product_id": "${data.product_id}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "DELIVERY_ADDRESS",
+      "title": "Delivery Address",
+      "terminal": true,
+      "success": true,
+      "data": {
+        "product_id": {
+          "type": "string",
+          "__example__": "16"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "address_form",
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "Where should we deliver your order?"
+              },
+              {
+                "type": "TextBody",
+                "text": "Provide your delivery address so the vendor can calculate your shipping fee."
+              },
+              {
+                "type": "TextInput",
+                "name": "address_line_1",
+                "label": "Address Line 1",
+                "input-type": "text",
+                "required": true
+              },
+              {
+                "type": "TextInput",
+                "name": "address_line_2",
+                "label": "Address Line 2",
+                "input-type": "text",
+                "required": true
+              },
+              {
+                "type": "TextInput",
+                "name": "address_line_3",
+                "label": "Address Line 3 (Optional)",
+                "input-type": "text",
+                "required": false
+              },
+              {
+                "type": "TextInput",
+                "name": "state",
+                "label": "State",
+                "input-type": "text",
+                "required": true
+              },
+              {
+                "type": "TextInput",
+                "name": "city",
+                "label": "City",
+                "input-type": "text",
+                "required": true
+              },
+              {
+                "type": "Footer",
+                "label": "Submit Address",
+                "on-click-action": {
+                  "name": "complete",
+                  "payload": {
+                    "delivery_method": "SHIPPING",
+                    "product_id": "${data.product_id}",
+                    "address_line_1": "${form.address_line_1}",
+                    "address_line_2": "${form.address_line_2}",
+                    "address_line_3": "${form.address_line_3}",
+                    "state": "${form.state}",
+                    "city": "${form.city}"
+                  }
+                }
+              }
+            ]
           }
         ]
       }

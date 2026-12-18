@@ -17,6 +17,7 @@ import { ordersTransformer } from "../../transformers/business/orders.js";
 import { orderTransformer } from "../../transformers/business/order.js";
 import { notifyGoogleMerchantProductChange } from "../integrations/googleMerchantSync.js";
 import { queueProductIndex } from "../../search/discover.js";
+import { selectProductThumbnail } from "../../media/productThumbnail.js";
 
 /**
  * Create a new product.
@@ -30,8 +31,12 @@ export async function CreateProductService(payload: CreateProductPayload) {
   const shopRows = await shopModel.getShopById(payload.shop_id);
   if (!shopRows?.length) throw new Error("Shop not found. Create a shop first or use a valid shop ID.");
 
+  const images = Array.isArray(payload.images) ? payload.images : [];
+  const selectedThumbnail = selectProductThumbnail(images);
   const created = await productModel.create({
     ...payload,
+    images,
+    thumbnail_url: selectedThumbnail ?? payload.thumbnail_url ?? null,
     category: payload.category ?? null,
     category_id: payload.category_id ?? null,
   });
@@ -62,6 +67,7 @@ export async function UpdateProductService(payload: Partial<UpdateProductPayload
     subcategory: payload.subcategory !== undefined ? payload.subcategory : existing.subcategory,
     brand: payload.brand !== undefined ? payload.brand : existing.brand,
     images: payload.images ?? existing.images,
+    thumbnail_url: selectProductThumbnail(payload.images ?? existing.images) ?? existing.thumbnail_url,
     videos: payload.videos ?? existing.videos,
     tags: payload.tags ?? existing.tags,
     weight: payload.weight !== undefined ? payload.weight : existing.weight,

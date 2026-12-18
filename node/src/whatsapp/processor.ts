@@ -17,7 +17,7 @@ import {
 } from "./data.js";
 import { isWhatsAppOptOutReply, parseFlowSubmission, parseWebhook, type InboundMessage, type WebhookPayload } from "./inbound.js";
 import { claimDeliverySession, readDeliverySession } from "./delivery.js";
-import { confirmShippingFee, deliveryChoice, loadProductShop, notifyVendorOfShipping, openShippingRequest, readShippingRequest, type ProductShop } from "./shipping.js";
+import { claimCheckoutToken, confirmShippingFee, deliveryChoice, loadProductShop, notifyVendorOfShipping, openShippingRequest, readShippingRequest, type ProductShop } from "./shipping.js";
 import { interpretReplyId, interpretText, type Intent } from "./intent.js";
 import {
   flowReceivedReply,
@@ -195,59 +195,25 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
       if (!pending) {
         return [{ kind: "text", body: "This delivery form has expired or was already submitted. Choose the product again." }];
       }
-      const choice = deliveryChoice(submission.values);
-      const product = await deps.product(pending.productId);
-      if (!product) return [{ kind: "text", body: "That product is no longer available." }];
-      const shop = deps.shop ? await deps.shop(pending.productId) : await loadProductShop(pending.productId);
-      if (!shop) return [{ kind: "text", body: "This product is not linked to a shop yet." }];
-      if (choice === "pickup") {
-        if (!claimDeliverySession(submission.flowToken, submittedId)) {
-          return [{ kind: "text", body: "This delivery form was already submitted." }];
-        }
-        return pickupCheckoutReply(product, shop.location, deps.origin);
-      }
-      const recipientName = flowField(submission.values, "recipient_name");
-      const address = flowField(submission.values, "address_line_1")
-        || flowField(submission.values, "address")
-        || flowField(submission.values, "street_address");
-      const addressLine2 = flowField(submission.values, "address_line_2");
-      const addressLine3 = flowField(submission.values, "address_line_3");
-      const state = flowField(submission.values, "state");
-      const city = flowField(submission.values, "city") || flowField(submission.values, "area");
-      if (choice !== "ship") {
-        return [{ kind: "text", body: "Choose pickup or ship to your location." }];
-      }
-      if (!claimDeliverySession(submission.flowToken, submittedId)) {
-        return [{ kind: "text", body: "This delivery form was already submitted." }];
-      }
-      const request = openShippingRequest({
-        sessionId: submission.flowToken,
-        productId: pending.productId,
-        phone: pending.phone,
-        shopId: shop.shopId,
-        vendorId: shop.vendorId,
-        productPrice: product.price,
-        currency: product.currency,
-        recipientName,
-        address,
-        addressLine2,
-        addressLine3,
-        city,
-        state,
-        instructions: flowField(submission.values, "instructions"),
-        productName: product.name,
-        productImage: product.thumbnail_url || "",
-        quantityLabel: "1",
-      });
-      try {
-        await (deps.notifyVendor ?? notifyVendorOfShipping)(request);
-      } catch (error) {
-        console.error(JSON.stringify({
-          event: "whatsapp.vendor_notify_failed",
-          error: error instanceof Error ? error.message : "notify failed",
-        }));
-      }
-      return shippingRequestedReply(product);
+      return fulfillDelivery(
+        pending.productId,
+        pending.phone,
+        submission.flowToken,
+        submission.values,
+        deps,
+        () => Boolean(claimDeliverySession(submission.flowToken ?? "", submittedId)),
+      );
+    }
+    if (deliveryChoice(submission.values) && flowField(submission.values, "product_id") && submission.flowToken) {
+      const token = submission.flowToken;
+      return fulfillDelivery(
+        flowField(submission.values, "product_id"),
+        message.from,
+        token,
+        submission.values,
+        deps,
+        () => claimCheckoutToken(token),
+      );
     }
     if (flowField(submission.values, "search_type") === "AI_PRODUCT_SEARCH") {
       const query = flowField(submission.values, "search_query");
@@ -350,6 +316,55 @@ async function respond(intent: Intent, message: InboundMessage, text: string, de
     return orderReplies(await deps.orders(linked.id, orderId), deps.origin);
   }
   return staticReplies("fallback");
+}
+
+async function fulfillDelivery(
+  productId: string,
+  phone: string,
+  sessionId: string,
+  values: Record<string, unknown>,
+  deps: MessagingDeps,
+  claim: () => boolean,
+): Promise<OutboundMessage[]> {
+  const choice = deliveryChoice(values);
+  const product = await deps.product(productId);
+  if (!product) return [{ kind: "text", body: "That product is no longer available." }];
+  const shop = deps.shop ? await deps.shop(productId) : await loadProductShop(productId);
+  if (!shop) return [{ kind: "text", body: "This product is not linked to a shop yet." }];
+  if (choice === "pickup") {
+    if (!claim()) return [{ kind: "text", body: "This delivery form was already submitted." }];
+    return pickupCheckoutReply(product, shop.location, deps.origin);
+  }
+  if (choice !== "ship") return [{ kind: "text", body: "Choose pickup or ship to your location." }];
+  if (!claim()) return [{ kind: "text", body: "This delivery form was already submitted." }];
+  const request = openShippingRequest({
+    sessionId,
+    productId,
+    phone,
+    shopId: shop.shopId,
+    vendorId: shop.vendorId,
+    productPrice: product.price,
+    currency: product.currency,
+    recipientName: flowField(values, "recipient_name"),
+    address: flowField(values, "address_line_1") || flowField(values, "address") || flowField(values, "street_address"),
+    addressLine2: flowField(values, "address_line_2"),
+    addressLine3: flowField(values, "address_line_3"),
+    city: flowField(values, "city") || flowField(values, "area"),
+    state: flowField(values, "state"),
+    instructions: flowField(values, "instructions"),
+    productName: product.name,
+    productImage: product.thumbnail_url || "",
+    quantityLabel: "1",
+  });
+  try {
+    await (deps.notifyVendor ?? notifyVendorOfShipping)(request);
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.vendor_notify_failed",
+      error: error instanceof Error ? error.message : "notify failed",
+    }));
+  }
+  return shippingRequestedReply(product);
 }
 
 function presentProducts(products: ProductHit[], origin: string): OutboundMessage[] {

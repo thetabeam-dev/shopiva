@@ -1476,8 +1476,15 @@ export default function VendorCreateProductScreen() {
       if (Array.isArray(uploadedMedia) && uploadedMedia.length > 0) {
         productPayload.images = uploadedMedia.map(item => item.url);
       }
+      const firstImage = uploadedMedia.find(item => {
+        const url = String(item?.url ?? '');
+        const type = String(item?.type ?? '').toLowerCase();
+        if (type.startsWith('image') || type === 'image') return true;
+        if (type.startsWith('video') || type === 'video') return false;
+        return /\.(jpe?g|png|webp|gif|avif)(\?|#|$)/i.test(url);
+      });
       productPayload.thumbnail_url =
-        thumbnailUrl || (uploadedMedia[0] ? uploadedMedia[0].url : null);
+        firstImage?.url || thumbnailUrl || (uploadedMedia[0] ? uploadedMedia[0].url : null);
       productPayload.image_folder_id = productId;
 
       if (editProductId != null) {

@@ -35,6 +35,13 @@ export type ShippingRequest = {
 };
 
 const requests = new Map<string, ShippingRequest>();
+const claimedCheckouts = new Set<string>();
+
+export function claimCheckoutToken(token: string): boolean {
+  if (!token || claimedCheckouts.has(token)) return false;
+  claimedCheckouts.add(token);
+  return true;
+}
 
 export function deliveryChoice(values: Record<string, unknown>): DeliveryChoice | null {
   const raw = ["delivery_method", "delivery_option", "shipping_method", "fulfillment"]

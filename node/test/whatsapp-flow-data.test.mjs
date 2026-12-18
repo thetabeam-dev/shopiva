@@ -215,7 +215,7 @@ test("Activities and Wallet routing and payloads match the Flow screens", () => 
   assert.deepEqual(Object.keys(screens.RETURNS.data), ["results_message", "returns"]);
   assert.deepEqual(Object.keys(screens.DISPUTES.data), ["results_message", "disputes"]);
   assert.deepEqual(flow.routing_model.WALLET_TRANSACTIONS, ["TRANSACTION_DETAILS"]);
-  assert.deepEqual(Object.keys(screens.WALLET.data), ["balance", "currency", "results_message", "recent_transactions"]);
+  assert.deepEqual(Object.keys(screens.WALLET.data), ["balance", "results_message", "recent_transactions"]);
   assert.deepEqual(Object.keys(screens.WALLET_TRANSACTIONS.data), ["results_message", "transactions"]);
   assert.equal(screens.WALLET.layout.children.some((child) => child.type === "RadioButtonsGroup"), true);
   assert.equal(screens.WALLET_TRANSACTIONS.layout.children.some((child) => child.type === "RadioButtonsGroup"), true);
@@ -407,6 +407,12 @@ test("viewing a product returns details and does not complete the flow", async (
   }, catalog());
   assert.equal(response.screen, "PRODUCT_DETAILS");
   assert.equal(response.data.product_id, "16");
+  const shopping = JSON.parse(readFileSync(new URL("../src/whatsapp/shop-flow.json", import.meta.url), "utf8"));
+  const productScreen = shopping.screens.find((screen) => screen.id === "PRODUCT_DETAILS");
+  const selectFooter = productScreen.layout.children.find((child) => child.type === "Footer");
+  assert.equal(productScreen.terminal, false);
+  assert.equal(selectFooter["on-click-action"].next.name, "DELIVERY_SELECTION");
+  assert.deepEqual(shopping.routing_model.DELIVERY_SELECTION, ["PICKUP_CONFIRMATION", "DELIVERY_ADDRESS"]);
   assert.equal(response.data.vendor_name, "Ada Shoes");
   assert.equal(response.data.vendor_location, "Awka, Anambra");
   const gone = await handleFlowDataExchange({
@@ -556,7 +562,7 @@ test("customer activity screens use the linked account only", async () => {
   }, catalog(), customers);
   assert.equal(wallet.screen, "WALLET");
   assert.equal(wallet.data.balance, "NGN 2,500");
-  assert.equal(wallet.data.currency, "NGN");
+  assert.equal("currency" in wallet.data, false);
   assert.equal(wallet.data.recent_transactions[0].id, "txn-1");
   assert.match(wallet.data.results_message, /Recent wallet transactions/);
   const history = await handleFlowDataExchange({

@@ -1,0 +1,32 @@
+{
+  "mode": "apply",
+  "inspected": 155,
+  "videoThumbnails": 4,
+  "replaced": 0,
+  "skippedNoImage": 4,
+  "failures": 0,
+  "changes": [],
+  "skipped": [
+    {
+      "productId": 39,
+      "thumbnailUrl": "https://pub-202deb1e2b0548a1bcc1e3ff1928ef61.r2.dev/prod_1791564629966_ywk12qor/2d67d88a-1456-4566-894c-1f01dab12614-prod_1791564629966_ywk12qor.mp4",
+      "reason": "no valid image in images"
+    },
+    {
+      "productId": 90,
+      "thumbnailUrl": "https://pub-202deb1e2b0548a1bcc1e3ff1928ef61.r2.dev/prod_1792359010907_8mr2vz0o/922a57c2-35f8-4b47-9f48-b1bc6c68714e-prod_1792359010907_8mr2vz0o.mov",
+      "reason": "no valid image in images"
+    },
+    {
+      "productId": 102,
+      "thumbnailUrl": "https://pub-202deb1e2b0548a1bcc1e3ff1928ef61.r2.dev/prod_1793012243228_fe1jlygx/037116f1-0906-4db7-a541-4d9ae17bba64-prod_1793012243228_fe1jlygx.mp4",
+      "reason": "no valid image in images"
+    },
+    {
+      "productId": 104,
+      "thumbnailUrl": "https://pub-202deb1e2b0548a1bcc1e3ff1928ef61.r2.dev/prod_1793022345154_ubpgaria/9a8d669e-b669-450f-8a11-2a3535093491-prod_1793022345154_ubpgaria.mp4",
+      "reason": "no valid image in images"
+    }
+  ],
+  "failed": []
+}

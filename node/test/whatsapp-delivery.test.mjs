@@ -208,3 +208,13 @@ test("shipping waits for the product vendor to set the fee", async () => {
   assert.equal(priced.total, 15500);
   assert.equal(confirmShippingFee(complete.token, "9", 500).ok, false);
 });
+
+test("shop flow delivery completion uses the selected product", async () => {
+  const sent = [];
+  await processWhatsAppWebhook(payload("shop-pickup", {
+    type: "nfm_reply",
+    nfm_reply: { response_json: JSON.stringify({ flow_token: "shop-w-abc", product_id: "16", delivery_method: "PICKUP" }) },
+  }), deliveryDeps(sent));
+  assert.match(sent[0].body, /Pick up Nike Black Sneakers/);
+  assert.match(sent[0].url, /choice=pickup&product=16/);
+});
