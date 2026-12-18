@@ -38,7 +38,7 @@ export default function ExploreBrowse() {
           <p className="ex-muted">Find trusted shops near you, or browse by state.</p>
         </div>
         <div className="ex-hero__tools">
-          <Link href="/explore/map" className="ex-tool">
+          <Link href="/explore/map" className="ex-tool ex-map-entry">
             <IoMapOutline size={16} /> Map view
           </Link>
           <button type="button" className="ex-tool" onClick={() => void reload()} disabled={refreshing || loading}>
@@ -47,7 +47,7 @@ export default function ExploreBrowse() {
         </div>
       </div>
 
-      <Link href="/explore/map" className="ex-search ex-search--pill" aria-label="Search places on map">
+      <Link href="/explore/map" className="ex-search ex-search--pill ex-map-entry" aria-label="Search places on map">
         <IoLocationOutline size={18} color="#8a8a8a" />
         <span className="ex-search__placeholder">Start your search</span>
         <IoSearchOutline size={20} color="#8a8a8a" />

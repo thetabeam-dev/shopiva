@@ -903,6 +903,13 @@
 
 /* ---------- responsive --------------------------------------------------- */
 
+/* Map view is a laptop feature. Below the buyer header's laptop width it stays hidden. */
+@media (max-width: 899px) {
+  .ex-map-entry {
+    display: none;
+  }
+}
+
 @media (max-width: 900px) {
   .ex-title {
     font-size: 24px;

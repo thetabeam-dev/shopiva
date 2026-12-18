@@ -1,78 +1,62 @@
 /**
- * Menu Floater Component
- * 
- * Mobile navigation menu that appears on smaller screens.
- * Provides access to main navigation items.
- * 
- * @module components/floaters/Menu
+ * Mobile navigation menu for the public site header.
+ * Opens from the header menu button on small screens.
  */
 
 import React from "react";
+import {
+  IoBagHandleOutline,
+  IoCompassOutline,
+  IoDownloadOutline,
+  IoHelpCircleOutline,
+  IoLogoWhatsapp,
+  IoMailOutline,
+  IoNewspaperOutline,
+  IoPeopleOutline,
+  IoStorefrontOutline,
+} from "react-icons/io5";
 import "./style.css";
 
-// ============================================================================
-// MENU FLOATER COMPONENT
-// ============================================================================
+const LINKS = [
+  { href: "/explore", label: "Explore", Icon: IoCompassOutline },
+  { href: "/whatsapp/connect", label: "Shop on WhatsApp", Icon: IoLogoWhatsapp },
+  { href: "/#home-showcase", label: "Shop Now", Icon: IoBagHandleOutline },
+  { href: "/download", label: "Download DeeDyte", Icon: IoDownloadOutline },
+  { href: "/partner", label: "Partner With DeeDyte", Icon: IoPeopleOutline },
+  { href: "/blogs", label: "Blog", Icon: IoNewspaperOutline },
+  { href: "/how-it-works", label: "How it works", Icon: IoHelpCircleOutline },
+  { href: "/contact", label: "Contact", Icon: IoMailOutline },
+];
 
-/**
- * Mobile menu floater component
- * 
- * @param {Object} props - Component props
- * @param {Function} props.updateClickOpt - Callback for menu option clicks
- * @param {boolean} props.logged_in - Whether user is logged in
- * @returns {JSX.Element} The mobile menu interface
- */
-export default function MenuComp({ updateClickOpt, logged_in }) {
-  // ============================================================================
-  // EVENT HANDLERS
-  // ============================================================================
-  
-  /**
-   * Handles Resources menu click
-   */
-  const handleResourcesClick = () => {
-    updateClickOpt("resources");
+export default function MenuComp({ onClose, logged_in }) {
+  const close = () => {
+    if (typeof onClose === "function") onClose();
   };
 
-  /**
-   * Handles Solutions menu click
-   */
-  const handleSolutionsClick = () => {
-    updateClickOpt("solutions");
-  };
-
-  /**
-   * Handles Pricing navigation
-   */
-  const handlePricingClick = () => {
-    window.open("/entrepreneur/ng/pricing");
-  };
-
-  /**
-   * Handles Login navigation
-   */
-  const handleLoginClick = () => {
-    window.location.href = "/auth/login";
-  };
-
-  // ============================================================================
-  // RENDER
-  // ============================================================================
-  
   return (
-    <div className="menu-floater">
-      <div className="menu-floater-cnt">
-        {/* Navigation Links */}
+    <div className="menu-floater" onClick={close} role="presentation">
+      <div
+        className="menu-floater-cnt"
+        role="dialog"
+        aria-label="Site menu"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <p className="menu-floater-title">Menu</p>
         <ul>
-          <li onClick={handleResourcesClick}>Resources</li>
-          <li onClick={handleSolutionsClick}>Solutions</li>
-          <li onClick={handlePricingClick}>Pricing</li>
+          {LINKS.map((link) => (
+            <li key={link.href}>
+              <a href={link.href} onClick={close}>
+                <link.Icon size={20} aria-hidden="true" />
+                <span>{link.label}</span>
+              </a>
+            </li>
+          ))}
         </ul>
-
         <div>
-          <button type="button" onClick={handleLoginClick}>
-            {logged_in ? "Continue Selling" : "Start Selling"}
-          </button>
+          <a className="menu-floater-sell" href="/entrepreneur/ng" onClick={close}>
+            <IoStorefrontOutline size={20} aria-hidden="true" />
+            <span>{logged_in ? "Continue Selling" : "Start Selling"}</span>
+          </a>
         </div>
       </div>
     </div>

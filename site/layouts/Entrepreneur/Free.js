@@ -218,27 +218,9 @@ export default function EntrepreneurFreeLayout({ children }) {
    * Handles menu toggle for mobile
    */
   const handleMenu = () => {
-    if (solutionMenu) {
-      setSolutionMenu(false);
-    } else if (resourcesMenu) {
-      setResourcesMenu(false);
-    } else {
-      setMenuActive(!menuActive);
-    }
-  };
-
-  /**
-   * Updates click option for dropdown menus
-   * @param {string} option - The option clicked ('solutions' | 'resources')
-   */
-  const updateClickOpt = (option) => {
-    if (option === "solutions") {
-      setResourcesMenu(false);
-      setSolutionMenu(!solutionMenu);
-    } else {
-      setSolutionMenu(false);
-      setResourcesMenu(!resourcesMenu);
-    }
+    setSolutionMenu(false);
+    setResourcesMenu(false);
+    setMenuActive((open) => !open);
   };
 
   // ============================================================================
@@ -524,7 +506,12 @@ export default function EntrepreneurFreeLayout({ children }) {
       {/* Dropdown Menus */}
       {solutionMenu && <Solution />}
       {resourcesMenu && <Resources />}
-      {menuActive && <MenuComp logged_in={loggedIn} updateClickOpt={updateClickOpt} />}
+      {menuActive && (
+        <MenuComp
+          logged_in={loggedIn}
+          onClose={() => setMenuActive(false)}
+        />
+      )}
 
       {/* Main Content */}
       <main

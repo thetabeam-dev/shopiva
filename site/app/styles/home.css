@@ -1,4 +1,35 @@
 /* ==========================================================================
+   Home (/) styles
+   ========================================================================== */
+
+@keyframes home-chat-bounce {
+
+  0%,
+  80%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.5;
+  }
+
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+@keyframes home-account-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ==========================================================================
    Home (/) hero
    Namespaced `home-*` to avoid the shared entrepreneur layout element styles.
    ========================================================================== */
@@ -53,6 +84,7 @@
   border: 1px solid rgba(255, 255, 255, 0.22);
   color: #e4ff3f;
   font-size: 13px;
+  width: fit-content;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
@@ -313,72 +345,7 @@
 
 /* ---------- Tablet ---------- */
 
-@media (max-width: 960px) {
-  .home-hero {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 40px 28px 80px;
-    gap: 40px;
-  }
-
-  .home-hero-copy {
-    max-width: 100%;
-    flex: none;
-  }
-
-  .home-hero-visual {
-    width: 100%;
-    max-width: 100%;
-    flex: none;
-  }
-
-  .home-hero-image-frame {
-    height: 360px;
-  }
-
-  .home-order-card {
-    right: 12px;
-  }
-}
-
 /* ---------- Mobile ---------- */
-
-@media (max-width: 480px) {
-  .home-page {
-    padding: 72px 10px 10px;
-  }
-
-  .home-hero {
-    border-radius: 7px;
-    padding: 28px 18px 72px;
-    gap: 32px;
-    min-height: unset;
-  }
-
-  .home-hero-text {
-    font-size: 0.98rem;
-  }
-
-  .home-hero-actions {
-    width: 100%;
-  }
-
-  .home-btn {
-    flex: 1 1 140px;
-    padding: 13px 20px;
-  }
-
-  .home-hero-image-frame {
-    height: 260px;
-    border-radius: 7px;
-  }
-
-  .home-order-card {
-    width: calc(100% - 24px);
-    right: 12px;
-    bottom: -24px;
-  }
-}
 
 /* ==========================================================================
    Home (/) sub-category showcase
@@ -519,27 +486,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-@media (max-width: 1100px) {
-  .home-showcase-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 560px) {
-  .home-showcase {
-    padding: 16px 10px 40px;
-  }
-
-  .home-showcase-inner {
-    padding: 20px 12px 14px;
-    border-radius: 7px;
-  }
-
-  .home-showcase-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* ==========================================================================
@@ -795,32 +741,6 @@
   text-align: left;
 }
 
-@media (max-width: 960px) {
-  .home-testimonial-card {
-    flex-basis: calc((100% - 16px) / 2);
-  }
-}
-
-@media (max-width: 560px) {
-  .home-testimonial-card {
-    flex-basis: 88%;
-    min-width: 0;
-  }
-
-  .home-faq {
-    padding: 40px 10px 48px;
-  }
-
-  .home-faq-question {
-    padding: 16px 18px;
-    font-size: 0.98rem;
-  }
-
-  .home-faq-answer {
-    padding: 0 18px 18px;
-  }
-}
-
 /* Keep the carousel track from stretching its flex parent */
 .home-testimonials-inner,
 .home-testimonial-track {
@@ -908,6 +828,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  height: fit-content;
   padding: 14px 16px;
   background: #00351c;
   color: #fff;
@@ -1041,17 +962,6 @@
   animation-delay: 0.3s;
 }
 
-@keyframes home-chat-bounce {
-  0%, 80%, 100% {
-    transform: translateY(0);
-    opacity: 0.5;
-  }
-  40% {
-    transform: translateY(-4px);
-    opacity: 1;
-  }
-}
-
 .home-chat-chips {
   display: flex;
   flex-wrap: wrap;
@@ -1145,18 +1055,6 @@
   cursor: default;
 }
 
-@media (max-width: 480px) {
-  .home-chat {
-    right: 12px;
-    bottom: 12px;
-  }
-
-  .home-chat-panel {
-    width: calc(100vw - 24px);
-    height: min(520px, calc(100vh - 96px));
-  }
-}
-
 /* ==========================================================================
    Home (/) hero feature highlights
    ========================================================================== */
@@ -1233,34 +1131,6 @@
 
 /* Let the full-height hero grow with its content on small screens;
    the bar then joins the normal flow at the bottom of the hero. */
-@media (max-width: 960px) {
-  .home-hero {
-    height: auto;
-    min-height: 100vh;
-    padding-bottom: 0;
-  }
-
-  .home-features {
-    position: static;
-    align-self: stretch;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-start;
-    margin: 8px -28px 0;
-    padding: 28px;
-  }
-
-  .home-feature {
-    max-width: 100%;
-  }
-}
-
-@media (max-width: 480px) {
-  .home-features {
-    margin: 8px -18px 0;
-    padding: 24px 18px;
-  }
-}
 
 /* ==========================================================================
    Header account dropdown (Activities: Orders / Returns / Disputes)
@@ -1432,14 +1302,280 @@
   color: #5d6f67;
 }
 
-@keyframes home-account-pop {
-  from {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.98);
+@media screen and (max-width: 1100px) {
+  .home-showcase-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+}
+
+@media screen and (max-width: 960px) {
+  .home-hero {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 40px 28px 80px;
+    gap: 40px;
+  }
+
+  .home-hero-copy {
+    max-width: 100%;
+    flex: none;
+  }
+
+  .home-hero-visual {
+    width: 100%;
+    max-width: 100%;
+    flex: none;
+  }
+
+  .home-hero-image-frame {
+    height: 360px;
+  }
+
+  .home-order-card {
+    right: 12px;
+  }
+
+  .home-testimonial-card {
+    flex-basis: calc((100% - 16px) / 2);
+  }
+
+  .home-hero {
+    height: auto;
+    min-height: 100vh;
+    padding-bottom: 0;
+  }
+
+  .home-features {
+    position: static;
+    align-self: stretch;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    margin: 8px -28px 0;
+    padding: 28px;
+  }
+
+  .home-feature {
+    max-width: 100%;
+  }
+}
+
+@media screen and (max-width: 560px) {
+  .home-showcase {
+    padding: 16px 10px 40px;
+  }
+
+  .home-showcase-inner {
+    padding: 20px 12px 14px;
+    border-radius: 7px;
+  }
+
+  .home-showcase-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-testimonial-card {
+    flex-basis: 88%;
+    min-width: 0;
+  }
+
+  .home-faq {
+    padding: 40px 10px 48px;
+  }
+
+  .home-faq-question {
+    padding: 16px 18px;
+    font-size: 0.98rem;
+  }
+
+  .home-faq-answer {
+    padding: 0 18px 18px;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .home-hero-copy {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    padding: 40px 0px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+    background: transparent;
+  }
+
+  .home-hero-actions {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 4px;
+  }
+
+  .home-btn {
+    flex: unset;
+    padding: 13px 20px;
+  }
+
+  .home-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 140px;
+    height: 50px;
+    padding: 14px 28px;
+    border-radius: 7px;
+    font-size: 1rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+  }
+
+  .home-store-row {
+    display: flex;
+    justify-content: space-between;
+    /* flex-wrap: wrap; */
+    gap: 12px;
+    margin-top: 4px;
+  }
+
+  .home-store-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: 45%;
+    padding: 8px 16px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #fff;
+    font-size: 0.9rem;
+    text-decoration: none;
+  }
+
+  .home-page {
+    padding: 0px 0px 0px;
+  }
+
+  .home-hero {
+    /* border-radius: 7px; */
+    /* padding: 28px 18px 72px; */
+    gap: 32px;
+    min-height: unset;
+  }
+
+  .home-hero-text {
+    font-size: 0.98rem;
+  }
+
+  .home-hero-actions {
+    width: 100%;
+  }
+
+  /* .home-btn {
+    flex: 1 1 140px;
+    padding: 13px 20px;
+  } */
+
+  .home-hero-image-frame {
+    height: 260px;
+    border-radius: 7px;
+  }
+
+  .home-order-card {
+    width: calc(100% - 24px);
+    right: 12px;
+    bottom: -24px;
+  }
+
+  .home-chat {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    z-index: 9000;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 12px;
+    width: auto;
+    height: auto;
+    background: transparent;
+    pointer-events: none;
+  }
+
+  .home-chat-launcher,
+  .home-chat-panel {
+    pointer-events: auto;
+  }
+
+  .home-chat-launcher {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 58px;
+    height: 58px;
+    padding: 0;
+    position: relative;
+    bottom: auto;
+    right: auto;
+    border: none;
+    border-radius: 50%;
+    background: #00926e;
+    color: #fff;
+    box-shadow: 0 12px 28px -10px rgba(0, 53, 28, 0.7);
+    cursor: pointer;
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+
+  .home-chat-panel {
+    display: flex;
+    flex-direction: column;
+    width: 90%;
+    /* max-width: calc(100vw - 32px); */
+    height: 60%;
+    /* max-height: calc(100vh - 120px); */
+    border-radius: 7px;
+    overflow: hidden;
+    position: relative;
+    bottom: auto;
+    background: #fff;
+    color: #00351c;
+    box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.45);
+    border: 1px solid #dfe6e3;
+  }
+
+  .home-chat-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 5px 16px;
+    background: #00351c;
+    color: #fff;
+  }
+
+  .home-chat-title{
+    height: fit-content;
+  }
+
+  /* .home-chat-panel {
+    width: calc(100vw - 24px);
+    height: min(520px, calc(100vh - 96px));
+  } */
+
+  .home-features {
+    position: relative;
+    height: fit-content;
+    /* display: none; */
+    /* margin: 0px 0px 10px; */
+    /* padding: 24px 18px; */
+    width: 100vw;
+
+  }
+
+  .home-hero-visual {
+    display: none;
   }
 }
 
@@ -1447,6 +1583,7 @@
   .home-account__list {
     animation: none;
   }
+
   .home-account__chevron {
     transition: none;
   }

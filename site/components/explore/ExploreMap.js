@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   IoAdd,
   IoArrowForward,
@@ -40,8 +41,27 @@ const ExploreMapSurface = dynamic(() => import("./ExploreMapSurface"), {
   loading: () => <div className="ex-map__loading">Loading map…</div>,
 });
 
+const LAPTOP_MAP_QUERY = "(min-width: 900px)";
+
 export default function ExploreMap() {
+  const router = useRouter();
+  const [laptopScreen, setLaptopScreen] = useState(false);
   const { kindVendors, loading, error, kind, setKind, reload } = useExplore();
+
+  useEffect(() => {
+    const media = window.matchMedia(LAPTOP_MAP_QUERY);
+    const sync = () => {
+      if (media.matches) {
+        setLaptopScreen(true);
+        return;
+      }
+      setLaptopScreen(false);
+      router.replace("/explore");
+    };
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, [router]);
   const [query, setQuery] = useState("");
   const [selectedPlace, setSelectedPlace] = useState(null);
   const [showMe, setShowMe] = useState(false);
@@ -154,6 +174,14 @@ export default function ExploreMap() {
   }, [pickerOpen]);
 
   const me = showMe && selectedPlace ? selectedPlace : null;
+
+  if (!laptopScreen) {
+    return (
+      <div className="ex-center" role="status">
+        <div className="ex-spinner" aria-label="Loading" />
+      </div>
+    );
+  }
 
   return (
     <div className="ex-mapview">

@@ -13,7 +13,6 @@
 import React from "react";
 import Link from "next/link";
 import PageH1 from "../PageH1";
-import AuthGateLink from "./AuthGateLink";
 import { APP_STORE_URL, PLAY_STORE_URL, SITE_VISION } from "../../lib/siteNavigation";
 
 // Assets
@@ -178,9 +177,9 @@ export default function HomeHero() {
             {/* <Link href="/about" className="home-btn home-btn--outline">
               Get Started
             </Link> */}
-            <AuthGateLink href="/whatsapp/connect" className="home-btn home-btn--primary">
+            <a href="https://wa.me/2348058704246?text=%2Fshop" className="home-btn home-btn--primary">
               Shop Now On WhatsApp
-            </AuthGateLink>
+            </a>
             <Link href="#home-showcase" className="home-btn home-btn--outline">
               Shop Now 
             </Link>
