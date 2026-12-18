@@ -333,6 +333,44 @@ function productResults(message: string, products: FlowProduct[]): Record<string
   return { screen: "PRODUCT_RESULTS", data: { results_message: message, products: rows } };
 }
 
+function itemSummary(
+  items: Array<{ id: string; title: string; description: string }>,
+  empty: string,
+): string {
+  if (items.length === 0) return empty;
+  if (items.length === 1 && items[0]?.id === "0") {
+    return [items[0].title, items[0].description].filter(Boolean).join("\n") || empty;
+  }
+  return items.map((item) => `${item.title} | ${item.description}`).join("\n");
+}
+
+function ordersScreen(summary: string): Record<string, unknown> {
+  return { screen: "ORDERS", data: { orders_summary: summary } };
+}
+
+function returnsScreen(summary: string): Record<string, unknown> {
+  return { screen: "RETURNS", data: { returns_summary: summary } };
+}
+
+function disputesScreen(summary: string): Record<string, unknown> {
+  return { screen: "DISPUTES", data: { disputes_summary: summary } };
+}
+
+function walletScreen(balance: string, currency: string, summary: string): Record<string, unknown> {
+  return {
+    screen: "WALLET",
+    data: {
+      balance,
+      currency,
+      recent_transactions_summary: summary,
+    },
+  };
+}
+
+function walletTransactionsScreen(summary: string): Record<string, unknown> {
+  return { screen: "WALLET_TRANSACTIONS", data: { transactions_summary: summary } };
+}
+
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -427,14 +465,40 @@ export async function handleFlowDataExchange(
         action: requested || null,
         screen: body.screen ?? null,
       }));
-      return productResults("That step could not be completed. Try again.", []);
+      return unsupportedAction(text(body.screen));
   }
+}
+
+const NAVIGATION_ACTIONS: Record<string, string> = {
+  orders: "GET_CUSTOMER_ORDERS",
+  returns: "GET_CUSTOMER_RETURNS",
+  disputes: "GET_CUSTOMER_DISPUTES",
+  wallet: "GET_WALLET_OVERVIEW",
+  shop_by_category: "GET_CATEGORIES",
+};
+
+function namedAction(data: Record<string, unknown>): string {
+  for (const key of ["action", "user_action"]) {
+    const value = text(data[key]);
+    if (value && value !== "data_exchange") return value;
+  }
+  return "";
+}
+
+function navigationAction(data: Record<string, unknown>): string {
+  const selected = text(data.activities_navigation)
+    || text(data.main_navigation)
+    || text(data.explore_navigation)
+    || text(data.activity);
+  return NAVIGATION_ACTIONS[selected] ?? "";
 }
 
 function flowAction(body: FlowExchangeBody): string {
   const data = body.data ?? {};
-  const named = text(data.action);
-  if (named && named !== "data_exchange") return named;
+  const named = namedAction(data);
+  if (named) return named;
+  const selected = navigationAction(data);
+  if (selected) return selected;
   const screen = text(body.screen);
   if (screen === "SEARCH_PRODUCTS" || text(data.search_query)) return "AI_PRODUCT_SEARCH";
   if (screen === "ORDERS" || text(data.order_id)) return "GET_CUSTOMER_ORDER";
@@ -448,6 +512,31 @@ function flowAction(body: FlowExchangeBody): string {
   if (screen === "EXPLORE") return "GET_CATEGORIES";
   if (screen === "WALLET") return "GET_WALLET_TRANSACTIONS";
   return "";
+}
+
+function unsupportedAction(screen: string): Record<string, unknown> {
+  if (screen === "ACTIVITIES") {
+    return ordersScreen("That activity could not be opened. Go back and choose Orders, Returns, or Disputes.");
+  }
+  if (screen === "WELCOME") {
+    return walletScreen("NGN 0", "NGN", "That option could not be opened. Go back and choose Wallet again.");
+  }
+  if (screen === "WALLET") {
+    return walletTransactionsScreen("That wallet step could not be completed. Go back and try again.");
+  }
+  if (screen === "ORDERS") {
+    return ordersScreen("That order could not be opened. Go back and try again.");
+  }
+  if (screen === "RETURNS") {
+    return returnsScreen("That return could not be opened. Go back and try again.");
+  }
+  if (screen === "DISPUTES") {
+    return disputesScreen("That dispute could not be opened. Go back and try again.");
+  }
+  if (screen === "WALLET_TRANSACTIONS") {
+    return walletTransactionsScreen("Transactions are unavailable right now. Go back and try again.");
+  }
+  return productResults("That step could not be completed. Try again.", []);
 }
 
 function signupError(message: string): Record<string, unknown> {
@@ -512,42 +601,38 @@ async function getCategories(catalog: Catalog): Promise<Record<string, unknown>>
 
 async function customerOrders(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
   const customer = await requireCustomer(token, customers);
-  if ("message" in customer) {
-    return { screen: "ORDERS", data: { results_message: customer.message, orders: [{ id: "0", title: "Account not linked", description: customer.message }] } };
-  }
+  if ("message" in customer) return ordersScreen(customer.message);
   try {
     const orders = await customers.orders(customer.id);
-    const empty = orders.length === 1 && orders[0]?.id === "0";
-    return {
-      screen: "ORDERS",
-      data: {
-        results_message: empty ? "You have no orders yet." : "Your recent orders.",
-        orders,
-      },
-    };
+    return ordersScreen(itemSummary(orders, "You have no orders yet."));
   } catch (error) {
     console.error(JSON.stringify({
       event: "whatsapp.flow_orders_failed",
       error: error instanceof Error ? error.message : "order lookup failed",
     }));
-    return { screen: "ORDERS", data: { results_message: "Orders are unavailable right now.", orders: [{ id: "0", title: "Orders unavailable", description: "Try again in a moment." }] } };
+    return ordersScreen("Orders are unavailable right now.");
   }
 }
 
 async function customerOrder(token: string, orderId: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
   const customer = await requireCustomer(token, customers);
-  if ("message" in customer) {
-    return { screen: "ORDERS", data: { results_message: customer.message, orders: [{ id: "0", title: "Account not linked", description: customer.message }] } };
-  }
+  if ("message" in customer) return ordersScreen(customer.message);
   if (!orderId || orderId === "0") {
     return customerOrders(token, customers);
   }
   try {
     const order = await customers.order(customer.id, orderId);
     if (!order) {
-      return { screen: "ORDERS", data: { results_message: "That order is not on this account.", orders: await customers.orders(customer.id) } };
+      const orders = await customers.orders(customer.id);
+      return ordersScreen(`That order is not on this account.\n${itemSummary(orders, "You have no orders yet.")}`);
     }
-    return { screen: "ORDER_DETAILS", data: order };
+    return ordersScreen([
+      order.order_reference,
+      order.product_info,
+      order.order_status,
+      order.order_date,
+      order.order_amount,
+    ].filter(Boolean).join(" | "));
   } catch (error) {
     console.error(JSON.stringify({
       event: "whatsapp.flow_order_failed",
@@ -559,115 +644,65 @@ async function customerOrder(token: string, orderId: string, customers: Customer
 
 async function customerReturns(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
   const customer = await requireCustomer(token, customers);
-  if ("message" in customer) {
-    return { screen: "RETURNS", data: { results_message: customer.message, returns: [{ id: "0", title: "Account not linked", description: customer.message }] } };
-  }
+  if ("message" in customer) return returnsScreen(customer.message);
   try {
     const returns = await customers.returns(customer.id);
-    const empty = returns.length === 1 && returns[0]?.id === "0";
-    return {
-      screen: "RETURNS",
-      data: {
-        results_message: empty ? "You have no return requests." : "Your return requests.",
-        returns,
-      },
-    };
+    return returnsScreen(itemSummary(returns, "You have no return requests."));
   } catch (error) {
     console.error(JSON.stringify({
       event: "whatsapp.flow_returns_failed",
       error: error instanceof Error ? error.message : "return lookup failed",
     }));
-    return { screen: "RETURNS", data: { results_message: "Returns are unavailable right now.", returns: [{ id: "0", title: "Returns unavailable", description: "Try again in a moment." }] } };
+    return returnsScreen("Returns are unavailable right now.");
   }
 }
 
 async function customerDisputes(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
   const customer = await requireCustomer(token, customers);
-  if ("message" in customer) {
-    return { screen: "DISPUTES", data: { results_message: customer.message, disputes: [{ id: "0", title: "Account not linked", description: customer.message }] } };
-  }
+  if ("message" in customer) return disputesScreen(customer.message);
   try {
     const disputes = await customers.disputes(customer.id);
-    const empty = disputes.length === 1 && disputes[0]?.id === "0";
-    return {
-      screen: "DISPUTES",
-      data: {
-        results_message: empty ? "You have no disputes." : "Your disputes.",
-        disputes,
-      },
-    };
+    return disputesScreen(itemSummary(disputes, "You have no disputes."));
   } catch (error) {
     console.error(JSON.stringify({
       event: "whatsapp.flow_disputes_failed",
       error: error instanceof Error ? error.message : "dispute lookup failed",
     }));
-    return { screen: "DISPUTES", data: { results_message: "Disputes are unavailable right now.", disputes: [{ id: "0", title: "Disputes unavailable", description: "Try again in a moment." }] } };
+    return disputesScreen("Disputes are unavailable right now.");
   }
 }
 
 async function walletOverview(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
   const customer = await requireCustomer(token, customers);
-  if ("message" in customer) {
-    return {
-      screen: "WALLET",
-      data: {
-        balance: "NGN 0",
-        currency: "NGN",
-        summary: customer.message,
-        transactions: [{ id: "0", title: "Account not linked", description: customer.message }],
-      },
-    };
-  }
+  if ("message" in customer) return walletScreen("NGN 0", "NGN", customer.message);
   try {
     const wallet = await customers.wallet(customer.id);
-    const empty = wallet.transactions.length === 1 && wallet.transactions[0]?.id === "0";
-    return {
-      screen: "WALLET",
-      data: {
-        balance: wallet.balance,
-        currency: wallet.currency,
-        summary: empty ? "No wallet transactions yet." : "Recent wallet activity.",
-        transactions: wallet.transactions,
-      },
-    };
+    return walletScreen(
+      wallet.balance,
+      wallet.currency,
+      itemSummary(wallet.transactions, "No wallet transactions yet."),
+    );
   } catch (error) {
     console.error(JSON.stringify({
       event: "whatsapp.flow_wallet_failed",
       error: error instanceof Error ? error.message : "wallet lookup failed",
     }));
-    return {
-      screen: "WALLET",
-      data: {
-        balance: "NGN 0",
-        currency: "NGN",
-        summary: "Wallet is unavailable right now.",
-        transactions: [{ id: "0", title: "Wallet unavailable", description: "Try again in a moment." }],
-      },
-    };
+    return walletScreen("NGN 0", "NGN", "Wallet is unavailable right now.");
   }
 }
 
 async function walletTransactions(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
   const customer = await requireCustomer(token, customers);
-  if ("message" in customer) {
-    return { screen: "WALLET_TRANSACTIONS", data: { results_message: customer.message, transactions: [{ id: "0", title: "Account not linked", description: customer.message }] } };
-  }
+  if ("message" in customer) return walletTransactionsScreen(customer.message);
   try {
     const transactions = await customers.transactions(customer.id);
-    const empty = transactions.length === 1 && transactions[0]?.id === "0";
-    return {
-      screen: "WALLET_TRANSACTIONS",
-      data: {
-        results_message: empty ? "You have no wallet transactions." : "Your wallet transactions.",
-        transactions,
-      },
-    };
+    return walletTransactionsScreen(itemSummary(transactions, "You have no wallet transactions."));
   } catch (error) {
     console.error(JSON.stringify({
       event: "whatsapp.flow_wallet_transactions_failed",
       error: error instanceof Error ? error.message : "transaction lookup failed",
     }));
-    return { screen: "WALLET_TRANSACTIONS", data: { results_message: "Transactions are unavailable right now.", transactions: [{ id: "0", title: "Transactions unavailable", description: "Try again in a moment." }] } };
+    return walletTransactionsScreen("Transactions are unavailable right now.");
   }
 }
 
@@ -772,7 +807,9 @@ export async function WhatsAppFlowDataController(request: Request, response: Res
       event: "whatsapp.flow_request",
       action: body.action ?? null,
       payloadAction: typeof data.action === "string" ? data.action : null,
+      userAction: typeof data.user_action === "string" ? data.user_action : null,
       screen: body.screen ?? null,
+      dataKeys: Object.keys(data),
     }));
     const flowResponse = await handleFlowDataExchange(body);
     const dataKeys = flowResponse.data && typeof flowResponse.data === "object"

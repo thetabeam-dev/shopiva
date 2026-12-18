@@ -157,6 +157,46 @@ test("INIT uses the launch session and does not look the customer up again", asy
   assert.equal(openedNew.data.error_message, "");
 });
 
+test("Activities and Wallet routing and payloads match the Flow screens", () => {
+  const flow = JSON.parse(readFileSync(new URL("../src/whatsapp/shop-flow.json", import.meta.url), "utf8"));
+  assert.deepEqual(flow.routing_model.WELCOME, ["EXPLORE", "ACTIVITIES", "WALLET"]);
+  assert.deepEqual(flow.routing_model.EXPLORE, ["SEARCH_PRODUCTS", "CATEGORY_SELECTION"]);
+  assert.deepEqual(flow.routing_model.ACTIVITIES, ["ORDERS", "RETURNS", "DISPUTES"]);
+  assert.deepEqual(flow.routing_model.WALLET, ["WALLET_TRANSACTIONS"]);
+  const screens = Object.fromEntries(flow.screens.map((screen) => [screen.id, screen]));
+  for (const id of ["ORDERS", "RETURNS", "DISPUTES", "WALLET", "WALLET_TRANSACTIONS", "PRODUCT_RESULTS"]) {
+    assert.ok(screens[id], id);
+  }
+  const payloads = [];
+  const walk = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+      return;
+    }
+    if (node["on-click-action"]?.payload) payloads.push(node["on-click-action"].payload);
+    Object.values(node).forEach(walk);
+  };
+  walk(flow.screens);
+  const actions = payloads.map((payload) => payload.action).filter(Boolean);
+  for (const action of [
+    "GET_CUSTOMER_ORDERS",
+    "GET_CUSTOMER_RETURNS",
+    "GET_CUSTOMER_DISPUTES",
+    "GET_WALLET_OVERVIEW",
+    "GET_WALLET_TRANSACTIONS",
+    "AI_PRODUCT_SEARCH",
+    "GET_CATEGORIES",
+  ]) {
+    assert.ok(actions.includes(action), action);
+  }
+  assert.deepEqual(Object.keys(screens.ORDERS.data), ["orders_summary"]);
+  assert.deepEqual(Object.keys(screens.RETURNS.data), ["returns_summary"]);
+  assert.deepEqual(Object.keys(screens.DISPUTES.data), ["disputes_summary"]);
+  assert.deepEqual(Object.keys(screens.WALLET.data), ["balance", "currency", "recent_transactions_summary"]);
+  assert.deepEqual(Object.keys(screens.WALLET_TRANSACTIONS.data), ["transactions_summary"]);
+});
+
 test("INIT screens are published entry screens and WELCOME data stays empty", async () => {
   const flow = JSON.parse(readFileSync(new URL("../src/whatsapp/shop-flow.json", import.meta.url), "utf8"));
   const inbound = new Set(Object.values(flow.routing_model).flat());
@@ -377,17 +417,19 @@ test("customer activity screens use the linked account only", async () => {
   const orders = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
+    screen: "ACTIVITIES",
     data: { action: "GET_CUSTOMER_ORDERS", customer_id: "99" },
   }, catalog(), customers);
   assert.equal(orders.screen, "ORDERS");
-  assert.equal(orders.data.orders[0].id, "7");
+  assert.match(orders.data.orders_summary, /Order #7/);
+  assert.deepEqual(Object.keys(orders.data), ["orders_summary"]);
   const detail = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
     data: { action: "GET_CUSTOMER_ORDER", order_id: "7" },
   }, catalog(), customers);
-  assert.equal(detail.screen, "ORDER_DETAILS");
-  assert.equal(detail.data.order_reference, "Order #7");
+  assert.equal(detail.screen, "ORDERS");
+  assert.match(detail.data.orders_summary, /Order #7/);
   const missing = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
@@ -397,35 +439,104 @@ test("customer activity screens use the linked account only", async () => {
   const returns = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
+    screen: "ACTIVITIES",
     data: { action: "GET_CUSTOMER_RETURNS" },
   }, catalog(), customers);
   assert.equal(returns.screen, "RETURNS");
-  assert.match(returns.data.results_message, /no return/);
+  assert.match(returns.data.returns_summary, /no return/i);
   const disputes = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
+    screen: "ACTIVITIES",
     data: { action: "GET_CUSTOMER_DISPUTES" },
   }, catalog(), customers);
-  assert.equal(disputes.data.disputes[0].title, "DSP-3");
+  assert.equal(disputes.screen, "DISPUTES");
+  assert.match(disputes.data.disputes_summary, /DSP-3/);
   const wallet = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
+    screen: "WELCOME",
     data: { action: "GET_WALLET_OVERVIEW" },
   }, catalog(), customers);
   assert.equal(wallet.screen, "WALLET");
   assert.equal(wallet.data.balance, "NGN 2,500");
+  assert.equal(wallet.data.currency, "NGN");
+  assert.match(wallet.data.recent_transactions_summary, /credit/);
+  assert.deepEqual(Object.keys(wallet.data).sort(), ["balance", "currency", "recent_transactions_summary"]);
   const history = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
+    screen: "WALLET",
     data: { action: "GET_WALLET_TRANSACTIONS" },
   }, catalog(), customers);
   assert.equal(history.screen, "WALLET_TRANSACTIONS");
+  assert.match(history.data.transactions_summary, /credit/);
   const stranger = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-other",
     data: { action: "GET_CUSTOMER_ORDERS" },
   }, catalog(), customers);
-  assert.match(stranger.data.results_message, /not linked/);
+  assert.match(stranger.data.orders_summary, /not linked/);
+});
+
+test("NavigationList ids open Activities and Wallet screens", async () => {
+  const customers = {
+    customerId: async () => "42",
+    orders: async () => [{ id: "7", title: "Order #7 - NGN 50,000", description: "Sample phone · shipped · 2026-12-01" }],
+    order: async () => null,
+    returns: async () => [{ id: "0", title: "No returns yet", description: "Your return requests will appear here." }],
+    disputes: async () => [{ id: "3", title: "DSP-3", description: "Order #7 · open · 2026-12-02" }],
+    wallet: async () => ({
+      balance: "NGN 2,500",
+      currency: "NGN",
+      transactions: [{ id: "txn-1", title: "credit - NGN 2,500", description: "top-up · success · 2026-12-01" }],
+    }),
+    transactions: async () => [{ id: "txn-1", title: "credit - NGN 2,500", description: "top-up · success · 2026-12-01" }],
+  };
+  const orders = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    screen: "ACTIVITIES",
+    data: { activities_navigation: "orders" },
+  }, catalog(), customers);
+  assert.equal(orders.screen, "ORDERS");
+  const returns = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    screen: "ACTIVITIES",
+    data: { activities_navigation: "returns" },
+  }, catalog(), customers);
+  assert.equal(returns.screen, "RETURNS");
+  const disputes = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    screen: "ACTIVITIES",
+    data: { user_action: "GET_CUSTOMER_DISPUTES" },
+  }, catalog(), customers);
+  assert.equal(disputes.screen, "DISPUTES");
+  const wallet = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    screen: "WELCOME",
+    data: { main_navigation: "wallet" },
+  }, catalog(), customers);
+  assert.equal(wallet.screen, "WALLET");
+  const unknownActivities = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    screen: "ACTIVITIES",
+    data: { activities_navigation: "unknown" },
+  }, catalog(), customers);
+  assert.notEqual(unknownActivities.screen, "PRODUCT_RESULTS");
+  assert.equal(unknownActivities.screen, "ORDERS");
+  const unknownWallet = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    screen: "WELCOME",
+    data: {},
+  }, catalog(), customers);
+  assert.notEqual(unknownWallet.screen, "PRODUCT_RESULTS");
+  assert.equal(unknownWallet.screen, "WALLET");
 });
 
 test("an unknown shopping option stays on welcome", async () => {

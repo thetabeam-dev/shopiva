@@ -197,7 +197,8 @@
                 "on-click-action": {
                   "name": "data_exchange",
                   "payload": {
-                    "action": "GET_WALLET_OVERVIEW"
+                    "action": "GET_WALLET_OVERVIEW",
+                    "user_action": "GET_WALLET_OVERVIEW"
                   }
                 }
               }
@@ -244,7 +245,8 @@
                 "on-click-action": {
                   "name": "data_exchange",
                   "payload": {
-                    "action": "GET_CATEGORIES"
+                    "action": "GET_CATEGORIES",
+                    "user_action": "GET_CATEGORIES"
                   }
                 }
               }
@@ -276,7 +278,8 @@
                 "on-click-action": {
                   "name": "data_exchange",
                   "payload": {
-                    "action": "GET_CUSTOMER_ORDERS"
+                    "action": "GET_CUSTOMER_ORDERS",
+                    "user_action": "GET_CUSTOMER_ORDERS"
                   }
                 }
               },
@@ -289,7 +292,8 @@
                 "on-click-action": {
                   "name": "data_exchange",
                   "payload": {
-                    "action": "GET_CUSTOMER_RETURNS"
+                    "action": "GET_CUSTOMER_RETURNS",
+                    "user_action": "GET_CUSTOMER_RETURNS"
                   }
                 }
               },
@@ -302,7 +306,8 @@
                 "on-click-action": {
                   "name": "data_exchange",
                   "payload": {
-                    "action": "GET_CUSTOMER_DISPUTES"
+                    "action": "GET_CUSTOMER_DISPUTES",
+                    "user_action": "GET_CUSTOMER_DISPUTES"
                   }
                 }
               }
@@ -430,7 +435,8 @@
             "on-click-action": {
               "name": "data_exchange",
               "payload": {
-                "action": "GET_WALLET_TRANSACTIONS"
+                "action": "GET_WALLET_TRANSACTIONS",
+                "user_action": "GET_WALLET_TRANSACTIONS"
               }
             }
           }
