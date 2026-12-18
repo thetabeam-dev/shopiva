@@ -88,10 +88,21 @@ test("parses a JSON string and an object the same way", () => {
   assert.ok(fromObject.some((option) => option.title === "Backpacks"));
 });
 
-test("INIT returns every category", async () => {
+test("INIT returns the dashboard", async () => {
   const response = await handleFlowDataExchange({
     action: "INIT",
     flow_token: "shop-1",
+  }, catalog());
+  assert.equal(response.screen, "WELCOME");
+  assert.deepEqual(response.data, {});
+});
+
+test("GET_CATEGORIES returns the category list", async () => {
+  const response = await handleFlowDataExchange({
+    action: "data_exchange",
+    screen: "EXPLORE",
+    flow_token: "shop-1",
+    data: { action: "GET_CATEGORIES" },
   }, catalog());
   assert.equal(response.screen, "CATEGORY_SELECTION");
   assert.equal(response.data.categories.length, 2);
@@ -99,9 +110,10 @@ test("INIT returns every category", async () => {
 
 test("empty category list is still a valid screen", async () => {
   const response = await handleFlowDataExchange({
-    action: "INIT",
+    action: "data_exchange",
     flow_token: "shop-1",
-  }, { categories: async () => [], subcategories: async () => null });
+    data: { action: "GET_CATEGORIES" },
+  }, { ...catalog(), categories: async () => [] });
   assert.deepEqual(response.data.categories, []);
 });
 
@@ -135,7 +147,7 @@ test("invalid category and empty product types return an error screen", async ()
 
 test("invalid flow token and invalid subcategory are rejected", async () => {
   const token = await handleFlowDataExchange({ action: "INIT", flow_token: "" }, catalog());
-  assert.match(token.data.error_message, /not valid/);
+  assert.equal(token.screen, "WELCOME");
   const bad = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
@@ -218,13 +230,97 @@ test("viewing a product returns details and does not complete the flow", async (
   assert.equal(gone.screen, "PRODUCT_RESULTS");
 });
 
-test("INIT still loads the category list", async () => {
-  const response = await handleFlowDataExchange({
-    action: "INIT",
+test("customer activity screens use the linked account only", async () => {
+  const customers = {
+    customerId: async (token) => token === "shop-1" ? "42" : null,
+    orders: async (customerId) => {
+      assert.equal(customerId, "42");
+      return [{ id: "7", title: "Order #7 - NGN 50,000", description: "Sample phone · shipped · 2026-12-01" }];
+    },
+    order: async (customerId, orderId) => {
+      assert.equal(customerId, "42");
+      if (orderId !== "7") return null;
+      return {
+        order_reference: "Order #7",
+        product_info: "Sample phone",
+        order_status: "shipped",
+        order_date: "2026-12-01",
+        order_amount: "NGN 50,000",
+      };
+    },
+    returns: async (customerId) => {
+      assert.equal(customerId, "42");
+      return [{ id: "0", title: "No returns yet", description: "Your return requests will appear here." }];
+    },
+    disputes: async (customerId) => {
+      assert.equal(customerId, "42");
+      return [{ id: "3", title: "DSP-3", description: "Order #7 · open · 2026-12-02" }];
+    },
+    wallet: async (customerId) => {
+      assert.equal(customerId, "42");
+      return {
+        balance: "NGN 2,500",
+        currency: "NGN",
+        transactions: [{ id: "txn-1", title: "credit - NGN 2,500", description: "top-up · success · 2026-12-01" }],
+      };
+    },
+    transactions: async (customerId) => {
+      assert.equal(customerId, "42");
+      return [{ id: "txn-1", title: "credit - NGN 2,500", description: "top-up · success · 2026-12-01" }];
+    },
+  };
+  const orders = await handleFlowDataExchange({
+    action: "data_exchange",
     flow_token: "shop-1",
-  }, catalog());
-  assert.equal(response.screen, "CATEGORY_SELECTION");
-  assert.equal(response.data.categories.length, 2);
+    data: { action: "GET_CUSTOMER_ORDERS", customer_id: "99" },
+  }, catalog(), customers);
+  assert.equal(orders.screen, "ORDERS");
+  assert.equal(orders.data.orders[0].id, "7");
+  const detail = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "GET_CUSTOMER_ORDER", order_id: "7" },
+  }, catalog(), customers);
+  assert.equal(detail.screen, "ORDER_DETAILS");
+  assert.equal(detail.data.order_reference, "Order #7");
+  const missing = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "GET_CUSTOMER_ORDER", order_id: "8" },
+  }, catalog(), customers);
+  assert.equal(missing.screen, "ORDERS");
+  const returns = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "GET_CUSTOMER_RETURNS" },
+  }, catalog(), customers);
+  assert.equal(returns.screen, "RETURNS");
+  assert.match(returns.data.results_message, /no return/);
+  const disputes = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "GET_CUSTOMER_DISPUTES" },
+  }, catalog(), customers);
+  assert.equal(disputes.data.disputes[0].title, "DSP-3");
+  const wallet = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "GET_WALLET_OVERVIEW" },
+  }, catalog(), customers);
+  assert.equal(wallet.screen, "WALLET");
+  assert.equal(wallet.data.balance, "NGN 2,500");
+  const history = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "GET_WALLET_TRANSACTIONS" },
+  }, catalog(), customers);
+  assert.equal(history.screen, "WALLET_TRANSACTIONS");
+  const stranger = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-other",
+    data: { action: "GET_CUSTOMER_ORDERS" },
+  }, catalog(), customers);
+  assert.match(stranger.data.results_message, /not linked/);
 });
 
 test("an unknown shopping option stays on welcome", async () => {

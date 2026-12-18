@@ -1,7 +1,6 @@
 import type { OutboundMessage } from "./client.js";
 import { sendWhatsAppMessage } from "./client.js";
 import { getMessagingConfig } from "./config.js";
-import { listFlowCategories } from "./flowCatalog.js";
 import { discoverProducts, searchByCategorySelection } from "../search/discover.js";
 import { looksLikeRefinement } from "../search/interpret.js";
 import {
@@ -98,16 +97,8 @@ function preview(message: InboundMessage): string {
   return content.kind;
 }
 
-async function openShop(): Promise<OutboundMessage[]> {
-  try {
-    return openShopFlow(await listFlowCategories());
-  } catch (error) {
-    console.error(JSON.stringify({
-      event: "whatsapp.shop_categories_failed",
-      error: error instanceof Error ? error.message : "category lookup failed",
-    }));
-    return openShopFlow();
-  }
+function openShop(phone: string): OutboundMessage[] {
+  return openShopFlow(phone);
 }
 
 async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise<OutboundMessage[]> {
@@ -117,7 +108,7 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
     return [{ kind: "text", body: "You are opted out of DeeDyte marketing messages on WhatsApp." }];
   }
   if (content.kind === "button" && content.id === "cmd:shop") {
-    return openShop();
+    return openShop(message.from);
   }
   if (content.kind === "flow") {
     const submission = parseFlowSubmission(content.responseJson);
@@ -297,7 +288,7 @@ async function respond(intent: Intent, from: string, text: string, deps: Messagi
   }
   if (intent.type === "fallback") return staticReplies("fallback");
   if (intent.type === "command" && intent.command === "shop") {
-    return openShop();
+    return openShop(from);
   }
   if (intent.type === "search") {
     const products = deps.discover

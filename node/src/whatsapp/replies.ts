@@ -1,6 +1,7 @@
 import type { OutboundMessage } from "./client.js";
 import { getMessagingConfig } from "./config.js";
 import { openDeliverySession } from "./delivery.js";
+import { rememberFlowSession } from "./flowSession.js";
 
 const MENU: OutboundMessage = {
   kind: "buttons",
@@ -31,20 +32,19 @@ export function staticReplies(kind: "help" | "returns" | "payments" | "support" 
 }
 
 
-export function openShopFlow(categories: Array<{ id: string; title: string }> = []): OutboundMessage[] {
+export function openShopFlow(phone: string): OutboundMessage[] {
   const flowId = process.env.WHATSAPP_SHOP_FLOW_ID?.trim() || "1542270517949931";
   const screen = process.env.WHATSAPP_SHOP_FLOW_SCREEN?.trim() || "WELCOME";
   const media = process.env.WHATSAPP_SHOP_FLOW_IMAGE?.trim();
   return [{
     kind: "flow",
     ...(media ? { media } : {}),
-    body: "Discover products from DeeDyte.",
+    body: "Open your DeeDyte dashboard.",
     flowId,
     cta: "Start Shopping",
-    token: `shop-${Date.now()}`,
+    token: rememberFlowSession(phone),
     action: "navigate",
     screen,
-    data: { categories },
   }];
 }
 

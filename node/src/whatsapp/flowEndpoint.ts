@@ -9,6 +9,7 @@ import {
   subcategoryTitle,
   type FlowOption,
 } from "./flowCatalog.js";
+import { databaseCustomers, type CustomerFlowStore } from "./flowCustomer.js";
 import { decryptFlowRequest, encryptFlowResponse, type EncryptedFlowRequest } from "./flows.js";
 
 const BLANK_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
@@ -337,9 +338,24 @@ function errorScreen(screen: string, message: string): Record<string, unknown> {
   return { screen, data: { error_message: message } };
 }
 
+function identityMessage(reason: "missing" | "expired"): string {
+  if (reason === "expired") return "This shopping session has expired. Open the DeeDyte menu again.";
+  return "This WhatsApp number is not linked to one DeeDyte account. Add it as your profile phone, then try again.";
+}
+
+async function requireCustomer(
+  token: string,
+  customers: CustomerFlowStore,
+): Promise<{ id: string } | { message: string }> {
+  const id = await customers.customerId(token);
+  if (id) return { id };
+  return { message: identityMessage("missing") };
+}
+
 export async function handleFlowDataExchange(
   body: FlowExchangeBody,
   catalog: Catalog = databaseCatalog,
+  customers: CustomerFlowStore = databaseCustomers,
 ): Promise<Record<string, unknown>> {
   if (body.action === "ping") return { data: { status: "active" } };
 
@@ -347,26 +363,19 @@ export async function handleFlowDataExchange(
   const secret = process.env.WHATSAPP_FLOW_TOKEN_SECRET?.trim();
   const tokenOk = Boolean(token) && (!secret || token === secret || token.startsWith("shop-"));
   if (!tokenOk) {
-    return errorScreen(body.screen || "CATEGORY_SELECTION", "This shopping session is not valid.");
+    return { screen: "WELCOME", data: {} };
   }
 
   const data = body.data ?? {};
   const requested = flowAction(body);
 
   if (body.action === "BACK" || body.action === "INIT") {
-    try {
-      const categories = await catalog.categories();
-      return { screen: "CATEGORY_SELECTION", data: { categories } };
-    } catch (error) {
-      console.error(JSON.stringify({
-        event: "whatsapp.flow_categories_failed",
-        error: error instanceof Error ? error.message : "category lookup failed",
-      }));
-      return productResults("Categories are unavailable right now. Try again.", []);
-    }
+    return { screen: "WELCOME", data: {} };
   }
 
   switch (requested) {
+    case "GET_CATEGORIES":
+      return getCategories(catalog);
     case "AI_PRODUCT_SEARCH":
       return searchProducts(data, catalog, token);
     case "GET_SUBCATEGORIES":
@@ -375,6 +384,18 @@ export async function handleFlowDataExchange(
       return searchByCategory(text(data.category_id), text(data.subcategory_id), catalog);
     case "GET_PRODUCT_DETAILS":
       return getProductDetails(text(data.product_id), catalog);
+    case "GET_CUSTOMER_ORDERS":
+      return customerOrders(token, customers);
+    case "GET_CUSTOMER_ORDER":
+      return customerOrder(token, text(data.order_id), customers);
+    case "GET_CUSTOMER_RETURNS":
+      return customerReturns(token, customers);
+    case "GET_CUSTOMER_DISPUTES":
+      return customerDisputes(token, customers);
+    case "GET_WALLET_OVERVIEW":
+      return walletOverview(token, customers);
+    case "GET_WALLET_TRANSACTIONS":
+      return walletTransactions(token, customers);
     default:
       console.error(JSON.stringify({
         event: "whatsapp.flow_unsupported_action",
@@ -391,12 +412,189 @@ function flowAction(body: FlowExchangeBody): string {
   if (named && named !== "data_exchange") return named;
   const screen = text(body.screen);
   if (screen === "SEARCH_PRODUCTS" || text(data.search_query)) return "AI_PRODUCT_SEARCH";
+  if (screen === "ORDERS" || text(data.order_id)) return "GET_CUSTOMER_ORDER";
   if (screen === "PRODUCT_RESULTS" || text(data.product_id)) return "GET_PRODUCT_DETAILS";
   if (screen === "SUBCATEGORY_SELECTION" || (text(data.category_id) && text(data.subcategory_id))) {
     return "CATEGORY_PRODUCT_SEARCH";
   }
   if (screen === "CATEGORY_SELECTION" || text(data.category_id)) return "GET_SUBCATEGORIES";
+  if (screen === "EXPLORE") return "GET_CATEGORIES";
+  if (screen === "WALLET") return "GET_WALLET_TRANSACTIONS";
   return "";
+}
+
+async function getCategories(catalog: Catalog): Promise<Record<string, unknown>> {
+  try {
+    const categories = await catalog.categories();
+    return { screen: "CATEGORY_SELECTION", data: { categories } };
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.flow_categories_failed",
+      error: error instanceof Error ? error.message : "category lookup failed",
+    }));
+    return productResults("Categories are unavailable right now. Try again.", []);
+  }
+}
+
+async function customerOrders(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
+  const customer = await requireCustomer(token, customers);
+  if ("message" in customer) {
+    return { screen: "ORDERS", data: { results_message: customer.message, orders: [{ id: "0", title: "Account not linked", description: customer.message }] } };
+  }
+  try {
+    const orders = await customers.orders(customer.id);
+    const empty = orders.length === 1 && orders[0]?.id === "0";
+    return {
+      screen: "ORDERS",
+      data: {
+        results_message: empty ? "You have no orders yet." : "Your recent orders.",
+        orders,
+      },
+    };
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.flow_orders_failed",
+      error: error instanceof Error ? error.message : "order lookup failed",
+    }));
+    return { screen: "ORDERS", data: { results_message: "Orders are unavailable right now.", orders: [{ id: "0", title: "Orders unavailable", description: "Try again in a moment." }] } };
+  }
+}
+
+async function customerOrder(token: string, orderId: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
+  const customer = await requireCustomer(token, customers);
+  if ("message" in customer) {
+    return { screen: "ORDERS", data: { results_message: customer.message, orders: [{ id: "0", title: "Account not linked", description: customer.message }] } };
+  }
+  if (!orderId || orderId === "0") {
+    return customerOrders(token, customers);
+  }
+  try {
+    const order = await customers.order(customer.id, orderId);
+    if (!order) {
+      return { screen: "ORDERS", data: { results_message: "That order is not on this account.", orders: await customers.orders(customer.id) } };
+    }
+    return { screen: "ORDER_DETAILS", data: order };
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.flow_order_failed",
+      error: error instanceof Error ? error.message : "order lookup failed",
+    }));
+    return customerOrders(token, customers);
+  }
+}
+
+async function customerReturns(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
+  const customer = await requireCustomer(token, customers);
+  if ("message" in customer) {
+    return { screen: "RETURNS", data: { results_message: customer.message, returns: [{ id: "0", title: "Account not linked", description: customer.message }] } };
+  }
+  try {
+    const returns = await customers.returns(customer.id);
+    const empty = returns.length === 1 && returns[0]?.id === "0";
+    return {
+      screen: "RETURNS",
+      data: {
+        results_message: empty ? "You have no return requests." : "Your return requests.",
+        returns,
+      },
+    };
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.flow_returns_failed",
+      error: error instanceof Error ? error.message : "return lookup failed",
+    }));
+    return { screen: "RETURNS", data: { results_message: "Returns are unavailable right now.", returns: [{ id: "0", title: "Returns unavailable", description: "Try again in a moment." }] } };
+  }
+}
+
+async function customerDisputes(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
+  const customer = await requireCustomer(token, customers);
+  if ("message" in customer) {
+    return { screen: "DISPUTES", data: { results_message: customer.message, disputes: [{ id: "0", title: "Account not linked", description: customer.message }] } };
+  }
+  try {
+    const disputes = await customers.disputes(customer.id);
+    const empty = disputes.length === 1 && disputes[0]?.id === "0";
+    return {
+      screen: "DISPUTES",
+      data: {
+        results_message: empty ? "You have no disputes." : "Your disputes.",
+        disputes,
+      },
+    };
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.flow_disputes_failed",
+      error: error instanceof Error ? error.message : "dispute lookup failed",
+    }));
+    return { screen: "DISPUTES", data: { results_message: "Disputes are unavailable right now.", disputes: [{ id: "0", title: "Disputes unavailable", description: "Try again in a moment." }] } };
+  }
+}
+
+async function walletOverview(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
+  const customer = await requireCustomer(token, customers);
+  if ("message" in customer) {
+    return {
+      screen: "WALLET",
+      data: {
+        balance: "NGN 0",
+        currency: "NGN",
+        summary: customer.message,
+        transactions: [{ id: "0", title: "Account not linked", description: customer.message }],
+      },
+    };
+  }
+  try {
+    const wallet = await customers.wallet(customer.id);
+    const empty = wallet.transactions.length === 1 && wallet.transactions[0]?.id === "0";
+    return {
+      screen: "WALLET",
+      data: {
+        balance: wallet.balance,
+        currency: wallet.currency,
+        summary: empty ? "No wallet transactions yet." : "Recent wallet activity.",
+        transactions: wallet.transactions,
+      },
+    };
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.flow_wallet_failed",
+      error: error instanceof Error ? error.message : "wallet lookup failed",
+    }));
+    return {
+      screen: "WALLET",
+      data: {
+        balance: "NGN 0",
+        currency: "NGN",
+        summary: "Wallet is unavailable right now.",
+        transactions: [{ id: "0", title: "Wallet unavailable", description: "Try again in a moment." }],
+      },
+    };
+  }
+}
+
+async function walletTransactions(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
+  const customer = await requireCustomer(token, customers);
+  if ("message" in customer) {
+    return { screen: "WALLET_TRANSACTIONS", data: { results_message: customer.message, transactions: [{ id: "0", title: "Account not linked", description: customer.message }] } };
+  }
+  try {
+    const transactions = await customers.transactions(customer.id);
+    const empty = transactions.length === 1 && transactions[0]?.id === "0";
+    return {
+      screen: "WALLET_TRANSACTIONS",
+      data: {
+        results_message: empty ? "You have no wallet transactions." : "Your wallet transactions.",
+        transactions,
+      },
+    };
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.flow_wallet_transactions_failed",
+      error: error instanceof Error ? error.message : "transaction lookup failed",
+    }));
+    return { screen: "WALLET_TRANSACTIONS", data: { results_message: "Transactions are unavailable right now.", transactions: [{ id: "0", title: "Transactions unavailable", description: "Try again in a moment." }] } };
+  }
 }
 
 async function searchProducts(
