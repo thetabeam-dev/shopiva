@@ -10,6 +10,9 @@ import {
   type FlowOption,
 } from "./flowCatalog.js";
 import { databaseCustomers, type CustomerFlowStore } from "./flowCustomer.js";
+import { findCustomerByIdentity } from "./customerIdentity.js";
+import { identityForFlowToken } from "./flowSession.js";
+import { registerWhatsAppCustomer } from "./registerCustomer.js";
 import { decryptFlowRequest, encryptFlowResponse, type EncryptedFlowRequest } from "./flows.js";
 
 const BLANK_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
@@ -363,14 +366,14 @@ export async function handleFlowDataExchange(
   const secret = process.env.WHATSAPP_FLOW_TOKEN_SECRET?.trim();
   const tokenOk = Boolean(token) && (!secret || token === secret || token.startsWith("shop-"));
   if (!tokenOk) {
-    return { screen: "WELCOME", data: {} };
+    return signupError("This signup session has expired. Open Start Shopping again.");
   }
 
   const data = body.data ?? {};
   const requested = flowAction(body);
 
   if (body.action === "BACK" || body.action === "INIT") {
-    return { screen: "WELCOME", data: {} };
+    return initialScreen(token, customers);
   }
 
   switch (requested) {
@@ -396,6 +399,8 @@ export async function handleFlowDataExchange(
       return walletOverview(token, customers);
     case "GET_WALLET_TRANSACTIONS":
       return walletTransactions(token, customers);
+    case "REGISTER_CUSTOMER":
+      return registerCustomer(token, data);
     default:
       console.error(JSON.stringify({
         event: "whatsapp.flow_unsupported_action",
@@ -418,9 +423,38 @@ function flowAction(body: FlowExchangeBody): string {
     return "CATEGORY_PRODUCT_SEARCH";
   }
   if (screen === "CATEGORY_SELECTION" || text(data.category_id)) return "GET_SUBCATEGORIES";
+  if (screen === "SIGNUP") return "REGISTER_CUSTOMER";
   if (screen === "EXPLORE") return "GET_CATEGORIES";
   if (screen === "WALLET") return "GET_WALLET_TRANSACTIONS";
   return "";
+}
+
+function signupError(message: string): Record<string, unknown> {
+  return { screen: "SIGNUP", data: { error_message: message } };
+}
+
+async function initialScreen(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
+  const identity = identityForFlowToken(token);
+  if (!identity && customers === databaseCustomers) {
+    return signupError("This signup session has expired. Open Start Shopping again.");
+  }
+  const customerId = await customers.customerId(token);
+  if (customerId) return { screen: "WELCOME", data: {} };
+  if (customers === databaseCustomers && identity) {
+    const linked = await findCustomerByIdentity(identity);
+    if ("id" in linked) return { screen: "WELCOME", data: {} };
+  }
+  return { screen: "SIGNUP", data: { error_message: "" } };
+}
+
+async function registerCustomer(token: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const result = await registerWhatsAppCustomer(token, {
+    firstName: data.first_name,
+    lastName: data.last_name,
+    email: data.email,
+  });
+  if (!result.ok) return signupError(result.message);
+  return { screen: "WELCOME", data: {} };
 }
 
 async function getCategories(catalog: Catalog): Promise<Record<string, unknown>> {

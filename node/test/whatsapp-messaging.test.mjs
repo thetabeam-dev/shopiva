@@ -132,6 +132,20 @@ test("incoming shop command opens the shop flow", async () => {
   assert.equal(gateway.sent[0].message.action, "navigate");
 });
 
+test("Start Shopping opens signup when the WhatsApp identity is new", async () => {
+  const gateway = deps({ customer: async () => ({ reason: "missing" }) });
+  await processWhatsAppWebhook({
+    entry: [{ changes: [{ value: { messages: [{
+      id: "m1c",
+      from: "2348099990000",
+      type: "interactive",
+      interactive: { type: "button_reply", button_reply: { id: "cmd:shop", title: "Start Shopping" } },
+    }] } }] }],
+  }, gateway);
+  assert.equal(gateway.sent[0].message.kind, "flow");
+  assert.equal(gateway.sent[0].message.screen, "SIGNUP");
+});
+
 test("Start Shopping opens the shop flow", async () => {
   const gateway = deps();
   await processWhatsAppWebhook({

@@ -2,12 +2,14 @@ import type { OutboundMessage } from "./client.js";
 import { sendWhatsAppMessage } from "./client.js";
 import { getMessagingConfig } from "./config.js";
 import { discoverProducts, searchByCategorySelection } from "../search/discover.js";
+import { findCustomerByIdentity } from "./customerIdentity.js";
 import { looksLikeRefinement } from "../search/interpret.js";
 import {
   claimInboundMessage,
   findProduct,
   linkCustomer,
   listCustomerOrders,
+  type LinkedCustomer,
   optOutMarketing,
   recordOutbound,
   recordStatus,
@@ -56,6 +58,7 @@ export type MessagingDeps = {
   discover?: (from: string, text: string) => Promise<ProductHit[]>;
   product: (id: string) => Promise<ProductHit | null>;
   customer: typeof linkCustomer;
+  findIdentity?: (identity: { phone: string; bsuid: string }) => Promise<LinkedCustomer>;
   orders: (customerId: string, orderId?: string) => Promise<OrderHit[]>;
   categorySearch?: (categoryId: string, subcategoryId: string) => Promise<ProductHit[]>;
   shop?: (productId: string) => Promise<ProductShop | null>;
@@ -76,6 +79,7 @@ function defaultDeps(): MessagingDeps {
     shop: loadProductShop,
     notifyVendor: notifyVendorOfShipping,
     customer: linkCustomer,
+    findIdentity: findCustomerByIdentity,
     orders: listCustomerOrders,
     optOut: optOutMarketing,
     recordSent: recordOutbound,
@@ -97,8 +101,12 @@ function preview(message: InboundMessage): string {
   return content.kind;
 }
 
-function openShop(phone: string): OutboundMessage[] {
-  return openShopFlow(phone);
+async function openShop(message: InboundMessage, deps: MessagingDeps): Promise<OutboundMessage[]> {
+  const identity = { phone: message.from, bsuid: message.bsuid || "" };
+  const linked = deps.findIdentity
+    ? await deps.findIdentity(identity)
+    : await deps.customer(identity.phone || identity.bsuid);
+  return openShopFlow(identity, "id" in linked ? "WELCOME" : "SIGNUP");
 }
 
 async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise<OutboundMessage[]> {
@@ -108,7 +116,7 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
     return [{ kind: "text", body: "You are opted out of DeeDyte marketing messages on WhatsApp." }];
   }
   if (content.kind === "button" && content.id === "cmd:shop") {
-    return openShop(message.from);
+    return openShop(message, deps);
   }
   if (content.kind === "flow") {
     const submission = parseFlowSubmission(content.responseJson);
@@ -262,6 +270,9 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
       : await deps.search(query);
     return productReplies(products, deps.origin);
   }
+  if (content.kind === "text" && /^\/shop\b/i.test(content.text.trim())) {
+    return openShop(message, deps);
+  }
   if (content.kind !== "text" && content.kind !== "button" && content.kind !== "list") {
     return mediaReply();
   }
@@ -269,10 +280,11 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
   const intent: Intent = content.kind === "text"
     ? interpretText(content.text)
     : interpretReplyId(content.id, content.title);
-  return respond(intent, message.from, content.kind === "text" ? content.text : content.title, deps);
+  return respond(intent, message, content.kind === "text" ? content.text : content.title, deps);
 }
 
-async function respond(intent: Intent, from: string, text: string, deps: MessagingDeps): Promise<OutboundMessage[]> {
+async function respond(intent: Intent, message: InboundMessage, text: string, deps: MessagingDeps): Promise<OutboundMessage[]> {
+  const from = message.from;
   if (intent.type === "greeting") return staticReplies("greeting");
   if (intent.type === "help" || (intent.type === "command" && (intent.command === "help" || intent.command === "support"))) {
     return staticReplies(intent.type === "command" && intent.command === "support" ? "support" : "help");
@@ -288,7 +300,7 @@ async function respond(intent: Intent, from: string, text: string, deps: Messagi
   }
   if (intent.type === "fallback") return staticReplies("fallback");
   if (intent.type === "command" && intent.command === "shop") {
-    return openShop(from);
+    return openShop(message, deps);
   }
   if (intent.type === "search") {
     const products = deps.discover

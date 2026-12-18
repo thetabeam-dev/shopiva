@@ -18,6 +18,7 @@ export type InboundContent =
 export type InboundMessage = {
   id: string;
   from: string;
+  bsuid: string;
   timestamp: string;
   type: string;
   content: InboundContent;
@@ -47,6 +48,8 @@ type RawMessage = {
     nfm_reply?: { response_json?: string };
   };
   button?: { payload?: string; text?: string };
+  from_user_id?: string;
+  user_id?: string;
 };
 
 type RawStatus = {
@@ -62,6 +65,7 @@ export type WebhookPayload = {
       field?: string;
       value?: {
         messages?: RawMessage[];
+        contacts?: Array<{ wa_id?: string; user_id?: string }>;
         statuses?: RawStatus[];
       };
     }>;
@@ -131,11 +135,14 @@ export function parseWebhook(payload: WebhookPayload): {
   for (const entry of payload.entry ?? []) {
     for (const change of entry.changes ?? []) {
       if (change.field && change.field !== "messages") continue;
+      const contacts = change.value?.contacts ?? [];
       for (const message of change.value?.messages ?? []) {
-        if (!message.id || !message.from) continue;
+        const bsuid = (message.from_user_id || message.user_id || contacts.find((contact) => contact.wa_id === message.from)?.user_id || "").trim();
+        if (!message.id || (!message.from && !bsuid)) continue;
         messages.push({
           id: message.id,
-          from: message.from,
+          from: message.from ?? "",
+          bsuid,
           timestamp: message.timestamp ?? "",
           type: message.type ?? "unsupported",
           content: contentOf(message),

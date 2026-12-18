@@ -88,13 +88,31 @@ test("parses a JSON string and an object the same way", () => {
   assert.ok(fromObject.some((option) => option.title === "Backpacks"));
 });
 
+const linkedCustomers = {
+  customerId: async () => "42",
+  orders: async () => [],
+  order: async () => null,
+  returns: async () => [],
+  disputes: async () => [],
+  wallet: async () => ({ balance: "NGN 0", currency: "NGN", transactions: [] }),
+  transactions: async () => [],
+};
+
 test("INIT returns the dashboard", async () => {
   const response = await handleFlowDataExchange({
     action: "INIT",
     flow_token: "shop-1",
-  }, catalog());
+  }, catalog(), linkedCustomers);
   assert.equal(response.screen, "WELCOME");
   assert.deepEqual(response.data, {});
+});
+
+test("INIT opens signup when the WhatsApp identity is not registered", async () => {
+  const response = await handleFlowDataExchange({
+    action: "INIT",
+    flow_token: "shop-1",
+  }, catalog(), { ...linkedCustomers, customerId: async () => null });
+  assert.equal(response.screen, "SIGNUP");
 });
 
 test("GET_CATEGORIES returns the category list", async () => {
@@ -147,7 +165,7 @@ test("invalid category and empty product types return an error screen", async ()
 
 test("invalid flow token and invalid subcategory are rejected", async () => {
   const token = await handleFlowDataExchange({ action: "INIT", flow_token: "" }, catalog());
-  assert.equal(token.screen, "WELCOME");
+  assert.equal(token.screen, "SIGNUP");
   const bad = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",

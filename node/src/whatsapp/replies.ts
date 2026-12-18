@@ -32,17 +32,16 @@ export function staticReplies(kind: "help" | "returns" | "payments" | "support" 
 }
 
 
-export function openShopFlow(phone: string): OutboundMessage[] {
+export function openShopFlow(identity: { phone: string; bsuid: string }, screen: "WELCOME" | "SIGNUP"): OutboundMessage[] {
   const flowId = process.env.WHATSAPP_SHOP_FLOW_ID?.trim() || "1542270517949931";
-  const screen = process.env.WHATSAPP_SHOP_FLOW_SCREEN?.trim() || "WELCOME";
   const media = process.env.WHATSAPP_SHOP_FLOW_IMAGE?.trim();
   return [{
     kind: "flow",
     ...(media ? { media } : {}),
-    body: "Open your DeeDyte dashboard.",
+    body: screen === "SIGNUP" ? "Create your DeeDyte account to continue." : "Open your DeeDyte dashboard.",
     flowId,
-    cta: "Start Shopping",
-    token: rememberFlowSession(phone),
+    cta: screen === "SIGNUP" ? "Create Account" : "Start Shopping",
+    token: rememberFlowSession(identity),
     action: "navigate",
     screen,
   }];

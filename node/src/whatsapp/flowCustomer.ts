@@ -1,8 +1,8 @@
 import { db } from "../config/database.js";
 import { getWalletByUserId, listWalletTransactions } from "../models/wallet.js";
 import { productLabelsByParent } from "../transformers/productLabels.js";
-import { linkCustomer } from "./data.js";
-import { phoneForFlowToken } from "./flowSession.js";
+import { findCustomerByIdentity } from "./customerIdentity.js";
+import { identityForFlowToken } from "./flowSession.js";
 
 export type FlowListItem = { id: string; title: string; description: string };
 
@@ -38,9 +38,9 @@ function placeholder(id: string, title: string, description: string): FlowListIt
 }
 
 async function customerIdForToken(token: string): Promise<string | null> {
-  const phone = phoneForFlowToken(token);
-  if (!phone) return null;
-  const linked = await linkCustomer(phone);
+  const identity = identityForFlowToken(token);
+  if (!identity) return null;
+  const linked = await findCustomerByIdentity(identity);
   return "id" in linked ? linked.id : null;
 }
 

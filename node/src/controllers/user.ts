@@ -70,6 +70,19 @@ export async function VerifyPasswordPinController(req: Request, res: Response) {
     }
 }
 
+export async function ActivateAccountController(req: Request, res: Response) {
+    try {
+        const { activateWhatsAppAccount } = await import("../whatsapp/registerCustomer.js");
+        await activateWhatsAppAccount(req.body?.token, req.body?.password);
+        res.status(200).json({ success: true, message: "Account activated. You can now log in." });
+    } catch (err) {
+        res.status(400).json({
+            success: false,
+            error: err instanceof Error ? err.message : String(err),
+        });
+    }
+}
+
 export async function ResetPasswordController(req: Request, res: Response) {
     try {
         const result = await ResetPasswordWithPinService(
