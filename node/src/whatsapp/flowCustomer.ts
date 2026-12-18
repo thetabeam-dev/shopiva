@@ -2,19 +2,21 @@ import { db } from "../config/database.js";
 import { getWalletByUserId, listWalletTransactions } from "../models/wallet.js";
 import { productLabelsByParent } from "../transformers/productLabels.js";
 import { findCustomerByIdentity } from "./customerIdentity.js";
+import { orderDetailsForCustomer, type FlowOrderDetails } from "./flowOrderDetails.js";
 
 export type FlowListItem = { id: string; title: string; description: string };
 
 export type CustomerFlowStore = {
   customerId: (token: string) => Promise<string | null>;
   orders: (customerId: string) => Promise<FlowListItem[]>;
-  order: (customerId: string, orderId: string) => Promise<Record<string, string> | null>;
+  order: (customerId: string, orderId: string) => Promise<FlowOrderDetails | Record<string, unknown> | null>;
   returns: (customerId: string) => Promise<FlowListItem[]>;
   returnRequest: (customerId: string, returnId: string) => Promise<Record<string, string> | null>;
   disputes: (customerId: string) => Promise<FlowListItem[]>;
   dispute: (customerId: string, disputeId: string) => Promise<Record<string, string> | null>;
   wallet: (customerId: string) => Promise<{ balance: string; currency: string; transactions: FlowListItem[] }>;
   transactions: (customerId: string) => Promise<FlowListItem[]>;
+  transaction: (customerId: string, transactionId: string) => Promise<Record<string, string> | null>;
 };
 
 function day(value: unknown): string {
@@ -73,32 +75,8 @@ async function ordersForCustomer(customerId: string): Promise<FlowListItem[]> {
   }));
 }
 
-async function orderForCustomer(customerId: string, orderId: string): Promise<Record<string, string> | null> {
-  if (!/^\d+$/.test(orderId) || orderId === "0") return null;
-  const pool = await db();
-  const { rows } = await pool.query<{
-    id: number;
-    fulfillment_status: string | null;
-    total_paid: string | null;
-    currency: string | null;
-    created_at: string | null;
-  }>(
-    `SELECT id, fulfillment_status, total_paid::text AS total_paid, currency, created_at::text AS created_at
-     FROM orders
-     WHERE id = $1 AND customer_id = $2
-     LIMIT 1`,
-    [orderId, customerId],
-  );
-  const row = rows[0];
-  if (!row) return null;
-  const labels = await productLabelsByParent(pool, "order_items", "order_id", [Number(row.id)]);
-  return {
-    order_reference: `Order #${row.id}`,
-    product_info: clip(labels.get(Number(row.id)) || "Order items", 300),
-    order_status: row.fulfillment_status || "processing",
-    order_date: day(row.created_at),
-    order_amount: money(row.currency || "NGN", Number(row.total_paid || 0)),
-  };
+async function orderForCustomer(customerId: string, orderId: string): Promise<FlowOrderDetails | null> {
+  return orderDetailsForCustomer(customerId, orderId);
 }
 
 async function returnsForCustomer(customerId: string): Promise<FlowListItem[]> {
@@ -246,6 +224,39 @@ async function transactionsForCustomer(customerId: string): Promise<FlowListItem
   return rows.map((row) => transactionItem(row as Parameters<typeof transactionItem>[0]));
 }
 
+async function transactionForCustomer(customerId: string, transactionId: string): Promise<Record<string, string> | null> {
+  if (!transactionId || transactionId === "0") return null;
+  const userId = Number(customerId);
+  if (!Number.isInteger(userId) || userId <= 0) return null;
+  const pool = await db();
+  const { rows } = await pool.query<{
+    id: string;
+    type: string | null;
+    amount_kobo: string | number | null;
+    reference: string | null;
+    status: string | null;
+    description: string | null;
+    created_at: string | Date | null;
+  }>(
+    `SELECT t.id, t.type, t.amount_kobo, t.reference, t.status, t.description, t.created_at
+     FROM wallet_transactions t
+     INNER JOIN wallets w ON w.id = t.wallet_id
+     WHERE t.id = $1 AND w.user_id = $2
+     LIMIT 1`,
+    [transactionId, userId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  const item = transactionItem(row);
+  return {
+    transaction_reference: item.title,
+    transaction_amount: item.description.split(" · ")[0] || item.description,
+    transaction_status: row.status || "pending",
+    transaction_date: day(row.created_at),
+    transaction_description: clip(row.description || row.reference || "Wallet transaction", 300),
+  };
+}
+
 export const databaseCustomers: CustomerFlowStore = {
   customerId: customerIdForToken,
   orders: ordersForCustomer,
@@ -256,4 +267,5 @@ export const databaseCustomers: CustomerFlowStore = {
   dispute: disputeForCustomer,
   wallet: walletForCustomer,
   transactions: transactionsForCustomer,
+  transaction: transactionForCustomer,
 };

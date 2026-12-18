@@ -41,10 +41,13 @@
     "WALLET": [
       "WALLET_TRANSACTIONS"
     ],
-    "WALLET_TRANSACTIONS": [],
+    "WALLET_TRANSACTIONS": [
+      "TRANSACTION_DETAILS"
+    ],
     "ORDER_DETAILS": [],
     "RETURN_DETAILS": [],
-    "DISPUTE_DETAILS": []
+    "DISPUTE_DETAILS": [],
+    "TRANSACTION_DETAILS": []
   },
   "screens": [
     {
@@ -438,9 +441,9 @@
           "type": "string",
           "__example__": "NGN"
         },
-        "recent_transactions_summary": {
+        "results_message": {
           "type": "string",
-          "__example__": "Credit · Wallet funding | +NGN 50,000.00 · success · 2026-12-01\\nDebit · Order payment | -NGN 12,500.00 · success · 2026-12-02"
+          "__example__": "Recent wallet transactions."
         },
         "recent_transactions": {
           "type": "array",
@@ -463,6 +466,11 @@
               "id": "txn-1",
               "title": "Credit · Wallet funding",
               "description": "+NGN 50,000.00 · success · 2026-12-01"
+            },
+            {
+              "id": "txn-2",
+              "title": "Debit · Order payment",
+              "description": "-NGN 12,500.00 · success · 2026-12-02"
             }
           ]
         }
@@ -488,7 +496,14 @@
           },
           {
             "type": "TextBody",
-            "text": "${data.recent_transactions_summary}"
+            "text": "${data.results_message}"
+          },
+          {
+            "type": "RadioButtonsGroup",
+            "name": "selected_recent_transaction_id",
+            "label": "Recent transactions",
+            "required": false,
+            "data-source": "${data.recent_transactions}"
           },
           {
             "type": "Footer",
@@ -511,7 +526,7 @@
       "data": {
         "results_message": {
           "type": "string",
-          "__example__": "Your wallet transactions."
+          "__example__": "Select a transaction to view its details."
         },
         "transactions": {
           "type": "array",
@@ -557,9 +572,21 @@
           {
             "type": "RadioButtonsGroup",
             "name": "selected_transaction_id",
-            "label": "Wallet transactions",
+            "label": "Select a transaction to view",
             "required": true,
             "data-source": "${data.transactions}"
+          },
+          {
+            "type": "Footer",
+            "label": "View Transaction",
+            "on-click-action": {
+              "name": "data_exchange",
+              "payload": {
+                "action": "GET_TRANSACTION_DETAILS",
+                "user_action": "GET_TRANSACTION_DETAILS",
+                "transaction_id": "${form.selected_transaction_id}"
+              }
+            }
           }
         ]
       }
@@ -573,21 +600,156 @@
           "type": "string",
           "__example__": "Order #7"
         },
-        "product_info": {
+        "payment_status": {
           "type": "string",
-          "__example__": "Sample phone"
-        },
-        "order_amount": {
-          "type": "string",
-          "__example__": "NGN 50,000"
-        },
-        "order_status": {
-          "type": "string",
-          "__example__": "shipped"
+          "__example__": "Paid"
         },
         "order_date": {
           "type": "string",
           "__example__": "2026-12-01"
+        },
+        "fulfillment_heading": {
+          "type": "string",
+          "__example__": "Delivery Address"
+        },
+        "fulfillment_place": {
+          "type": "string",
+          "__example__": "12 Allen Avenue, Ikeja, Lagos"
+        },
+        "fulfillment_method": {
+          "type": "string",
+          "__example__": "Delivery"
+        },
+        "fulfillment_window_label": {
+          "type": "string",
+          "__example__": "Estimated Delivery"
+        },
+        "fulfillment_window": {
+          "type": "string",
+          "__example__": "Within 48 hours (tomorrow)"
+        },
+        "show_fulfillment_window": {
+          "type": "boolean",
+          "__example__": true
+        },
+        "escrow_status": {
+          "type": "string",
+          "__example__": "Held"
+        },
+        "escrow_explanation": {
+          "type": "string",
+          "__example__": "Funds are held in escrow until delivery is completed or the order is otherwise resolved."
+        },
+        "escrow_held": {
+          "type": "string",
+          "__example__": "NGN 50,000"
+        },
+        "escrow_released": {
+          "type": "string",
+          "__example__": "NGN 0"
+        },
+        "escrow_refunded": {
+          "type": "string",
+          "__example__": "NGN 0"
+        },
+        "show_escrow": {
+          "type": "boolean",
+          "__example__": true
+        },
+        "show_escrow_held": {
+          "type": "boolean",
+          "__example__": true
+        },
+        "show_escrow_released": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "show_escrow_refunded": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "products": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "image": {
+                "type": "string"
+              },
+              "alt-text": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "21",
+              "title": "Sample phone",
+              "description": "Qty 1 · NGN 50,000 · NGN 50,000",
+              "image": "BASE64_ENCODED_IMAGE_DATA",
+              "alt-text": "Sample phone"
+            },
+            {
+              "id": "22",
+              "title": "Phone case",
+              "description": "Qty 2 · NGN 2,500 · NGN 5,000",
+              "image": "BASE64_ENCODED_IMAGE_DATA",
+              "alt-text": "Phone case"
+            }
+          ]
+        },
+        "products_message": {
+          "type": "string",
+          "__example__": "Products on this order."
+        },
+        "payment_subtotal": {
+          "type": "string",
+          "__example__": "NGN 55,000"
+        },
+        "payment_escrow_fee": {
+          "type": "string",
+          "__example__": "NGN 1,650"
+        },
+        "payment_shipping": {
+          "type": "string",
+          "__example__": "NGN 2,000"
+        },
+        "payment_discount": {
+          "type": "string",
+          "__example__": "-NGN 1,000 (DECEMBER_PROMO)"
+        },
+        "show_discount": {
+          "type": "boolean",
+          "__example__": true
+        },
+        "payment_total": {
+          "type": "string",
+          "__example__": "NGN 57,650"
+        },
+        "shop_name": {
+          "type": "string",
+          "__example__": "Fashion Hub"
+        },
+        "shop_location": {
+          "type": "string",
+          "__example__": "Awka, Anambra"
+        },
+        "show_shop_location": {
+          "type": "boolean",
+          "__example__": true
+        },
+        "full_order_url": {
+          "type": "string",
+          "__example__": "https://shopiva-1.onrender.com/l/order/example"
         }
       },
       "layout": {
@@ -598,24 +760,129 @@
             "text": "Order Details"
           },
           {
-            "type": "TextBody",
+            "type": "TextSubheading",
             "text": "${data.order_reference}"
           },
           {
             "type": "TextBody",
-            "text": "${data.product_info}"
+            "text": "Payment: ${data.payment_status}"
           },
           {
             "type": "TextBody",
-            "text": "${data.order_amount}"
+            "text": "Order date: ${data.order_date}"
+          },
+          {
+            "type": "TextHeading",
+            "text": "${data.fulfillment_heading}"
           },
           {
             "type": "TextBody",
-            "text": "${data.order_status}"
+            "text": "${data.fulfillment_place}"
           },
           {
             "type": "TextBody",
-            "text": "${data.order_date}"
+            "text": "Fulfillment: ${data.fulfillment_method}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.fulfillment_window_label}",
+            "visible": "${data.show_fulfillment_window}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.fulfillment_window}",
+            "visible": "${data.show_fulfillment_window}"
+          },
+          {
+            "type": "TextHeading",
+            "text": "Escrow Summary",
+            "visible": "${data.show_escrow}"
+          },
+          {
+            "type": "TextBody",
+            "text": "Status: ${data.escrow_status}",
+            "visible": "${data.show_escrow}"
+          },
+          {
+            "type": "TextBody",
+            "text": "Amount held: ${data.escrow_held}",
+            "visible": "${data.show_escrow_held}"
+          },
+          {
+            "type": "TextBody",
+            "text": "Amount released: ${data.escrow_released}",
+            "visible": "${data.show_escrow_released}"
+          },
+          {
+            "type": "TextBody",
+            "text": "Amount refunded: ${data.escrow_refunded}",
+            "visible": "${data.show_escrow_refunded}"
+          },
+          {
+            "type": "TextCaption",
+            "text": "${data.escrow_explanation}",
+            "visible": "${data.show_escrow}"
+          },
+          {
+            "type": "TextHeading",
+            "text": "Products Ordered"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.products_message}"
+          },
+          {
+            "type": "RadioButtonsGroup",
+            "name": "order_products",
+            "label": "Products ordered",
+            "required": false,
+            "data-source": "${data.products}"
+          },
+          {
+            "type": "TextHeading",
+            "text": "Payment Summary"
+          },
+          {
+            "type": "TextBody",
+            "text": "Subtotal: ${data.payment_subtotal}"
+          },
+          {
+            "type": "TextBody",
+            "text": "Escrow fee: ${data.payment_escrow_fee}"
+          },
+          {
+            "type": "TextBody",
+            "text": "Shipping cost: ${data.payment_shipping}"
+          },
+          {
+            "type": "TextBody",
+            "text": "Discount: ${data.payment_discount}",
+            "visible": "${data.show_discount}"
+          },
+          {
+            "type": "TextBody",
+            "text": "Total paid: ${data.payment_total}"
+          },
+          {
+            "type": "TextHeading",
+            "text": "Shop Information"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.shop_name}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.shop_location}",
+            "visible": "${data.show_shop_location}"
+          },
+          {
+            "type": "EmbeddedLink",
+            "text": "View Full Order",
+            "on-click-action": {
+              "name": "open_url",
+              "url": "${data.full_order_url}"
+            }
           }
         ]
       }
@@ -720,6 +987,62 @@
           {
             "type": "TextBody",
             "text": "${data.dispute_reason}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "TRANSACTION_DETAILS",
+      "title": "Transaction Details",
+      "terminal": false,
+      "data": {
+        "transaction_reference": {
+          "type": "string",
+          "__example__": "Credit · Wallet funding"
+        },
+        "transaction_amount": {
+          "type": "string",
+          "__example__": "+NGN 50,000.00"
+        },
+        "transaction_status": {
+          "type": "string",
+          "__example__": "success"
+        },
+        "transaction_date": {
+          "type": "string",
+          "__example__": "2026-12-01"
+        },
+        "transaction_description": {
+          "type": "string",
+          "__example__": "Wallet funding"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Transaction Details"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.transaction_reference}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.transaction_amount}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.transaction_status}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.transaction_date}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.transaction_description}"
           }
         ]
       }

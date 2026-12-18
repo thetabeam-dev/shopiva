@@ -33,7 +33,9 @@ import {
   invoiceFromLink,
   loadPendingDeferredLink,
   openPendingDeferredInvoice,
+  openPendingDeferredOrder,
   openPendingDeferredProduct,
+  orderFromLink,
   queueProductLink,
 } from '../auth/deferredLink';
 
@@ -80,11 +82,44 @@ function NavigationTree() {
     void openPendingDeferredInvoice();
   }, [setActiveRole, setPreAuthChoice]);
 
+  const handlePendingOrder = useCallback(async () => {
+    const auth = authRef.current;
+    const pending = await loadPendingDeferredLink();
+    const target = orderFromLink(pending);
+    if (!target) return;
+
+    if (auth.status === 'signedOut') {
+      const route = navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : 'Splash';
+      if (route === 'Splash' || route === 'Login') return;
+      await setPreAuthChoice('customer').catch(() => {});
+      navigationRef.navigate('Login', { allowSkip: true, intentRole: 'customer' });
+      return;
+    }
+    if (auth.status !== 'signedIn') return;
+    if (auth.activeRole === 'vendor') {
+      if (switchingRole.current) return;
+      switchingRole.current = true;
+      try {
+        await setActiveRole('customer');
+      } catch {
+        void discardPendingDeferredLink();
+      } finally {
+        switchingRole.current = false;
+      }
+      return;
+    }
+    if (auth.isGuest || auth.initialAppRoute === 'home') void openPendingDeferredOrder();
+  }, [setActiveRole, setPreAuthChoice]);
+
   const handlePendingProduct = useCallback(async () => {
     const auth = authRef.current;
     const pending = await loadPendingDeferredLink();
     if (invoiceFromLink(pending)) {
       void handlePendingInvoice();
+      return;
+    }
+    if (orderFromLink(pending)) {
+      void handlePendingOrder();
       return;
     }
     if (auth.status === 'signedOut') {
@@ -114,7 +149,7 @@ function NavigationTree() {
     // New accounts land on "Almost there" first; that screen opens the
     // product itself once the profile is saved.
     if (auth.isGuest || auth.initialAppRoute === 'home') void openPendingDeferredProduct();
-  }, [setActiveRole, setPreAuthChoice, handlePendingInvoice]);
+  }, [setActiveRole, setPreAuthChoice, handlePendingInvoice, handlePendingOrder]);
 
   useEffect(() => {
     void handlePendingProduct();

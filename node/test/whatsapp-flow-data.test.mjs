@@ -7,6 +7,7 @@ import { flowProductImageBase64, imageMime, listingLocation, shopLocationLabel }
 import { decryptFlowRequest, encryptFlowResponse } from "../dist/whatsapp/flows.js";
 import { handleFlowDataExchange } from "../dist/whatsapp/flowEndpoint.js";
 import { rememberFlowSession } from "../dist/whatsapp/flowSession.js";
+import { createOrderLinkToken, detectStorePlatform, readOrderLinkToken } from "../dist/whatsapp/orderLink.js";
 
 const footwear = {
   male: ["sneakers", "formal shoes", "loafers", "boots", "sandals", "slides", "slippers"],
@@ -90,6 +91,42 @@ test("parses a JSON string and an object the same way", () => {
   assert.ok(fromObject.some((option) => option.title === "Backpacks"));
 });
 
+const sampleOrderDetails = {
+  order_reference: "Order #7",
+  payment_status: "Paid",
+  order_date: "2026-12-01",
+  fulfillment_heading: "Delivery Address",
+  fulfillment_place: "12 Allen Avenue, Ikeja, Lagos",
+  fulfillment_method: "Delivery",
+  fulfillment_window_label: "Estimated Delivery",
+  fulfillment_window: "Within 48 hours (tomorrow)",
+  show_fulfillment_window: true,
+  escrow_status: "Held",
+  escrow_explanation: "Funds are held in escrow until delivery is completed or the order is otherwise resolved.",
+  escrow_held: "NGN 55,000",
+  escrow_released: "NGN 0",
+  escrow_refunded: "NGN 0",
+  show_escrow: true,
+  show_escrow_held: true,
+  show_escrow_released: false,
+  show_escrow_refunded: false,
+  products: [
+    { id: "21", title: "Sample phone", description: "Qty 1 · NGN 50,000 · NGN 50,000", image: "abc", "alt-text": "Sample phone" },
+    { id: "22", title: "Phone case", description: "Qty 2 · NGN 2,500 · NGN 5,000", image: "abc", "alt-text": "Phone case" },
+  ],
+  products_message: "Products on this order.",
+  payment_subtotal: "NGN 55,000",
+  payment_escrow_fee: "NGN 1,650",
+  payment_shipping: "NGN 2,000",
+  payment_discount: "-NGN 1,000 (DECEMBER_PROMO)",
+  show_discount: true,
+  payment_total: "NGN 57,650",
+  shop_name: "Fashion Hub",
+  shop_location: "Awka, Anambra",
+  show_shop_location: true,
+  full_order_url: "https://shopiva-1.onrender.com/l/order/example",
+};
+
 const linkedCustomers = {
   customerId: async () => "42",
   orders: async () => [],
@@ -100,6 +137,7 @@ const linkedCustomers = {
   dispute: async () => null,
   wallet: async () => ({ balance: "NGN 0", currency: "NGN", transactions: [] }),
   transactions: async () => [],
+  transaction: async () => null,
 };
 
 test("INIT returns the dashboard", async () => {
@@ -164,6 +202,7 @@ test("Activities and Wallet routing and payloads match the Flow screens", () => 
     "GET_ORDER_DETAILS",
     "GET_RETURN_DETAILS",
     "GET_DISPUTE_DETAILS",
+    "GET_TRANSACTION_DETAILS",
     "AI_PRODUCT_SEARCH",
     "GET_CATEGORIES",
   ]) {
@@ -175,11 +214,19 @@ test("Activities and Wallet routing and payloads match the Flow screens", () => 
   assert.deepEqual(Object.keys(screens.ORDERS.data), ["results_message", "orders"]);
   assert.deepEqual(Object.keys(screens.RETURNS.data), ["results_message", "returns"]);
   assert.deepEqual(Object.keys(screens.DISPUTES.data), ["results_message", "disputes"]);
-  assert.deepEqual(Object.keys(screens.WALLET.data), ["balance", "currency", "recent_transactions_summary", "recent_transactions"]);
+  assert.deepEqual(flow.routing_model.WALLET_TRANSACTIONS, ["TRANSACTION_DETAILS"]);
+  assert.deepEqual(Object.keys(screens.WALLET.data), ["balance", "currency", "results_message", "recent_transactions"]);
   assert.deepEqual(Object.keys(screens.WALLET_TRANSACTIONS.data), ["results_message", "transactions"]);
+  assert.equal(screens.WALLET.layout.children.some((child) => child.type === "RadioButtonsGroup"), true);
+  assert.equal(screens.WALLET_TRANSACTIONS.layout.children.some((child) => child.type === "RadioButtonsGroup"), true);
+  assert.equal(screens.WALLET_TRANSACTIONS.layout.children.some((child) => child.type === "Footer"), true);
   assert.ok(screens.ORDER_DETAILS);
+  assert.deepEqual(Object.keys(screens.ORDER_DETAILS.data), Object.keys(sampleOrderDetails));
+  assert.equal(screens.ORDER_DETAILS.layout.children.some((child) => child.type === "RadioButtonsGroup"), true);
+  assert.equal(screens.ORDER_DETAILS.layout.children.some((child) => child.type === "EmbeddedLink" && child["on-click-action"]?.name === "open_url"), true);
   assert.ok(screens.RETURN_DETAILS);
   assert.ok(screens.DISPUTE_DETAILS);
+  assert.ok(screens.TRANSACTION_DETAILS);
 });
 
 test("INIT screens are published entry screens and WELCOME data stays empty", async () => {
@@ -377,13 +424,7 @@ test("customer activity screens use the linked account only", async () => {
     order: async (customerId, orderId) => {
       assert.equal(customerId, "42");
       if (orderId !== "7") return null;
-      return {
-        order_reference: "Order #7",
-        product_info: "Sample phone",
-        order_status: "shipped",
-        order_date: "2026-12-01",
-        order_amount: "NGN 50,000",
-      };
+      return sampleOrderDetails;
     },
     returns: async (customerId) => {
       assert.equal(customerId, "42");
@@ -426,6 +467,17 @@ test("customer activity screens use the linked account only", async () => {
       assert.equal(customerId, "42");
       return [{ id: "txn-1", title: "credit - NGN 2,500", description: "top-up · success · 2026-12-01" }];
     },
+    transaction: async (customerId, transactionId) => {
+      assert.equal(customerId, "42");
+      if (transactionId !== "txn-1") return null;
+      return {
+        transaction_reference: "Credit · Wallet funding",
+        transaction_amount: "+NGN 2,500",
+        transaction_status: "success",
+        transaction_date: "2026-12-01",
+        transaction_description: "top-up",
+      };
+    },
   };
   const orders = await handleFlowDataExchange({
     action: "data_exchange",
@@ -444,6 +496,12 @@ test("customer activity screens use the linked account only", async () => {
   }, catalog(), customers);
   assert.equal(detail.screen, "ORDER_DETAILS");
   assert.equal(detail.data.order_reference, "Order #7");
+  assert.equal(detail.data.products.length, 2);
+  assert.equal(detail.data.products[1].title, "Phone case");
+  assert.equal(detail.data.payment_total, "NGN 57,650");
+  assert.equal(detail.data.fulfillment_method, "Delivery");
+  assert.match(detail.data.full_order_url, /^https:\/\//);
+  assert.deepEqual(Object.keys(detail.data), Object.keys(sampleOrderDetails));
   const missing = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
@@ -497,7 +555,7 @@ test("customer activity screens use the linked account only", async () => {
   assert.equal(wallet.data.balance, "NGN 2,500");
   assert.equal(wallet.data.currency, "NGN");
   assert.equal(wallet.data.recent_transactions[0].id, "txn-1");
-  assert.match(wallet.data.recent_transactions_summary, /credit/);
+  assert.match(wallet.data.results_message, /Recent wallet transactions/);
   const history = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
@@ -506,6 +564,19 @@ test("customer activity screens use the linked account only", async () => {
   }, catalog(), customers);
   assert.equal(history.screen, "WALLET_TRANSACTIONS");
   assert.equal(history.data.transactions[0].id, "txn-1");
+  const transactionDetail = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    screen: "WALLET_TRANSACTIONS",
+    data: { action: "GET_TRANSACTION_DETAILS", transaction_id: "txn-1" },
+  }, catalog(), customers);
+  assert.equal(transactionDetail.screen, "TRANSACTION_DETAILS");
+  const stolenTransaction = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "GET_TRANSACTION_DETAILS", transaction_id: "txn-other" },
+  }, catalog(), customers);
+  assert.equal(stolenTransaction.screen, "WALLET_TRANSACTIONS");
   const stranger = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-other",
@@ -530,6 +601,7 @@ test("NavigationList ids open Activities and Wallet screens", async () => {
       transactions: [{ id: "txn-1", title: "credit - NGN 2,500", description: "top-up · success · 2026-12-01" }],
     }),
     transactions: async () => [{ id: "txn-1", title: "credit - NGN 2,500", description: "top-up · success · 2026-12-01" }],
+    transaction: async () => null,
   };
   const orders = await handleFlowDataExchange({
     action: "data_exchange",
@@ -652,4 +724,16 @@ test("shop location comes from the shop record", () => {
 test("collectProductTypes walks nested arrays", () => {
   const titles = [...collectProductTypes({ beauty: { "skin care": ["serum", "serum"] } }).values()];
   assert.deepEqual(titles.sort(), ["Beauty", "Serum", "Skin Care"]);
+});
+
+test("order smart-link tokens are signed, short-lived, and platform-aware", () => {
+  process.env.WHATSAPP_FLOW_TOKEN_SECRET = "test-order-link-secret";
+  const token = createOrderLinkToken("7", 1_000);
+  assert.ok(token);
+  assert.equal(readOrderLinkToken(token, 1_000), "7");
+  assert.equal(readOrderLinkToken(token, 1_000 + 31 * 60 * 1000), null);
+  assert.equal(readOrderLinkToken("tampered." + token.split(".")[1], 1_000), null);
+  assert.equal(detectStorePlatform("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"), "ios");
+  assert.equal(detectStorePlatform("Mozilla/5.0 (Linux; Android 14)"), "android");
+  assert.equal(detectStorePlatform("Mozilla/5.0 (Macintosh; Intel Mac OS X)"), "other");
 });

@@ -17,6 +17,7 @@ export default function robots() {
         "/store/cart",
         "/store/checkouts",
         "/store/orders",
+        "/order/",
         "/store/inbox",
         "/store/disputes",
       ],

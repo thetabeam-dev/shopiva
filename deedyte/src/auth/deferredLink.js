@@ -1,8 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, NativeModules, Platform } from 'react-native';
+import { apiFetch } from '../api/client';
 import { getStorefrontProduct, getStorefrontShop } from '../api/storefront';
 import { fetchVendorInvoiceByToken } from '../api/invoices';
-import { navigateToVendorInvoiceFromShare, navigationRef } from '../navigation/root';
+import { navigateToActivitiesScreen, navigateToVendorInvoiceFromShare, navigationRef } from '../navigation/root';
 
 const KEY_PENDING_LINK = '@deedyte/deferred_link';
 const KEY_PENDING_LINK_AT = '@deedyte/deferred_link_at';
@@ -111,9 +112,31 @@ export function invoiceFromLink(link) {
   return { shareToken };
 }
 
+/**
+ * Accepts signed WhatsApp order links: `/order/<token>` or `deedyte://order/<token>`
+ * @param {string | null | undefined} link
+ * @returns {{ orderToken: string } | null}
+ */
+export function orderFromLink(link) {
+  if (!link) return null;
+  try {
+    if (String(link).startsWith('deedyte://order/')) {
+      const token = decodeURIComponent(String(link).replace(/^deedyte:\/\/order\//i, '').split(/[?#]/)[0] || '').trim();
+      return token ? { orderToken: token } : null;
+    }
+  } catch {
+    // fall through
+  }
+  const segments = pathSegments(link);
+  if (segments.length !== 2 || segments[0] !== 'order') return null;
+  const orderToken = String(segments[1] || '').trim();
+  if (!orderToken || orderToken.length < 8) return null;
+  return { orderToken };
+}
+
 /** @param {string | null | undefined} link */
 function isDeferredLink(link) {
-  return Boolean(productFromLink(link) || storeFromLink(link) || invoiceFromLink(link));
+  return Boolean(productFromLink(link) || storeFromLink(link) || invoiceFromLink(link) || orderFromLink(link));
 }
 
 /** @returns {Promise<string | null>} */
@@ -277,7 +300,7 @@ export async function openPendingDeferredProduct() {
   if (onboardingInProgress) return;
   try {
     const peek = await loadPendingDeferredLink();
-    if (invoiceFromLink(peek)) return;
+    if (invoiceFromLink(peek) || orderFromLink(peek)) return;
 
     const link = await takePendingDeferredLink();
     if (!link) return;
@@ -304,6 +327,36 @@ export async function openPendingDeferredProduct() {
  * Same deferred-link pattern as product / shop.
  * @param {number} [attempt]
  */
+/**
+ * Opens a signed WhatsApp order link on the customer Order-detail screen.
+ * @param {number} [attempt]
+ */
+export async function openPendingDeferredOrder(attempt = 0) {
+  if (onboardingInProgress) return;
+  try {
+    const peek = await loadPendingDeferredLink();
+    const target = orderFromLink(peek);
+    if (!target) return;
+
+    if (!navigationRef.isReady()) {
+      if (attempt < 20) setTimeout(() => void openPendingDeferredOrder(attempt + 1), 250);
+      return;
+    }
+
+    const link = await takePendingDeferredLink();
+    const opened = orderFromLink(link);
+    if (!opened) return;
+
+    const response = await apiFetch(`/l/order/${encodeURIComponent(opened.orderToken)}/resolve`);
+    const data = await response.json().catch(() => ({}));
+    const orderId = data?.ok && data.orderId ? String(data.orderId) : '';
+    if (!orderId) return;
+    navigateToActivitiesScreen('Order-detail', { orderId });
+  } catch {
+    // A failed deferred link should never block the user.
+  }
+}
+
 export async function openPendingDeferredInvoice(attempt = 0) {
   const { INVOICES_ENABLED } = require('../features/featureFlags');
   if (!INVOICES_ENABLED) return;
