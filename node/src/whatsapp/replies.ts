@@ -30,7 +30,7 @@ export function staticReplies(kind: "help" | "returns" | "payments" | "support" 
   return [{ kind: "buttons", body: copy[kind], buttons: MENU.kind === "buttons" ? MENU.buttons : [] }];
 }
 
-export function shopFlow(): OutboundMessage[] {
+export function shopFlow(categories: Array<{ id: string; title: string }> = []): OutboundMessage[] {
   const flowId = process.env.WHATSAPP_SHOP_FLOW_ID?.trim() || "1542270517949931";
   const screen = process.env.WHATSAPP_SHOP_FLOW_SCREEN?.trim() || "WELCOME";
   const media = process.env.WHATSAPP_SHOP_FLOW_IMAGE?.trim();
@@ -43,6 +43,7 @@ export function shopFlow(): OutboundMessage[] {
     token: `shop-${Date.now()}`,
     action: "navigate",
     screen,
+    data: { categories },
   }];
 }
 

@@ -34,4 +34,14 @@
   .co-item__thumb {
     height: 120px;
   }
+
+  .co-modal {
+    align-items: flex-start;
+    padding: 12px;
+  }
+
+  .co-modal__card {
+    max-height: calc(100dvh - 24px);
+    padding: 20px 16px 16px;
+  }
 }

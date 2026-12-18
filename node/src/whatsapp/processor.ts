@@ -1,6 +1,7 @@
 import type { OutboundMessage } from "./client.js";
 import { sendWhatsAppMessage } from "./client.js";
 import { getMessagingConfig } from "./config.js";
+import { listFlowCategories } from "./flowCatalog.js";
 import { discoverProducts, searchByCategorySelection } from "../search/discover.js";
 import { looksLikeRefinement } from "../search/interpret.js";
 import {
@@ -134,6 +135,18 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
       });
       await deps.send(pendingFee.phone, checkout[0]!);
       return [{ kind: "text", body: "The buyer has the checkout button." }];
+    }
+    if (flowField(submission.values, "action") === "PRODUCT_SELECTED") {
+      const selectedId = flowField(submission.values, "product_id");
+      if (!selectedId || selectedId === "0") {
+        return [{ kind: "text", body: "Choose a product from the list, then select it." }];
+      }
+      const selected = await deps.product(selectedId);
+      if (!selected) return [{ kind: "text", body: "That product is no longer available." }];
+      return [
+        ...productDetailReply(selected, deps.origin),
+        ...deliveryDetailsFlow(String(selected.id), message.from),
+      ];
     }
     if (submission.flowToken?.startsWith("delivery-")) {
       const submittedId = flowField(submission.values, "product_id");
@@ -269,7 +282,15 @@ async function respond(intent: Intent, from: string, text: string, deps: Messagi
   }
   if (intent.type === "fallback") return staticReplies("fallback");
   if (intent.type === "command" && intent.command === "shop") {
-    return shopFlow();
+    try {
+      return shopFlow(await listFlowCategories());
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "whatsapp.shop_categories_failed",
+        error: error instanceof Error ? error.message : "category lookup failed",
+      }));
+      return shopFlow();
+    }
   }
   if (intent.type === "search") {
     const products = deps.discover

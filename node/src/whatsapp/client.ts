@@ -19,7 +19,7 @@ export type OutboundMessage =
       action: "navigate" | "data_exchange";
       screen?: string;
       media?: string;
-      data?: Record<string, string>;
+      data?: Record<string, unknown>;
     }
   | {
       kind: "carousel";

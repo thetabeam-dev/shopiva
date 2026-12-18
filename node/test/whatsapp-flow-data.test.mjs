@@ -23,6 +23,24 @@ function catalog(productType = footwear) {
       { id: "16", title: "Footwear & Accessories" },
       { id: "1", title: "Apparel & Accessories" },
     ],
+    search: async (query) => query.trim()
+      ? [{ id: "16", title: "Nike Black Sneakers - NGN 15,000", description: "Black sneakers" }]
+      : [],
+    categoryProducts: async (categoryId, subcategoryId) => (
+      categoryId === "16" && subcategoryId === "sneakers"
+        ? [{ id: "16", title: "Nike Black Sneakers - NGN 15,000", description: "Sneakers" }]
+        : []
+    ),
+    product: async (id) => id === "16"
+      ? {
+          product_id: "16",
+          product_name: "Nike Black Sneakers",
+          product_price: "NGN 15,000",
+          product_description: "Black sneakers",
+          vendor_name: "Ada Shoes",
+          product_image: "https://cdn.example/shoe.jpg",
+        }
+      : null,
     subcategories: async (id) => {
       if (id === "16") {
         return {
@@ -123,40 +141,82 @@ test("invalid flow token and invalid subcategory are rejected", async () => {
   assert.equal(subcategoryTitle(parseProductTypes(footwear), "sneakers"), "Sneakers");
 });
 
-test("SEARCH is not handled by the category endpoint", async () => {
+test("a shopping-method request does not choose the search screen", async () => {
   const response = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
     data: { action: "SELECT_SHOPPING_METHOD", shopping_option: "SEARCH" },
   }, catalog());
-  assert.equal(response.screen, "WELCOME");
-  assert.match(response.data.error_message, /search screen/);
+  assert.notEqual(response.screen, "SEARCH_PRODUCTS");
+  assert.notEqual(response.screen, "CATEGORY_SELECTION");
 });
 
-test("CATEGORY opens the category list", async () => {
+test("AI search returns product results", async () => {
+  const found = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "AI_PRODUCT_SEARCH", search_query: "black Nike sneakers" },
+  }, catalog());
+  assert.equal(found.screen, "PRODUCT_RESULTS");
+  assert.equal(found.data.products[0].id, "16");
+  const empty = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "AI_PRODUCT_SEARCH", search_query: "   " },
+  }, catalog());
+  assert.equal(empty.data.products[0].id, "0");
+});
+
+test("subcategory selection returns product results", async () => {
   const response = await handleFlowDataExchange({
-    action: "SELECT_SHOPPING_METHOD",
-    shopping_option: "CATEGORY",
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "CATEGORY_PRODUCT_SEARCH", category_id: "16", subcategory_id: "sneakers" },
+  }, catalog());
+  assert.equal(response.screen, "PRODUCT_RESULTS");
+  assert.equal(response.data.products[0].id, "16");
+  const missing = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "CATEGORY_PRODUCT_SEARCH", category_id: "16", subcategory_id: "not-a-type" },
+  }, catalog());
+  assert.match(missing.data.results_message, /not available/);
+});
+
+test("viewing a product returns details and does not complete the flow", async () => {
+  const response = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "GET_PRODUCT_DETAILS", product_id: "16" },
+  }, catalog());
+  assert.equal(response.screen, "PRODUCT_DETAILS");
+  assert.equal(response.data.product_id, "16");
+  assert.equal(response.data.vendor_name, "Ada Shoes");
+  const gone = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "GET_PRODUCT_DETAILS", product_id: "404" },
+  }, catalog());
+  assert.equal(gone.screen, "PRODUCT_RESULTS");
+});
+
+test("INIT still loads the category list", async () => {
+  const response = await handleFlowDataExchange({
+    action: "INIT",
     flow_token: "shop-1",
   }, catalog());
   assert.equal(response.screen, "CATEGORY_SELECTION");
   assert.equal(response.data.categories.length, 2);
-  const empty = await handleFlowDataExchange({
-    action: "data_exchange",
-    flow_token: "shop-1",
-    data: { action: "SELECT_SHOPPING_METHOD", shopping_option: "CATEGORY" },
-  }, { categories: async () => [], subcategories: async () => null });
-  assert.deepEqual(empty, { screen: "CATEGORY_SELECTION", data: { categories: [] } });
 });
 
 test("an unknown shopping option stays on welcome", async () => {
   const response = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
-    data: { action: "SELECT_SHOPPING_METHOD" },
+    data: { action: "SELECT_SHOPPING_METHOD", shopping_option: "CATEGORY" },
   }, catalog());
   assert.equal(response.screen, "WELCOME");
-  assert.match(response.data.error_message, /search or shop by category/);
+  assert.match(response.data.error_message, /Search for products or Shop by category/);
 });
 
 test("GET_SUBCATEGORIES still returns product types", async () => {

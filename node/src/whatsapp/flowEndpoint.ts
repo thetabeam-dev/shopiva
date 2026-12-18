@@ -1,4 +1,6 @@
 import type { Request, Response } from "express";
+import { db } from "../config/database.js";
+import { discoverProducts, searchByCategorySelection } from "../search/discover.js";
 import {
   listFlowCategories,
   subcategoriesForCategory,
@@ -6,6 +8,8 @@ import {
   type FlowOption,
 } from "./flowCatalog.js";
 import { decryptFlowRequest, encryptFlowResponse, type EncryptedFlowRequest } from "./flows.js";
+
+const BLANK_IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
 
 export type FlowExchangeBody = {
   action?: string;
@@ -15,15 +19,107 @@ export type FlowExchangeBody = {
   data?: Record<string, unknown>;
 };
 
+export type FlowProduct = { id: string; title: string; description: string };
+
+export type FlowProductDetail = {
+  product_id: string;
+  product_name: string;
+  product_price: string;
+  product_description: string;
+  vendor_name: string;
+  product_image: string;
+};
+
 type Catalog = {
   categories: () => Promise<FlowOption[]>;
   subcategories: typeof subcategoriesForCategory;
+  search: (query: string, sessionKey: string) => Promise<FlowProduct[]>;
+  categoryProducts: (categoryId: string, subcategoryId: string) => Promise<FlowProduct[]>;
+  product: (productId: string) => Promise<FlowProductDetail | null>;
 };
+
+function money(currency: string | null, price: number | null): string {
+  if (price == null || !Number.isFinite(price)) return "Price on request";
+  const amount = price.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  return `${currency || "NGN"} ${amount}`;
+}
+
+function clip(value: string, max: number): string {
+  const text = value.replace(/\s+/g, " ").trim();
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}
+
+async function searchProductsForFlow(query: string, sessionKey: string): Promise<FlowProduct[]> {
+  const products = await discoverProducts(sessionKey || "shop", query);
+  return products.slice(0, 10).map((product) => ({
+    id: String(product.id),
+    title: clip(product.price == null ? product.name : `${product.name} - ${money(product.currency, product.price)}`, 80),
+    description: clip(product.name, 80),
+  }));
+}
+
+async function categoryProductsForFlow(categoryId: string, subcategoryId: string): Promise<FlowProduct[]> {
+  const products = await searchByCategorySelection(categoryId, subcategoryId);
+  return products.slice(0, 10).map((product) => ({
+    id: String(product.id),
+    title: clip(product.price == null ? product.name : `${product.name} - ${money(product.currency, product.price)}`, 80),
+    description: clip(`${product.name}`, 80),
+  }));
+}
+
+async function productDetailsForFlow(productId: string): Promise<FlowProductDetail | null> {
+  const id = Number(productId);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const pool = await db();
+  const { rows } = await pool.query<{
+    id: number;
+    name: string;
+    description: string | null;
+    thumbnail_url: string | null;
+    vendor: string | null;
+    price: string | null;
+    currency: string | null;
+    quantity: string | null;
+  }>(
+    `SELECT p.id, p.name, p.description, p.thumbnail_url, s.name AS vendor,
+            MIN(i.price) AS price,
+            COALESCE(MAX(i.currency), 'NGN') AS currency,
+            COALESCE(SUM(i.quantity), 0) AS quantity
+     FROM products p
+     INNER JOIN shops s ON s.id = p.shop_id
+     LEFT JOIN inventory i ON i.product_id = p.id
+     WHERE p.id = $1 AND p.is_published = true AND p.status = 'active'
+     GROUP BY p.id, s.name
+     HAVING COALESCE(SUM(i.quantity), 0) > 0 OR BOOL_OR(i.allow_backorder)`,
+    [id],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  const image = row.thumbnail_url?.startsWith("https://") ? row.thumbnail_url : BLANK_IMAGE;
+  return {
+    product_id: String(row.id),
+    product_name: row.name,
+    product_price: money(row.currency, row.price == null ? null : Number(row.price)),
+    product_description: clip(row.description || "No description yet.", 300),
+    vendor_name: row.vendor?.trim() || "DeeDyte vendor",
+    product_image: image,
+  };
+}
 
 const databaseCatalog: Catalog = {
   categories: listFlowCategories,
   subcategories: subcategoriesForCategory,
+  search: searchProductsForFlow,
+  categoryProducts: categoryProductsForFlow,
+  product: productDetailsForFlow,
 };
+
+function productResults(message: string, products: FlowProduct[]): Record<string, unknown> {
+  const rows = products.length > 0
+    ? products
+    : [{ id: "0", title: "No matching products", description: "Try another search or category." }];
+  return { screen: "PRODUCT_RESULTS", data: { results_message: message, products: rows } };
+}
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -49,49 +145,88 @@ export async function handleFlowDataExchange(
   const action = body.action ?? "";
   const data = body.data ?? {};
   const payloadAction = text(data.action) || action;
-  const shoppingOption = text(data.shopping_option) || text(body.shopping_option);
   const categoryId = text(data.category_id);
   const selectedSubcategory = text(data.subcategory_id);
 
-  if (payloadAction === "SELECT_SHOPPING_METHOD" && shoppingOption === "SEARCH") {
-    return errorScreen("WELCOME", "Use the search screen in this form.");
-  }
-
-  if (payloadAction === "SELECT_SHOPPING_METHOD") {
-    if (shoppingOption === "CATEGORY") {
-      try {
-        const categories = await catalog.categories();
-        console.info(JSON.stringify({
-          event: "whatsapp.flow_navigation",
-          shoppingOption,
-          screen: "CATEGORY_SELECTION",
-          categories: categories.length,
-        }));
-        return { screen: "CATEGORY_SELECTION", data: { categories } };
-      } catch (error) {
-        console.error(JSON.stringify({
-          event: "whatsapp.flow_categories_failed",
-          error: error instanceof Error ? error.message : "category lookup failed",
-        }));
-        return errorScreen("WELCOME", "Categories are unavailable right now.");
-      }
+  if (payloadAction === "AI_PRODUCT_SEARCH") {
+    const query = text(data.search_query);
+    if (!query || query.length > Number(process.env.SEARCH_QUERY_MAX_LENGTH ?? 500)) {
+      return productResults("Enter a short description of the product you want.", []);
     }
-    console.info(JSON.stringify({
-      event: "whatsapp.flow_navigation",
-      shoppingOption: shoppingOption || null,
-      screen: "WELCOME",
-    }));
-    return errorScreen("WELCOME", "Choose search or shop by category.");
+    try {
+      const products = await catalog.search(query, token);
+      return productResults(
+        products.length ? "We found these products for you." : "No products matched that search. Try another description.",
+        products,
+      );
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "whatsapp.flow_search_failed",
+        error: error instanceof Error ? error.message : "search failed",
+      }));
+      return productResults("Search is unavailable right now. Try again in a moment.", []);
+    }
   }
 
-  if (action === "BACK" || action === "INIT" || (!categoryId && action !== "data_exchange")) {
-    const categories = await catalog.categories();
-    return { screen: "CATEGORY_SELECTION", data: { categories } };
+  if (payloadAction === "CATEGORY_PRODUCT_SEARCH") {
+    if (!categoryId || !selectedSubcategory) {
+      return productResults("Choose a category and a product type.", []);
+    }
+    const category = await catalog.subcategories(categoryId);
+    const title = category ? subcategoryTitle(category.subcategories, selectedSubcategory) : null;
+    if (!category || !title) {
+      return productResults("That product type is not available.", []);
+    }
+    try {
+      const products = await catalog.categoryProducts(categoryId, selectedSubcategory);
+      return productResults(
+        products.length ? `${title} in ${category.categoryName}` : `No ${title} products are available yet.`,
+        products,
+      );
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "whatsapp.flow_category_products_failed",
+        error: error instanceof Error ? error.message : "category search failed",
+      }));
+      return productResults("Those products could not be loaded. Try again.", []);
+    }
+  }
+
+  if (payloadAction === "GET_PRODUCT_DETAILS") {
+    const productId = text(data.product_id);
+    if (!productId || productId === "0") {
+      return productResults("Select a product from the list.", []);
+    }
+    try {
+      const product = await catalog.product(productId);
+      if (!product) {
+        return productResults("That product is no longer available.", []);
+      }
+      return { screen: "PRODUCT_DETAILS", data: product };
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "whatsapp.flow_product_failed",
+        error: error instanceof Error ? error.message : "product lookup failed",
+      }));
+      return productResults("That product could not be opened. Try another one.", []);
+    }
+  }
+
+  if (action === "BACK" || action === "INIT") {
+    try {
+      const categories = await catalog.categories();
+      return { screen: "CATEGORY_SELECTION", data: { categories } };
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "whatsapp.flow_categories_failed",
+        error: error instanceof Error ? error.message : "category lookup failed",
+      }));
+      return errorScreen("WELCOME", "Categories are unavailable right now.");
+    }
   }
 
   if (!categoryId) {
-    const categories = await catalog.categories();
-    return { screen: "CATEGORY_SELECTION", data: { categories } };
+    return errorScreen("WELCOME", "Choose Search for products or Shop by category.");
   }
 
   const category = await catalog.subcategories(categoryId);
