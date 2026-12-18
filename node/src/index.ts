@@ -16,6 +16,7 @@ import { PaystackWebhookController } from "./controllers/webhooks/paystack.js";
 import { WhatsAppWebhookController, WhatsAppWebhookVerificationController } from "./controllers/webhooks/whatsapp.js";
 import { WhatsAppFlowDataController } from "./whatsapp/flowEndpoint.js";
 import { WhatsAppOrderLinkController, WhatsAppOrderLinkResolveController } from "./whatsapp/orderLink.js";
+import { WhatsAppCheckoutPrefillController } from "./whatsapp/checkoutPrefill.js";
 import passport from "passport";
 import { configurePassport } from "./config/passport.js";
 import { OAuthRouter } from "./routes/oauth.js";
@@ -116,6 +117,7 @@ app.get("/health", (_req, res) => {
 });
 app.get("/l/order/:token/resolve", WhatsAppOrderLinkResolveController);
 app.get("/l/order/:token", WhatsAppOrderLinkController);
+app.get("/l/checkout/:token", WhatsAppCheckoutPrefillController);
 
 /** Demo: push one test message to each Telegram ops group. */
 app.get("/ops/telegram-demo", async (_req, res) => {

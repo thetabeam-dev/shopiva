@@ -19,6 +19,7 @@ import { isWhatsAppOptOutReply, parseFlowSubmission, parseWebhook, type InboundM
 import { claimDeliverySession, readDeliverySession } from "./delivery.js";
 import { claimCheckoutToken, confirmShippingFee, deliveryChoice, loadProductShop, notifyVendorOfShipping, openShippingRequest, readShippingRequest, type ProductShop } from "./shipping.js";
 import { cityBelongsToState } from "../data/ngLocations.js";
+import { buyerFromWhatsApp, checkoutUrlWithBuyer } from "./checkoutPrefill.js";
 import { interpretReplyId, interpretText, type Intent } from "./intent.js";
 import {
   flowReceivedReply,
@@ -175,7 +176,11 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
         city: pendingFee.city,
         state: pendingFee.state,
       });
-      await deps.send(pendingFee.phone, checkout[0]!);
+      const buyer = await buyerFromWhatsApp({ phone: pendingFee.phone });
+      const checkoutMessage = checkout[0]!;
+      await deps.send(pendingFee.phone, checkoutMessage.kind === "cta"
+        ? { ...checkoutMessage, url: checkoutUrlWithBuyer(checkoutMessage.url, buyer) }
+        : checkoutMessage);
       return [{ kind: "text", body: "The buyer has the checkout button." }];
     }
     if (flowField(submission.values, "action") === "PRODUCT_SELECTED") {
@@ -203,6 +208,7 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
         submission.values,
         deps,
         () => Boolean(claimDeliverySession(submission.flowToken ?? "", submittedId)),
+        message,
       );
     }
     if (deliveryChoice(submission.values) && flowField(submission.values, "product_id") && submission.flowToken) {
@@ -214,6 +220,7 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
         submission.values,
         deps,
         () => claimCheckoutToken(token),
+        message,
       );
     }
     if (flowField(submission.values, "search_type") === "AI_PRODUCT_SEARCH") {
@@ -326,6 +333,7 @@ async function fulfillDelivery(
   values: Record<string, unknown>,
   deps: MessagingDeps,
   claim: () => boolean,
+  message?: InboundMessage,
 ): Promise<OutboundMessage[]> {
   const choice = deliveryChoice(values);
   const product = await deps.product(productId);
@@ -334,7 +342,14 @@ async function fulfillDelivery(
   if (!shop) return [{ kind: "text", body: "This product is not linked to a shop yet." }];
   if (choice === "pickup") {
     if (!claim()) return [{ kind: "text", body: "This delivery form was already submitted." }];
-    return pickupCheckoutReply(product, shop.location, deps.origin);
+    const buyer = await buyerFromWhatsApp({
+      phone,
+      bsuid: message?.bsuid ?? "",
+      profileName: message?.profileName ?? "",
+    });
+    return pickupCheckoutReply(product, shop.location, deps.origin).map((reply) => (
+      reply.kind === "cta" ? { ...reply, url: checkoutUrlWithBuyer(reply.url, buyer) } : reply
+    ));
   }
   if (choice !== "ship") return [{ kind: "text", body: "Choose pickup or ship to your location." }];
   const state = flowField(values, "state");

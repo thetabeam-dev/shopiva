@@ -8,6 +8,7 @@ import { decryptFlowRequest, encryptFlowResponse } from "../dist/whatsapp/flows.
 import { handleFlowDataExchange } from "../dist/whatsapp/flowEndpoint.js";
 import { rememberFlowSession } from "../dist/whatsapp/flowSession.js";
 import { createOrderLinkToken, detectStorePlatform, readOrderLinkToken } from "../dist/whatsapp/orderLink.js";
+import { checkoutUrlWithBuyer, createCheckoutPrefillToken, readCheckoutPrefillToken } from "../dist/whatsapp/checkoutPrefill.js";
 
 const footwear = {
   male: ["sneakers", "formal shoes", "loafers", "boots", "sandals", "slides", "slippers"],
@@ -778,4 +779,17 @@ test("order smart-link tokens are signed, short-lived, and platform-aware", () =
   assert.equal(detectStorePlatform("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"), "ios");
   assert.equal(detectStorePlatform("Mozilla/5.0 (Linux; Android 14)"), "android");
   assert.equal(detectStorePlatform("Mozilla/5.0 (Macintosh; Intel Mac OS X)"), "other");
+});
+
+test("WhatsApp checkout prefill tokens carry buyer details", () => {
+  process.env.WHATSAPP_FLOW_TOKEN_SECRET = "test-order-link-secret";
+  const buyer = { fname: "Ada", lname: "Okeke", email: "ada@example.com", phone: "+2348012345678" };
+  const token = createCheckoutPrefillToken(buyer, 1_000);
+  assert.ok(token);
+  assert.deepEqual(readCheckoutPrefillToken(token, 1_000), buyer);
+  assert.equal(readCheckoutPrefillToken(token, 1_000 + 3 * 60 * 60 * 1000), null);
+  assert.match(
+    checkoutUrlWithBuyer("https://www.deedyte.com/checkouts?choice=pickup&product=16", buyer),
+    /[?&]wa=/,
+  );
 });

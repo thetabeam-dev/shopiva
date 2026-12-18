@@ -8,8 +8,10 @@ const MENU: OutboundMessage = {
   body: "What would you like to do?",
   buttons: [
     { id: "cmd:shop", title: "Start Shopping" },
-    { id: "cmd:orders", title: "View My Orders" },
-    { id: "cmd:help", title: "I Need Support Now" },
+    { id: "cmd:help", title: "Contact Support Now" },
+    { id: "cmd:partner", title: "Partner With DeeDyte" },
+    { id: "cmd:download", title: "Download The DeeDyte App" },
+    { id: "cmd:faqs", title: "Faqs About DeeDyte Mobile App" },
   ],
 };  
 

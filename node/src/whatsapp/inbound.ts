@@ -19,6 +19,7 @@ export type InboundMessage = {
   id: string;
   from: string;
   bsuid: string;
+  profileName: string;
   timestamp: string;
   type: string;
   content: InboundContent;
@@ -65,7 +66,7 @@ export type WebhookPayload = {
       field?: string;
       value?: {
         messages?: RawMessage[];
-        contacts?: Array<{ wa_id?: string; user_id?: string }>;
+        contacts?: Array<{ wa_id?: string; user_id?: string; profile?: { name?: string } }>;
         statuses?: RawStatus[];
       };
     }>;
@@ -137,7 +138,9 @@ export function parseWebhook(payload: WebhookPayload): {
       if (change.field && change.field !== "messages") continue;
       const contacts = change.value?.contacts ?? [];
       for (const message of change.value?.messages ?? []) {
-        const bsuid = (message.from_user_id || message.user_id || contacts.find((contact) => contact.wa_id === message.from)?.user_id || "").trim();
+        const contact = contacts.find((item) => item.wa_id === message.from);
+        const bsuid = (message.from_user_id || message.user_id || contact?.user_id || "").trim();
+        const profileName = String(contact?.profile?.name ?? "").trim();
         if (!message.id || (!message.from && !bsuid)) continue;
         console.info(JSON.stringify({
           event: "whatsapp.inbound_identity",
@@ -151,6 +154,7 @@ export function parseWebhook(payload: WebhookPayload): {
           id: message.id,
           from: message.from ?? "",
           bsuid,
+          profileName,
           timestamp: message.timestamp ?? "",
           type: message.type ?? "unsupported",
           content: contentOf(message),

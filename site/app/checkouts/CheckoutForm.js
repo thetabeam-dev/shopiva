@@ -371,6 +371,32 @@ export default function CheckoutPage() {
   }, [shopIdsKey]);
 
   useEffect(() => {
+    const token = String(searchParams.get("wa") || "").trim();
+    if (!token) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BACKEND}/l/checkout/${encodeURIComponent(token)}`);
+        const data = await res.json().catch(() => null);
+        if (cancelled || !res.ok || !data?.ok) return;
+        const first = String(data.fname || "").trim();
+        const last = String(data.lname || "").trim();
+        const email = String(data.email || "").trim();
+        const buyerPhone = String(data.phone || "").trim();
+        if (first) setFname(first);
+        if (last) setLname(last);
+        if (email) setCheckoutEmail(email);
+        if (buyerPhone) setPhone(buyerPhone);
+      } catch {
+        /* checkout can still be completed manually */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams]);
+
+  useEffect(() => {
     if (isPickup || addressApplied.current) return;
     const raw = searchParams.get("address");
     if (!raw) return;
