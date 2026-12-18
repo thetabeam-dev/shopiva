@@ -10,7 +10,9 @@ export type CustomerFlowStore = {
   orders: (customerId: string) => Promise<FlowListItem[]>;
   order: (customerId: string, orderId: string) => Promise<Record<string, string> | null>;
   returns: (customerId: string) => Promise<FlowListItem[]>;
+  returnRequest: (customerId: string, returnId: string) => Promise<Record<string, string> | null>;
   disputes: (customerId: string) => Promise<FlowListItem[]>;
+  dispute: (customerId: string, disputeId: string) => Promise<Record<string, string> | null>;
   wallet: (customerId: string) => Promise<{ balance: string; currency: string; transactions: FlowListItem[] }>;
   transactions: (customerId: string) => Promise<FlowListItem[]>;
 };
@@ -62,12 +64,12 @@ async function ordersForCustomer(customerId: string): Promise<FlowListItem[]> {
      LIMIT 10`,
     [customerId],
   );
-  if (rows.length === 0) return placeholder("0", "No orders yet", "Your orders will appear here.");
+  if (rows.length === 0) return placeholder("0", "No orders yet", "You haven't placed any orders yet.");
   const labels = await productLabelsByParent(pool, "order_items", "order_id", rows.map((row) => Number(row.id)));
   return rows.map((row) => ({
     id: String(row.id),
-    title: clip(`Order #${row.id} - ${money(row.currency || "NGN", Number(row.total_paid || 0))}`, 80),
-    description: clip(`${labels.get(Number(row.id)) || "Order items"} · ${row.fulfillment_status || "processing"} · ${day(row.created_at)}`, 300),
+    title: clip(`Order #${row.id}`, 30),
+    description: clip(`${labels.get(Number(row.id)) || "Order items"} · ${money(row.currency || "NGN", Number(row.total_paid || 0))} · ${row.fulfillment_status || "processing"} · ${day(row.created_at)}`, 300),
   }));
 }
 
@@ -114,12 +116,37 @@ async function returnsForCustomer(customerId: string): Promise<FlowListItem[]> {
      LIMIT 10`,
     [customerId],
   );
-  if (rows.length === 0) return placeholder("0", "No returns yet", "Your return requests will appear here.");
+  if (rows.length === 0) return placeholder("0", "No returns yet", "You don't have any return requests.");
   return rows.map((row) => ({
     id: String(row.id),
-    title: clip(`Return #${row.id}`, 80),
+    title: clip(`Return #${row.id}`, 30),
     description: clip(`Order #${row.order_id} · ${row.status || "processing"} · ${day(row.created_at)}`, 300),
   }));
+}
+
+async function returnForCustomer(customerId: string, returnId: string): Promise<Record<string, string> | null> {
+  if (!/^\d+$/.test(returnId) || returnId === "0") return null;
+  const pool = await db();
+  const { rows } = await pool.query<{
+    id: number;
+    order_id: string;
+    status: string | null;
+    created_at: string | null;
+  }>(
+    `SELECT id, order_id, status, created_at::text AS created_at
+     FROM returns
+     WHERE id = $1 AND customer_id = $2
+     LIMIT 1`,
+    [returnId, customerId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    return_reference: `Return #${row.id}`,
+    order_reference: `Order #${row.order_id}`,
+    return_status: row.status || "processing",
+    return_date: day(row.created_at),
+  };
 }
 
 async function disputesForCustomer(customerId: string): Promise<FlowListItem[]> {
@@ -138,12 +165,40 @@ async function disputesForCustomer(customerId: string): Promise<FlowListItem[]> 
      LIMIT 10`,
     [Number(customerId)],
   );
-  if (rows.length === 0) return placeholder("0", "No disputes yet", "Your disputes will appear here.");
+  if (rows.length === 0) return placeholder("0", "No disputes yet", "You don't have any disputes.");
   return rows.map((row) => ({
     id: String(row.id),
-    title: clip(row.dispute_ref || `Dispute #${row.id}`, 80),
+    title: clip(row.dispute_ref || `Dispute #${row.id}`, 30),
     description: clip(`Order #${row.order_id || "unknown"} · ${row.status || "open"} · ${day(row.created_at)}`, 300),
   }));
+}
+
+async function disputeForCustomer(customerId: string, disputeId: string): Promise<Record<string, string> | null> {
+  if (!/^\d+$/.test(disputeId) || disputeId === "0") return null;
+  const pool = await db();
+  const { rows } = await pool.query<{
+    id: number;
+    dispute_ref: string | null;
+    order_id: string | null;
+    status: string | null;
+    reason: string | null;
+    created_at: string | null;
+  }>(
+    `SELECT id, dispute_ref, order_id::text AS order_id, status, reason, created_at::text AS created_at
+     FROM disputes
+     WHERE id = $1 AND customer_id = $2
+     LIMIT 1`,
+    [disputeId, Number(customerId)],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    dispute_reference: row.dispute_ref || `Dispute #${row.id}`,
+    order_reference: `Order #${row.order_id || "unknown"}`,
+    dispute_status: row.status || "open",
+    dispute_date: day(row.created_at),
+    dispute_reason: clip(row.reason || "No reason provided.", 300),
+  };
 }
 
 function transactionItem(row: {
@@ -156,10 +211,13 @@ function transactionItem(row: {
   created_at: string | Date | null;
 }): FlowListItem {
   const amount = Number(row.amount_kobo || 0) / 100;
+  const kind = (row.type || "transaction").toLowerCase();
+  const signed = kind === "debit" ? `-${money("NGN", amount)}` : `+${money("NGN", amount)}`;
+  const label = kind === "debit" ? "Debit" : kind === "credit" ? "Credit" : "Transaction";
   return {
     id: String(row.id),
-    title: clip(`${row.type || "Transaction"} - ${money("NGN", amount)}`, 80),
-    description: clip(`${row.reference || "No reference"} · ${row.description || row.type || "Wallet"} · ${row.status || "pending"} · ${day(row.created_at)}`, 300),
+    title: clip(`${label} · ${row.description || row.type || "Wallet"}`, 30),
+    description: clip(`${signed} · ${row.status || "pending"} · ${day(row.created_at)}`, 300),
   };
 }
 
@@ -177,14 +235,14 @@ async function walletForCustomer(customerId: string): Promise<{ balance: string;
   return {
     balance: money(currency, balanceKobo / 100),
     currency,
-    transactions: transactions.length > 0 ? transactions : placeholder("0", "No transactions yet", "Wallet activity will appear here."),
+    transactions: transactions.length > 0 ? transactions : placeholder("0", "No transactions yet", "No wallet transactions yet."),
   };
 }
 
 async function transactionsForCustomer(customerId: string): Promise<FlowListItem[]> {
   const userId = Number(customerId);
   const rows = Number.isInteger(userId) ? await listWalletTransactions(userId) : [];
-  if (rows.length === 0) return placeholder("0", "No transactions yet", "Wallet activity will appear here.");
+  if (rows.length === 0) return placeholder("0", "No transactions yet", "No wallet transactions yet.");
   return rows.map((row) => transactionItem(row as Parameters<typeof transactionItem>[0]));
 }
 
@@ -193,7 +251,9 @@ export const databaseCustomers: CustomerFlowStore = {
   orders: ordersForCustomer,
   order: orderForCustomer,
   returns: returnsForCustomer,
+  returnRequest: returnForCustomer,
   disputes: disputesForCustomer,
+  dispute: disputeForCustomer,
   wallet: walletForCustomer,
   transactions: transactionsForCustomer,
 };

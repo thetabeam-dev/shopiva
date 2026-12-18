@@ -29,13 +29,22 @@
       "RETURNS",
       "DISPUTES"
     ],
-    "ORDERS": [],
-    "RETURNS": [],
-    "DISPUTES": [],
+    "ORDERS": [
+      "ORDER_DETAILS"
+    ],
+    "RETURNS": [
+      "RETURN_DETAILS"
+    ],
+    "DISPUTES": [
+      "DISPUTE_DETAILS"
+    ],
     "WALLET": [
       "WALLET_TRANSACTIONS"
     ],
-    "WALLET_TRANSACTIONS": []
+    "WALLET_TRANSACTIONS": [],
+    "ORDER_DETAILS": [],
+    "RETURN_DETAILS": [],
+    "DISPUTE_DETAILS": []
   },
   "screens": [
     {
@@ -215,9 +224,38 @@
       "title": "Your Orders",
       "terminal": false,
       "data": {
-        "orders_summary": {
+        "results_message": {
           "type": "string",
-          "__example__": "Order #DD-1001 | Processing | NGN 25,000\\nOrder #DD-1002 | Delivered | NGN 12,500"
+          "__example__": "Select an order to view its details."
+        },
+        "orders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "7",
+              "title": "Order #7",
+              "description": "Sample phone · NGN 50,000 · shipped · 2026-12-01"
+            },
+            {
+              "id": "8",
+              "title": "Order #8",
+              "description": "Phone case · NGN 12,500 · delivered · 2026-12-02"
+            }
+          ]
         }
       },
       "layout": {
@@ -229,7 +267,26 @@
           },
           {
             "type": "TextBody",
-            "text": "${data.orders_summary}"
+            "text": "${data.results_message}"
+          },
+          {
+            "type": "RadioButtonsGroup",
+            "name": "selected_order_id",
+            "label": "Select an order to view",
+            "required": true,
+            "data-source": "${data.orders}"
+          },
+          {
+            "type": "Footer",
+            "label": "View Order",
+            "on-click-action": {
+              "name": "data_exchange",
+              "payload": {
+                "action": "GET_ORDER_DETAILS",
+                "user_action": "GET_ORDER_DETAILS",
+                "order_id": "${form.selected_order_id}"
+              }
+            }
           }
         ]
       }
@@ -239,9 +296,33 @@
       "title": "Your Returns",
       "terminal": false,
       "data": {
-        "returns_summary": {
+        "results_message": {
           "type": "string",
-          "__example__": "Return #RT-1001 | Awaiting review | Order #DD-1001"
+          "__example__": "Select a return to view its details."
+        },
+        "returns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "11",
+              "title": "Return #11",
+              "description": "Order #7 · processing · 2026-12-03"
+            }
+          ]
         }
       },
       "layout": {
@@ -253,7 +334,26 @@
           },
           {
             "type": "TextBody",
-            "text": "${data.returns_summary}"
+            "text": "${data.results_message}"
+          },
+          {
+            "type": "RadioButtonsGroup",
+            "name": "selected_return_id",
+            "label": "Select a return to view",
+            "required": true,
+            "data-source": "${data.returns}"
+          },
+          {
+            "type": "Footer",
+            "label": "View Return",
+            "on-click-action": {
+              "name": "data_exchange",
+              "payload": {
+                "action": "GET_RETURN_DETAILS",
+                "user_action": "GET_RETURN_DETAILS",
+                "return_id": "${form.selected_return_id}"
+              }
+            }
           }
         ]
       }
@@ -263,9 +363,33 @@
       "title": "Your Disputes",
       "terminal": false,
       "data": {
-        "disputes_summary": {
+        "results_message": {
           "type": "string",
-          "__example__": "Dispute #DP-1001 | Under review | Order #DD-1002"
+          "__example__": "Select a dispute to view its details."
+        },
+        "disputes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "3",
+              "title": "DSP-3",
+              "description": "Order #7 · open · 2026-12-02"
+            }
+          ]
         }
       },
       "layout": {
@@ -277,7 +401,26 @@
           },
           {
             "type": "TextBody",
-            "text": "${data.disputes_summary}"
+            "text": "${data.results_message}"
+          },
+          {
+            "type": "RadioButtonsGroup",
+            "name": "selected_dispute_id",
+            "label": "Select a dispute to view",
+            "required": true,
+            "data-source": "${data.disputes}"
+          },
+          {
+            "type": "Footer",
+            "label": "View Dispute",
+            "on-click-action": {
+              "name": "data_exchange",
+              "payload": {
+                "action": "GET_DISPUTE_DETAILS",
+                "user_action": "GET_DISPUTE_DETAILS",
+                "dispute_id": "${form.selected_dispute_id}"
+              }
+            }
           }
         ]
       }
@@ -297,7 +440,31 @@
         },
         "recent_transactions_summary": {
           "type": "string",
-          "__example__": "Credit | Wallet funding | +NGN 50,000 | Successful\\nDebit | Order payment | -NGN 12,500 | Successful"
+          "__example__": "Credit · Wallet funding | +NGN 50,000.00 · success · 2026-12-01\\nDebit · Order payment | -NGN 12,500.00 · success · 2026-12-02"
+        },
+        "recent_transactions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "txn-1",
+              "title": "Credit · Wallet funding",
+              "description": "+NGN 50,000.00 · success · 2026-12-01"
+            }
+          ]
         }
       },
       "layout": {
@@ -342,9 +509,38 @@
       "title": "Transaction History",
       "terminal": false,
       "data": {
-        "transactions_summary": {
+        "results_message": {
           "type": "string",
-          "__example__": "Credit | Wallet funding | +NGN 50,000 | Successful\\nDebit | Order payment | -NGN 12,500 | Successful"
+          "__example__": "Your wallet transactions."
+        },
+        "transactions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "txn-1",
+              "title": "Credit · Wallet funding",
+              "description": "+NGN 50,000.00 · success · 2026-12-01"
+            },
+            {
+              "id": "txn-2",
+              "title": "Debit · Order payment",
+              "description": "-NGN 12,500.00 · success · 2026-12-02"
+            }
+          ]
         }
       },
       "layout": {
@@ -356,7 +552,174 @@
           },
           {
             "type": "TextBody",
-            "text": "${data.transactions_summary}"
+            "text": "${data.results_message}"
+          },
+          {
+            "type": "RadioButtonsGroup",
+            "name": "selected_transaction_id",
+            "label": "Wallet transactions",
+            "required": true,
+            "data-source": "${data.transactions}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ORDER_DETAILS",
+      "title": "Order Details",
+      "terminal": false,
+      "data": {
+        "order_reference": {
+          "type": "string",
+          "__example__": "Order #7"
+        },
+        "product_info": {
+          "type": "string",
+          "__example__": "Sample phone"
+        },
+        "order_amount": {
+          "type": "string",
+          "__example__": "NGN 50,000"
+        },
+        "order_status": {
+          "type": "string",
+          "__example__": "shipped"
+        },
+        "order_date": {
+          "type": "string",
+          "__example__": "2026-12-01"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Order Details"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.order_reference}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.product_info}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.order_amount}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.order_status}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.order_date}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "RETURN_DETAILS",
+      "title": "Return Details",
+      "terminal": false,
+      "data": {
+        "return_reference": {
+          "type": "string",
+          "__example__": "Return #11"
+        },
+        "order_reference": {
+          "type": "string",
+          "__example__": "Order #7"
+        },
+        "return_status": {
+          "type": "string",
+          "__example__": "processing"
+        },
+        "return_date": {
+          "type": "string",
+          "__example__": "2026-12-03"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Return Details"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.return_reference}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.order_reference}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.return_status}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.return_date}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "DISPUTE_DETAILS",
+      "title": "Dispute Details",
+      "terminal": false,
+      "data": {
+        "dispute_reference": {
+          "type": "string",
+          "__example__": "DSP-3"
+        },
+        "order_reference": {
+          "type": "string",
+          "__example__": "Order #7"
+        },
+        "dispute_status": {
+          "type": "string",
+          "__example__": "open"
+        },
+        "dispute_date": {
+          "type": "string",
+          "__example__": "2026-12-02"
+        },
+        "dispute_reason": {
+          "type": "string",
+          "__example__": "Item not as described"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Dispute Details"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.dispute_reference}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.order_reference}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.dispute_status}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.dispute_date}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.dispute_reason}"
           }
         ]
       }

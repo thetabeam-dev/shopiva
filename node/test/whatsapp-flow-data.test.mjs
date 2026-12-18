@@ -95,7 +95,9 @@ const linkedCustomers = {
   orders: async () => [],
   order: async () => null,
   returns: async () => [],
+  returnRequest: async () => null,
   disputes: async () => [],
+  dispute: async () => null,
   wallet: async () => ({ balance: "NGN 0", currency: "NGN", transactions: [] }),
   transactions: async () => [],
 };
@@ -159,16 +161,25 @@ test("Activities and Wallet routing and payloads match the Flow screens", () => 
     "GET_CUSTOMER_DISPUTES",
     "GET_WALLET_OVERVIEW",
     "GET_WALLET_TRANSACTIONS",
+    "GET_ORDER_DETAILS",
+    "GET_RETURN_DETAILS",
+    "GET_DISPUTE_DETAILS",
     "AI_PRODUCT_SEARCH",
     "GET_CATEGORIES",
   ]) {
     assert.ok(actions.includes(action), action);
   }
-  assert.deepEqual(Object.keys(screens.ORDERS.data), ["orders_summary"]);
-  assert.deepEqual(Object.keys(screens.RETURNS.data), ["returns_summary"]);
-  assert.deepEqual(Object.keys(screens.DISPUTES.data), ["disputes_summary"]);
-  assert.deepEqual(Object.keys(screens.WALLET.data), ["balance", "currency", "recent_transactions_summary"]);
-  assert.deepEqual(Object.keys(screens.WALLET_TRANSACTIONS.data), ["transactions_summary"]);
+  assert.deepEqual(flow.routing_model.ORDERS, ["ORDER_DETAILS"]);
+  assert.deepEqual(flow.routing_model.RETURNS, ["RETURN_DETAILS"]);
+  assert.deepEqual(flow.routing_model.DISPUTES, ["DISPUTE_DETAILS"]);
+  assert.deepEqual(Object.keys(screens.ORDERS.data), ["results_message", "orders"]);
+  assert.deepEqual(Object.keys(screens.RETURNS.data), ["results_message", "returns"]);
+  assert.deepEqual(Object.keys(screens.DISPUTES.data), ["results_message", "disputes"]);
+  assert.deepEqual(Object.keys(screens.WALLET.data), ["balance", "currency", "recent_transactions_summary", "recent_transactions"]);
+  assert.deepEqual(Object.keys(screens.WALLET_TRANSACTIONS.data), ["results_message", "transactions"]);
+  assert.ok(screens.ORDER_DETAILS);
+  assert.ok(screens.RETURN_DETAILS);
+  assert.ok(screens.DISPUTE_DETAILS);
 });
 
 test("INIT screens are published entry screens and WELCOME data stays empty", async () => {
@@ -376,11 +387,32 @@ test("customer activity screens use the linked account only", async () => {
     },
     returns: async (customerId) => {
       assert.equal(customerId, "42");
-      return [{ id: "0", title: "No returns yet", description: "Your return requests will appear here." }];
+      return [{ id: "0", title: "No returns yet", description: "You don't have any return requests." }];
+    },
+    returnRequest: async (customerId, returnId) => {
+      assert.equal(customerId, "42");
+      if (returnId !== "11") return null;
+      return {
+        return_reference: "Return #11",
+        order_reference: "Order #7",
+        return_status: "processing",
+        return_date: "2026-12-03",
+      };
     },
     disputes: async (customerId) => {
       assert.equal(customerId, "42");
       return [{ id: "3", title: "DSP-3", description: "Order #7 · open · 2026-12-02" }];
+    },
+    dispute: async (customerId, disputeId) => {
+      assert.equal(customerId, "42");
+      if (disputeId !== "3") return null;
+      return {
+        dispute_reference: "DSP-3",
+        order_reference: "Order #7",
+        dispute_status: "open",
+        dispute_date: "2026-12-02",
+        dispute_reason: "Item not as described",
+      };
     },
     wallet: async (customerId) => {
       assert.equal(customerId, "42");
@@ -402,19 +434,20 @@ test("customer activity screens use the linked account only", async () => {
     data: { action: "GET_CUSTOMER_ORDERS", customer_id: "99" },
   }, catalog(), customers);
   assert.equal(orders.screen, "ORDERS");
-  assert.match(orders.data.orders_summary, /Order #7/);
-  assert.deepEqual(Object.keys(orders.data), ["orders_summary"]);
+  assert.equal(orders.data.orders[0].id, "7");
+  assert.deepEqual(Object.keys(orders.data), ["results_message", "orders"]);
   const detail = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
-    data: { action: "GET_CUSTOMER_ORDER", order_id: "7" },
+    screen: "ORDERS",
+    data: { action: "GET_ORDER_DETAILS", order_id: "7" },
   }, catalog(), customers);
-  assert.equal(detail.screen, "ORDERS");
-  assert.match(detail.data.orders_summary, /Order #7/);
+  assert.equal(detail.screen, "ORDER_DETAILS");
+  assert.equal(detail.data.order_reference, "Order #7");
   const missing = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
-    data: { action: "GET_CUSTOMER_ORDER", order_id: "8" },
+    data: { action: "GET_ORDER_DETAILS", order_id: "8" },
   }, catalog(), customers);
   assert.equal(missing.screen, "ORDERS");
   const returns = await handleFlowDataExchange({
@@ -424,7 +457,15 @@ test("customer activity screens use the linked account only", async () => {
     data: { action: "GET_CUSTOMER_RETURNS" },
   }, catalog(), customers);
   assert.equal(returns.screen, "RETURNS");
-  assert.match(returns.data.returns_summary, /no return/i);
+  assert.match(returns.data.results_message, /return requests/);
+  assert.equal(returns.data.returns[0].id, "0");
+  const returnDetail = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    screen: "RETURNS",
+    data: { action: "GET_RETURN_DETAILS", return_id: "11" },
+  }, catalog(), customers);
+  assert.equal(returnDetail.screen, "RETURN_DETAILS");
   const disputes = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
@@ -432,7 +473,20 @@ test("customer activity screens use the linked account only", async () => {
     data: { action: "GET_CUSTOMER_DISPUTES" },
   }, catalog(), customers);
   assert.equal(disputes.screen, "DISPUTES");
-  assert.match(disputes.data.disputes_summary, /DSP-3/);
+  assert.equal(disputes.data.disputes[0].title, "DSP-3");
+  const disputeDetail = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    screen: "DISPUTES",
+    data: { action: "GET_DISPUTE_DETAILS", dispute_id: "3" },
+  }, catalog(), customers);
+  assert.equal(disputeDetail.screen, "DISPUTE_DETAILS");
+  const stolen = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "GET_DISPUTE_DETAILS", dispute_id: "99" },
+  }, catalog(), customers);
+  assert.equal(stolen.screen, "DISPUTES");
   const wallet = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
@@ -442,8 +496,8 @@ test("customer activity screens use the linked account only", async () => {
   assert.equal(wallet.screen, "WALLET");
   assert.equal(wallet.data.balance, "NGN 2,500");
   assert.equal(wallet.data.currency, "NGN");
+  assert.equal(wallet.data.recent_transactions[0].id, "txn-1");
   assert.match(wallet.data.recent_transactions_summary, /credit/);
-  assert.deepEqual(Object.keys(wallet.data).sort(), ["balance", "currency", "recent_transactions_summary"]);
   const history = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
@@ -451,13 +505,14 @@ test("customer activity screens use the linked account only", async () => {
     data: { action: "GET_WALLET_TRANSACTIONS" },
   }, catalog(), customers);
   assert.equal(history.screen, "WALLET_TRANSACTIONS");
-  assert.match(history.data.transactions_summary, /credit/);
+  assert.equal(history.data.transactions[0].id, "txn-1");
   const stranger = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-other",
     data: { action: "GET_CUSTOMER_ORDERS" },
   }, catalog(), customers);
-  assert.match(stranger.data.orders_summary, /not linked/);
+  assert.match(stranger.data.results_message, /not linked/);
+  assert.equal(stranger.data.orders[0].id, "0");
 });
 
 test("NavigationList ids open Activities and Wallet screens", async () => {
@@ -465,8 +520,10 @@ test("NavigationList ids open Activities and Wallet screens", async () => {
     customerId: async () => "42",
     orders: async () => [{ id: "7", title: "Order #7 - NGN 50,000", description: "Sample phone · shipped · 2026-12-01" }],
     order: async () => null,
-    returns: async () => [{ id: "0", title: "No returns yet", description: "Your return requests will appear here." }],
+    returns: async () => [{ id: "0", title: "No returns yet", description: "You don't have any return requests." }],
+    returnRequest: async () => null,
     disputes: async () => [{ id: "3", title: "DSP-3", description: "Order #7 · open · 2026-12-02" }],
+    dispute: async () => null,
     wallet: async () => ({
       balance: "NGN 2,500",
       currency: "NGN",
