@@ -61,7 +61,7 @@ export default function AccountMenu({ classPrefix = "buyer-menu" }) {
   }, [open]);
 
   return (
-    <div className={classPrefix} ref={rootRef}>
+    <div className={classPrefix} ref={rootRef} style={{width: "fit-content"}}>
       <button
         type="button"
         className={`${classPrefix}__trigger`}

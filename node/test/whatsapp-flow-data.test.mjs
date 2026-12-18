@@ -788,8 +788,15 @@ test("WhatsApp checkout prefill tokens carry buyer details", () => {
   assert.ok(token);
   assert.deepEqual(readCheckoutPrefillToken(token, 1_000), buyer);
   assert.equal(readCheckoutPrefillToken(token, 1_000 + 3 * 60 * 60 * 1000), null);
+  const checkoutUrl = checkoutUrlWithBuyer("https://www.deedyte.com/checkouts?choice=pickup&product=16", buyer);
+  assert.match(checkoutUrl, /[?&]wa=/);
+  assert.match(checkoutUrl, /[?&]src=wa(?:&|$)/);
   assert.match(
-    checkoutUrlWithBuyer("https://www.deedyte.com/checkouts?choice=pickup&product=16", buyer),
-    /[?&]wa=/,
+    checkoutUrlWithBuyer("https://www.deedyte.com/checkouts?choice=pickup&product=16&src=wa", buyer),
+    /src=wa/g,
+  );
+  assert.equal(
+    (checkoutUrlWithBuyer("https://www.deedyte.com/checkouts?choice=pickup&product=16&src=wa", buyer).match(/src=wa/g) || []).length,
+    1,
   );
 });

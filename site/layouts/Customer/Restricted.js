@@ -129,10 +129,14 @@ export default function CustomerRestrictedLayout({ children }) {
   });
   const [guestCheckout, setGuestCheckout] = useState(false);
   const [checkedQuery, setCheckedQuery] = useState(false);
+  const [whatsAppCheckout, setWhatsAppCheckout] = useState(false);
 
   useEffect(() => {
-    const choice = new URLSearchParams(window.location.search).get("choice");
+    const query = new URLSearchParams(window.location.search);
+    const choice = query.get("choice");
+    const path = (pathname || "").split("?")[0].replace(/\/+$/, "") || "/";
     setGuestCheckout(choice === "pickup" || choice === "shipping");
+    setWhatsAppCheckout(query.get("src") === "wa" && path.startsWith("/checkouts"));
     setCheckedQuery(true);
   }, [pathname]);
   const [authModalOpen, setAuthModalOpen] = useState(true);
@@ -260,7 +264,7 @@ export default function CustomerRestrictedLayout({ children }) {
           <div style={{background: "transparent"}} className="customer-content__body">{children}</div>
         </div>
       </div>
-      <SiteFooter />
+      {whatsAppCheckout ? null : <SiteFooter />}
       {needsAuthModal ? (
         <CustomerAuthModal
           onAuthenticated={() => {

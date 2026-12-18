@@ -1,0 +1,192 @@
+.buyer-header .buyer-header-group--compact,
+.buyer-header .buyer-nav-toggle {
+  display: none;
+}
+
+.buyer-nav-toggle {
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: #fff;
+  color: #000;
+  cursor: pointer;
+}
+
+.buyer-nav-toggle:hover {
+  background: #f3f3f3;
+}
+
+.buyer-nav-overlay,
+.buyer-nav-drawer {
+  display: none;
+}
+
+@media screen and (max-width: 899px) {
+  .buyer-header .buyer-header-group--desktop {
+    display: none;
+  }
+
+  .buyer-header .buyer-nav-toggle {
+    display: inline-flex;
+  }
+
+  .buyer-header .buyer-header-group--compact {
+    display: flex;
+    gap: 4px;
+  }
+
+  .buyer-header .buyer-header-group--compact .buyer-cart {
+    display: inline-flex;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 7px;
+  }
+
+  .buyer-nav-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.4);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.28s ease;
+  }
+
+  .buyer-nav-overlay.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .buyer-nav-drawer {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: 90;
+    width: min(320px, 86vw);
+    height: 100%;
+    background: #fff;
+    box-shadow: -12px 0 32px rgba(0, 0, 0, 0.16);
+    transform: translateX(100%);
+    transition: transform 0.28s ease, visibility 0.28s ease;
+    overflow: auto;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .buyer-nav-drawer.is-open {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  /* Global small-screen CSS sets every div to height/width 100%. */
+  .buyer-nav-drawer div {
+    height: auto;
+    width: 100%;
+  }
+
+  .buyer-nav-overlay {
+    width: 100%;
+    height: 100%;
+  }
+
+  .buyer-nav-drawer {
+    width: min(320px, 86vw);
+    height: 100%;
+  }
+
+  .buyer-nav-drawer__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 0 0 auto;
+    gap: 12px;
+    padding: 16px 16px 12px;
+    border-bottom: 1px solid #eee;
+  }
+
+  .buyer-nav-drawer__title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #111;
+  }
+
+  .buyer-nav-drawer__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: #f5f5f5;
+    color: #111;
+    cursor: pointer;
+  }
+
+  .buyer-nav-drawer__nav {
+    display: flex;
+    flex-direction: column;
+    padding: 8px;
+  }
+
+  .buyer-nav-drawer__link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 8px;
+    color: #111;
+    text-decoration: none;
+  }
+
+  .buyer-nav-drawer__link:hover,
+  .buyer-nav-drawer__link:focus-visible {
+    background: #f3f3f3;
+  }
+
+  .buyer-nav-drawer__icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    color: #00926e;
+  }
+
+  .buyer-nav-drawer__copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+  }
+
+  .buyer-nav-drawer__label {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .buyer-nav-drawer__desc {
+    font-size: 12px;
+    color: #777;
+  }
+
+  .buyer-nav-drawer__section {
+    margin: 10px 12px 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #888;
+  }
+}

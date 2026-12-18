@@ -72,10 +72,16 @@ export function readCheckoutPrefillToken(token: string, now = Date.now()): Check
   }
 }
 
+function withWhatsAppCheckoutSource(url: string): string {
+  if (/[?&]src=wa(?:&|$)/.test(url)) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}src=wa`;
+}
+
 export function checkoutUrlWithBuyer(url: string, buyer: CheckoutBuyer): string {
+  const marked = withWhatsAppCheckoutSource(url);
   const token = createCheckoutPrefillToken(buyer);
-  if (!token) return url;
-  return `${url}${url.includes("?") ? "&" : "?"}wa=${encodeURIComponent(token)}`;
+  if (!token) return marked;
+  return `${marked}&wa=${encodeURIComponent(token)}`;
 }
 
 async function customerProfile(customerId: string): Promise<CheckoutBuyer | null> {

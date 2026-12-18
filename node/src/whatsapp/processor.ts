@@ -474,7 +474,7 @@ export async function processWhatsAppWebhook(
             kind: "cta",
             body: "Pick up this order on DeeDyte. We do not take payment on WhatsApp.",
             title: "Checkout Now",
-            url: `${deps.origin}/checkouts?choice=pickup&product=${encodeURIComponent(productId)}`,
+            url: `${deps.origin}/checkouts?choice=pickup&product=${encodeURIComponent(productId)}&src=wa`,
           };
         } else if (productId) {
           fallback = {

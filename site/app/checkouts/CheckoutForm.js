@@ -122,6 +122,7 @@ export default function CheckoutPage() {
   const quotedFee = Number(searchParams.get("fee"));
   const vendorShippingFee = !isPickup && Number.isFinite(quotedFee) && quotedFee >= 0 ? quotedFee : null;
   const checkoutProductId = Number(searchParams.get("product"));
+  const fromWhatsApp = searchParams.get("src") === "wa";
   const hasCheckoutProduct = Number.isFinite(checkoutProductId) && checkoutProductId > 0;
   const [items, setItems] = useState([]);
   const [shopDeliveries, setShopDeliveries] = useState([]);
@@ -640,6 +641,7 @@ export default function CheckoutPage() {
             amount: String(orderTotal),
             product: String(walletAccount.productName || "Order"),
           });
+          if (fromWhatsApp) params.set("src", "wa");
           router.push(`/checkouts/success?${params.toString()}`);
         } catch {
           if (!cancelled) {
@@ -680,7 +682,7 @@ export default function CheckoutPage() {
       unsubscribe();
       window.clearInterval(timer);
     };
-  }, [walletAccount, paymentConfirmed]);
+  }, [walletAccount, paymentConfirmed, fromWhatsApp]);
 
   const shippingLabel = isPickup
     ? "Pickup"
@@ -697,20 +699,24 @@ export default function CheckoutPage() {
             : fmt(shipping);
 
   return (
-    <div className="co-shell">
-      <div className="buyer-head">
-        <CustomerHeader />
-      </div>
+    <div className={`co-shell${fromWhatsApp ? " co-shell--whatsapp" : ""}`}>
+      {fromWhatsApp ? null : (
+        <div className="buyer-head">
+          <CustomerHeader />
+        </div>
+      )}
       <div className="co-page">
         <div className="co-safe" role="note">
           <IoLockClosed size={14} />
           15-day no update refund
         </div>
-        <nav className="co-crumb" aria-label="Breadcrumb">
-          <Link href="/">Home</Link>
-          <span>›</span>
-          <span>Checkout</span>
-        </nav>
+        {fromWhatsApp ? null : (
+          <nav className="co-crumb" aria-label="Breadcrumb">
+            <Link href="/">Home</Link>
+            <span>›</span>
+            <span>Checkout</span>
+          </nav>
+        )}
 
         {/* <PageH1 className="page-h1--compact">
           Secure checkout
@@ -1013,7 +1019,7 @@ export default function CheckoutPage() {
           </div>
         )}
       </div>
-      {walletAccount ? (
+      {!walletAccount ? (
         <div className="co-modal" role="dialog" aria-modal="true" aria-labelledby="co-wallet-title">
           <div className="co-modal__card">
             <h2 id="co-wallet-title">
@@ -1027,22 +1033,22 @@ export default function CheckoutPage() {
             <div className="co-modal__sheet">
               <div className="co-modal__row">
                 <span>Bank</span>
-                <strong>{walletAccount.bankName}</strong>
+                <strong>{walletAccount?.bankName}</strong>
               </div>
               <div className="co-modal__row">
                 <span>Account name</span>
-                <strong>{walletAccount.accountName}</strong>
+                <strong>{walletAccount?.accountName}</strong>
               </div>
               <div className="co-modal__row">
                 <span>Account number</span>
                 <strong className="is-accent co-modal__copy">
-                  {walletAccount.accountNumber}
+                  {walletAccount?.accountNumber}
                   <button
                     type="button"
                     className="co-modal__copy-btn"
                     onClick={() => {
                       const text = String(walletAccount.accountNumber || "").replace(/\D/g, "");
-                      if (!text || !navigator.clipboard?.writeText) return;
+                      if (!text || !navigator?.clipboard?.writeText) return;
                       void navigator.clipboard.writeText(text).then(() => {
                         setAccountCopied(true);
                         window.setTimeout(() => setAccountCopied(false), 1600);
@@ -1055,7 +1061,7 @@ export default function CheckoutPage() {
               </div>
               <div className="co-modal__row">
                 <span>Order total</span>
-                <strong>{fmt(walletAccount.amount)}</strong>
+                <strong>{fmt(walletAccount?.amount)}</strong>
               </div>
               <div className="co-modal__row">
                 <span>Wallet balance</span>
@@ -1063,12 +1069,12 @@ export default function CheckoutPage() {
               </div>
               <div className="co-modal__row">
                 <span>Still needed</span>
-                <strong>{fmt(Math.max(0, Number(walletAccount.amount) - liveBalance))}</strong>
+                <strong>{fmt(Math.max(0, Number(walletAccount?.amount) - liveBalance))}</strong>
               </div>
               <hr />
               <div className="co-modal__row co-modal__row--total">
                 <span>Amount to transfer</span>
-                <strong>{fmt(roundUpToTen(Math.max(0, Number(walletAccount.amount) - liveBalance)))}</strong>
+                <strong>{fmt(roundUpToTen(Math.max(0, Number(walletAccount?.amount) - liveBalance)))}</strong>
               </div>
             </div>
             <p className="co-modal__note">

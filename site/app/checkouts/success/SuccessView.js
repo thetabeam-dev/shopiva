@@ -17,6 +17,7 @@ export default function CheckoutSuccessPage() {
   const reference = searchParams.get("reference") || "";
   const product = searchParams.get("product") || "Your order";
   const amount = searchParams.get("amount");
+  const fromWhatsApp = searchParams.get("src") === "wa";
   const paidOn = new Date().toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
@@ -24,10 +25,12 @@ export default function CheckoutSuccessPage() {
   }).toUpperCase();
 
   return (
-    <div className="co-shell">
-      <div className="buyer-head">
-        <CustomerHeader />
-      </div>
+    <div className={`co-shell${fromWhatsApp ? " co-shell--whatsapp" : ""}`}>
+      {fromWhatsApp ? null : (
+        <div className="buyer-head">
+          <CustomerHeader />
+        </div>
+      )}
       <div className="co-page co-success">
         <div className="co-success__mark" aria-hidden="true">
           <IoCheckmark size={28} />

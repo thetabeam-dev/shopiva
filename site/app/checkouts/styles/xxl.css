@@ -5,6 +5,10 @@
   background: #fff;
 }
 
+.co-shell--whatsapp {
+  min-height: 100dvh;
+}
+
 .co-page {
   --co-accent: #00926e;
   --co-accent-soft: #e8f6f1;

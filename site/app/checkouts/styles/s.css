@@ -37,12 +37,22 @@
 
   .co-modal {
     height: 90%;
-    align-items: flex-start;
+    display: flex;
+    align-items: center;
     padding: 12px;
   }
 
+  .co-modal__sheet{
+    height: fit-content;
+  }
+
+  .co-modal__row{
+    height: fit-content;
+  }
+
   .co-modal__card {
-    max-height: calc(100dvh - 24px);
+    height: fit-content;
     padding: 20px 16px 16px;
+    border-radius: 7px;
   }
 }
