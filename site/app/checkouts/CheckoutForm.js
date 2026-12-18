@@ -915,7 +915,7 @@ export default function CheckoutPage() {
                         value={matchNgState(addressState)}
                         onChange={(e) => {
                           const next = e.target.value;
-                          setAddressState(next);
+                          setAddressState(next);  
                           setCity((current) => (matchCity(next, current) ? current : ""));
                           clearFieldError("state");
                           clearFieldError("delivery");
