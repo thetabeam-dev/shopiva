@@ -935,7 +935,7 @@ export default function CheckoutPage() {
                       <p
                         className={`co-coverage${coverage.allSupported ? " is-ok" : " is-warn"}`}
                         role="status"
-                      >
+                      > 
                         {coverage.allSupported
                           ? `All shops in this order ship to ${coverage.name}.`
                           : `Not all shops ship to ${coverage.name}. These shops do not deliver there: ${coverage.unsupported.join(", ")}.`}
