@@ -1,3 +1,27 @@
+.buyer-header {
+  width: 100%;
+  min-height: 56px;
+  max-height: 64px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  padding: 10px 16px;
+  box-sizing: border-box;
+  background: #fff;
+}
+
+.buyer-header .buyer-header__logo,
+.buyer-header img {
+  display: block;
+  width: 36px !important;
+  height: 36px !important;
+  max-width: 36px !important;
+  max-height: 36px !important;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
 .buyer-header.buyer-header--locked {
   grid-template-columns: auto;
 }

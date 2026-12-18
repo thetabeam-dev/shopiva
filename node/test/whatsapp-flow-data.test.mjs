@@ -792,6 +792,10 @@ test("WhatsApp checkout prefill tokens carry buyer details", () => {
   assert.match(checkoutUrl, /[?&]wa=/);
   assert.match(checkoutUrl, /[?&]src=wa(?:&|$)/);
   assert.match(
+    checkoutUrlWithBuyer("https://www.deedyte.com/checkouts?choice=pickup&product=16", buyer, "a".repeat(32)),
+    /[?&]cid=a{32}$/,
+  );
+  assert.match(
     checkoutUrlWithBuyer("https://www.deedyte.com/checkouts?choice=pickup&product=16&src=wa", buyer),
     /src=wa/g,
   );

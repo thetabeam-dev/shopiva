@@ -13,9 +13,9 @@
 // IMPORTS
 // ============================================================================
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { Suspense, useEffect, useState, useCallback } from "react";
 import { useSelector } from "react-redux";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 // Components
 // import Header from "../../components/customer/header/Header";
@@ -119,7 +119,7 @@ function debounce(func, wait) {
  * @param {React.ReactNode} props.children - Child components to render
  * @returns {JSX.Element} The restricted customer layout
  */
-export default function CustomerRestrictedLayout({ children }) {
+function CustomerRestrictedLayout({ children }) {
   const pathname = usePathname();
   const [activeFloater, setActiveFloater] = useState(null);
   const [screenWidth, setScreenWidth] = useState(0);
@@ -127,18 +127,12 @@ export default function CustomerRestrictedLayout({ children }) {
   const { isLoading, isAuthenticated, recheck } = useVerifyAuth("customer", {
     redirectOnFail: false,
   });
-  const [guestCheckout, setGuestCheckout] = useState(false);
-  const [checkedQuery, setCheckedQuery] = useState(false);
-  const [whatsAppCheckout, setWhatsAppCheckout] = useState(false);
-
-  useEffect(() => {
-    const query = new URLSearchParams(window.location.search);
-    const choice = query.get("choice");
-    const path = (pathname || "").split("?")[0].replace(/\/+$/, "") || "/";
-    setGuestCheckout(choice === "pickup" || choice === "shipping");
-    setWhatsAppCheckout(query.get("src") === "wa" && path.startsWith("/checkouts"));
-    setCheckedQuery(true);
-  }, [pathname]);
+  const searchParams = useSearchParams();
+  const pathOnly = (pathname || "").split("?")[0].replace(/\/+$/, "") || "/";
+  const whatsAppCheckout = searchParams.get("src") === "wa" && pathOnly.startsWith("/checkouts");
+  const guestCheckout = whatsAppCheckout
+    || searchParams.get("choice") === "pickup"
+    || searchParams.get("choice") === "shipping";
   const [authModalOpen, setAuthModalOpen] = useState(true);
   const { floater_src } = useSelector((state) => state.floater_src);
   const showAside = shouldShowCustomerCheckoutAside(pathname);
@@ -230,7 +224,7 @@ export default function CustomerRestrictedLayout({ children }) {
   }
 
   const needsAuthModal =
-    checkedQuery
+    !whatsAppCheckout
     && !guestCheckout
     && !isLoading
     && !isAuthenticated
@@ -275,5 +269,13 @@ export default function CustomerRestrictedLayout({ children }) {
         />
       ) : null}
     </div>
+  );
+}
+
+export default function CustomerRestrictedLayoutRoot(props) {
+  return (
+    <Suspense fallback={null}>
+      <CustomerRestrictedLayout {...props} />
+    </Suspense>
   );
 }

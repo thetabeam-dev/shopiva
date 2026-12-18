@@ -20,6 +20,7 @@ import { claimDeliverySession, readDeliverySession } from "./delivery.js";
 import { claimCheckoutToken, confirmShippingFee, deliveryChoice, loadProductShop, notifyVendorOfShipping, openShippingRequest, readShippingRequest, type ProductShop } from "./shipping.js";
 import { cityBelongsToState } from "../data/ngLocations.js";
 import { buyerFromWhatsApp, checkoutUrlWithBuyer } from "./checkoutPrefill.js";
+import { issueCheckoutLink } from "./checkoutLink.js";
 import { interpretReplyId, interpretText, type Intent } from "./intent.js";
 import { sendSupportEmail } from "./supportEmail.js";
 import {
@@ -211,8 +212,17 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
       });
       const buyer = await buyerFromWhatsApp({ phone: pendingFee.phone });
       const checkoutMessage = checkout[0]!;
+      let linkId = "";
+      try {
+        linkId = await issueCheckoutLink(pendingFee.phone);
+      } catch (error) {
+        console.error(JSON.stringify({
+          event: "whatsapp.checkout_link_issue_failed",
+          error: error instanceof Error ? error.message : "issue failed",
+        }));
+      }
       await deps.send(pendingFee.phone, checkoutMessage.kind === "cta"
-        ? { ...checkoutMessage, url: checkoutUrlWithBuyer(checkoutMessage.url, buyer) }
+        ? { ...checkoutMessage, url: checkoutUrlWithBuyer(checkoutMessage.url, buyer, linkId) }
         : checkoutMessage);
       return [{ kind: "text", body: "The buyer has the checkout button." }];
     }
@@ -381,8 +391,17 @@ async function fulfillDelivery(
       bsuid: message?.bsuid ?? "",
       profileName: message?.profileName ?? "",
     });
+    let linkId = "";
+    try {
+      linkId = await issueCheckoutLink(phone);
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "whatsapp.checkout_link_issue_failed",
+        error: error instanceof Error ? error.message : "issue failed",
+      }));
+    }
     return pickupCheckoutReply(product, shop.location, deps.origin).map((reply) => (
-      reply.kind === "cta" ? { ...reply, url: checkoutUrlWithBuyer(reply.url, buyer) } : reply
+      reply.kind === "cta" ? { ...reply, url: checkoutUrlWithBuyer(reply.url, buyer, linkId) } : reply
     ));
   }
   if (choice !== "ship") return [{ kind: "text", body: "Choose pickup or ship to your location." }];

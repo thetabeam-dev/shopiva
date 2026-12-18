@@ -77,11 +77,12 @@ function withWhatsAppCheckoutSource(url: string): string {
   return `${url}${url.includes("?") ? "&" : "?"}src=wa`;
 }
 
-export function checkoutUrlWithBuyer(url: string, buyer: CheckoutBuyer): string {
+export function checkoutUrlWithBuyer(url: string, buyer: CheckoutBuyer, linkId = ""): string {
   const marked = withWhatsAppCheckoutSource(url);
   const token = createCheckoutPrefillToken(buyer);
-  if (!token) return marked;
-  return `${marked}&wa=${encodeURIComponent(token)}`;
+  const withBuyer = token ? `${marked}&wa=${encodeURIComponent(token)}` : marked;
+  if (!/^[a-f0-9]{32}$/.test(linkId)) return withBuyer;
+  return `${withBuyer}&cid=${linkId}`;
 }
 
 async function customerProfile(customerId: string): Promise<CheckoutBuyer | null> {

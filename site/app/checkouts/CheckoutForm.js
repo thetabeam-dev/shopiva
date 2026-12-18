@@ -123,6 +123,8 @@ export default function CheckoutPage() {
   const vendorShippingFee = !isPickup && Number.isFinite(quotedFee) && quotedFee >= 0 ? quotedFee : null;
   const checkoutProductId = Number(searchParams.get("product"));
   const fromWhatsApp = searchParams.get("src") === "wa";
+  const checkoutLinkId = searchParams.get("cid") || "";
+  const guestFromWhatsApp = fromWhatsApp || guestCheckout;
   const hasCheckoutProduct = Number.isFinite(checkoutProductId) && checkoutProductId > 0;
   const [items, setItems] = useState([]);
   const [shopDeliveries, setShopDeliveries] = useState([]);
@@ -131,6 +133,7 @@ export default function CheckoutPage() {
   const [cartLoading, setCartLoading] = useState(true);
   const [cartError, setCartError] = useState("");
   const [authRequired, setAuthRequired] = useState(false);
+  const [linkExpired, setLinkExpired] = useState(false);
   const [profileLoading, setProfileLoading] = useState(true);
   const [checkoutEmail, setCheckoutEmail] = useState("");
   const [fname, setFname] = useState("");
@@ -370,6 +373,20 @@ export default function CheckoutPage() {
       cancelled = true;
     };
   }, [shopIdsKey]);
+
+  useEffect(() => {
+    if (!fromWhatsApp || !checkoutLinkId) return undefined;
+    let cancelled = false;
+    fetch(`${API_BACKEND}/l/checkout-link/${encodeURIComponent(checkoutLinkId)}`)
+      .then(async (res) => {
+        const body = await res.json().catch(() => ({}));
+        if (!cancelled && (res.status === 410 || body.expired)) setLinkExpired(true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [fromWhatsApp, checkoutLinkId]);
 
   useEffect(() => {
     const token = String(searchParams.get("wa") || "").trim();
@@ -642,6 +659,11 @@ export default function CheckoutPage() {
             product: String(walletAccount.productName || "Order"),
           });
           if (fromWhatsApp) params.set("src", "wa");
+          if (fromWhatsApp && checkoutLinkId) {
+            await fetch(`${API_BACKEND}/l/checkout-link/${encodeURIComponent(checkoutLinkId)}/consume`, {
+              method: "POST",
+            }).catch(() => {});
+          }
           router.push(`/checkouts/success?${params.toString()}`);
         } catch {
           if (!cancelled) {
@@ -682,7 +704,7 @@ export default function CheckoutPage() {
       unsubscribe();
       window.clearInterval(timer);
     };
-  }, [walletAccount, paymentConfirmed, fromWhatsApp]);
+  }, [walletAccount, paymentConfirmed, fromWhatsApp, checkoutLinkId]);
 
   const shippingLabel = isPickup
     ? "Pickup"
@@ -720,14 +742,18 @@ export default function CheckoutPage() {
           Secure checkout
         </PageH1> */}
 
-        {cartLoading || profileLoading ? (
+        {linkExpired ? (
+          <p className="co-status" role="status">
+            This link is expired.
+          </p>
+        ) : cartLoading || profileLoading ? (
           <div className="co-status co-status--loader" role="status" aria-label="Loading">
             <span
               className="site-process-loader__spinner"
               style={{ borderColor: "#ededed", borderTopColor: "#00926e" }}
             />
           </div>
-        ) : authRequired && !guestCheckout ? (
+        ) : authRequired && !guestFromWhatsApp ? (
           <p className="co-status" role="status">
             Sign in to continue checkout.
           </p>
@@ -1018,7 +1044,7 @@ export default function CheckoutPage() {
         )}
       </div>
       {walletAccount ? ( 
-        <div className="co-modal" role="dialog" aria-modal="true" aria-labelledby="co-wallet-title" style={{ position: "fixed", top: "0", left: "0", height: "100%", width: "100%"}}>
+        <div className="co-modal" role="dialog" aria-modal="true" aria-labelledby="co-wallet-title" style={{ top: "0", left: "0", height: "100%", width: "100%"}}>
           <div className="co-modal__card">
             <h2 id="co-wallet-title">
               Transfer to your <span>wallet</span>
@@ -1101,7 +1127,7 @@ export default function CheckoutPage() {
         </div>
       ) : null}
       {placingOrder ? (
-        <div className="co-backdrop" role="status" aria-live="polite" aria-label="Processing your order" style={{ position: "fixed", top: "0", left: "0", height: "100%", width: "100%"}}>
+        <div className="co-backdrop" role="status" aria-live="polite" aria-label="Processing your order" style={{ top: "0", left: "0", height: "100%", width: "100%"}}>
           <div className="co-backdrop__card">
             <span className="site-process-loader__spinner site-process-loader__spinner--brand" />
             <p>Processing your order</p>
