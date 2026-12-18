@@ -1101,7 +1101,7 @@ export default function CheckoutPage() {
         </div>
       ) : null}
       {placingOrder ? (
-        <div className="co-backdrop" role="status" aria-live="polite" aria-label="Processing your order">
+        <div className="co-backdrop" role="status" aria-live="polite" aria-label="Processing your order" style={{ position: "fixed", top: "0", left: "0", height: "100%", width: "100%"}}>
           <div className="co-backdrop__card">
             <span className="site-process-loader__spinner site-process-loader__spinner--brand" />
             <p>Processing your order</p>
