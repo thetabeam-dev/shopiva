@@ -10,7 +10,7 @@ const MENU: OutboundMessage = {
     { id: "cmd:orders", title: "View My Orders" },
     { id: "cmd:help", title: "I Need Support Now" },
   ],
-};
+};  
 
 export function menuReply(intro: string): OutboundMessage[] {
   return [{ kind: "buttons", body: intro, buttons: MENU.kind === "buttons" ? MENU.buttons : [] }];

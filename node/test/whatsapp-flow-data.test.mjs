@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { constants, createCipheriv, generateKeyPairSync, publicEncrypt, randomBytes } from "node:crypto";
 import { collectProductTypes, parseProductTypes, subcategoryId, subcategoryTitle } from "../dist/whatsapp/flowCatalog.js";
-import { flowProductImageDataUri, imageMime, shopLocationLabel } from "../dist/whatsapp/flowEndpoint.js";
+import { flowProductImageBase64, imageMime, shopLocationLabel } from "../dist/whatsapp/flowEndpoint.js";
 import { decryptFlowRequest, encryptFlowResponse } from "../dist/whatsapp/flows.js";
 import { handleFlowDataExchange } from "../dist/whatsapp/flowEndpoint.js";
 
@@ -271,14 +271,16 @@ test("encrypted Flow payload round-trips", () => {
   assert.ok(response.length > 10);
 });
 
-test("product images are jpeg or png data URIs and private URLs are refused", async () => {
+test("product images are raw jpeg or png base64 and private URLs are refused", async () => {
   assert.equal(imageMime(Buffer.from([0xff, 0xd8, 0xff, 0x00])), "image/jpeg");
   assert.equal(imageMime(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0])), "image/png");
   assert.equal(imageMime(Buffer.from("not-an-image")), null);
-  const missing = await flowProductImageDataUri(null);
-  const local = await flowProductImageDataUri("https://127.0.0.1/thumb.jpg");
-  const insecure = await flowProductImageDataUri("http://cdn.example/thumb.jpg");
-  assert.match(missing, /^data:image\/png;base64,/);
+  const missing = await flowProductImageBase64(null);
+  const local = await flowProductImageBase64("https://127.0.0.1/thumb.jpg");
+  const insecure = await flowProductImageBase64("http://cdn.example/thumb.jpg");
+  assert.equal(missing.startsWith("data:"), false);
+  assert.equal(missing.startsWith("http"), false);
+  assert.equal(Buffer.from(missing, "base64").subarray(0, 4).toString("hex"), "89504e47");
   assert.equal(local, missing);
   assert.equal(insecure, missing);
 });

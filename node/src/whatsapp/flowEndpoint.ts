@@ -12,8 +12,9 @@ import {
 import { decryptFlowRequest, encryptFlowResponse, type EncryptedFlowRequest } from "./flows.js";
 
 const BLANK_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
-const FALLBACK_IMAGE = `data:image/png;base64,${BLANK_PNG}`;
-const MAX_IMAGE_BYTES = 200_000;
+const FALLBACK_IMAGE = BLANK_PNG;
+const MAX_IMAGE_BYTES = 300_000;
+const IMAGE_TIMEOUT_MS = 8_000;
 
 export type FlowExchangeBody = {
   action?: string;
@@ -156,7 +157,7 @@ async function productDetailsForFlow(productId: string): Promise<FlowProductDeta
     product_description: clip(row.description || "No description yet.", 300),
     vendor_name: row.vendor?.trim() || "DeeDyte vendor",
     vendor_location: shopLocationLabel(row.location),
-    product_image_base64: await flowProductImageDataUri(row.thumbnail_url),
+    product_image_base64: await flowProductImageBase64(row.thumbnail_url),
   };
 }
 
@@ -197,29 +198,121 @@ async function publicHttpsUrl(raw: string): Promise<URL | null> {
   return url;
 }
 
-export async function flowProductImageDataUri(url: string | null): Promise<string> {
-  if (!url) return FALLBACK_IMAGE;
-  let current = url.trim();
+function imageHost(url: string): string | null {
+  try {
+    return new URL(url).host;
+  } catch {
+    return null;
+  }
+}
+
+function logImage(details: Record<string, unknown>): void {
+  console.info(JSON.stringify({ event: "whatsapp.flow_image", ...details }));
+}
+
+export async function flowProductImageBase64(url: string | null): Promise<string> {
+  const source = url?.trim() ?? "";
+  if (!source) {
+    logImage({ available: false, converted: false, fallback: true, reason: "missing_url" });
+    return FALLBACK_IMAGE;
+  }
+  let current = source;
   try {
     for (let hop = 0; hop < 3; hop += 1) {
       const target = await publicHttpsUrl(current);
-      if (!target) return FALLBACK_IMAGE;
-      const response = await fetch(target, { redirect: "manual" });
+      if (!target) {
+        logImage({ available: true, host: imageHost(current), converted: false, fallback: true, reason: "blocked_url" });
+        return FALLBACK_IMAGE;
+      }
+      const response = await fetch(target, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
+      });
+      const contentType = response.headers.get("content-type");
       if (response.status >= 300 && response.status < 400) {
         const next = response.headers.get("location");
-        if (!next) return FALLBACK_IMAGE;
+        logImage({
+          available: true,
+          host: target.host,
+          status: response.status,
+          contentType,
+          converted: false,
+          reason: "redirect",
+        });
+        if (!next) {
+          logImage({ available: true, host: target.host, converted: false, fallback: true, reason: "redirect_missing" });
+          return FALLBACK_IMAGE;
+        }
         current = new URL(next, target).toString();
         continue;
       }
-      if (!response.ok) return FALLBACK_IMAGE;
+      if (!response.ok) {
+        logImage({
+          available: true,
+          host: target.host,
+          status: response.status,
+          contentType,
+          converted: false,
+          fallback: true,
+          reason: "download_failed",
+        });
+        return FALLBACK_IMAGE;
+      }
+      const declared = Number(response.headers.get("content-length"));
+      if (Number.isFinite(declared) && declared > MAX_IMAGE_BYTES) {
+        logImage({
+          available: true,
+          host: target.host,
+          status: response.status,
+          contentType,
+          bytes: declared,
+          converted: false,
+          fallback: true,
+          reason: "too_large",
+        });
+        return FALLBACK_IMAGE;
+      }
       const bytes = Buffer.from(await response.arrayBuffer());
       const mime = imageMime(bytes);
-      if (!mime || bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) return FALLBACK_IMAGE;
-      return `data:${mime};base64,${bytes.toString("base64")}`;
+      if (!mime || bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) {
+        logImage({
+          available: true,
+          host: target.host,
+          status: response.status,
+          contentType,
+          bytes: bytes.length,
+          mime,
+          converted: false,
+          fallback: true,
+          reason: !mime ? "unsupported_format" : "too_large",
+        });
+        return FALLBACK_IMAGE;
+      }
+      const encoded = bytes.toString("base64");
+      logImage({
+        available: true,
+        host: target.host,
+        status: response.status,
+        contentType,
+        bytes: bytes.length,
+        mime,
+        converted: true,
+        fallback: false,
+        chars: encoded.length,
+      });
+      return encoded;
     }
-  } catch {
+  } catch (error) {
+    logImage({
+      available: true,
+      host: imageHost(current),
+      converted: false,
+      fallback: true,
+      reason: error instanceof Error ? error.message : "download_failed",
+    });
     return FALLBACK_IMAGE;
   }
+  logImage({ available: true, host: imageHost(current), converted: false, fallback: true, reason: "too_many_redirects" });
   return FALLBACK_IMAGE;
 }
 
@@ -382,6 +475,14 @@ async function getProductDetails(productId: string, catalog: Catalog): Promise<R
   try {
     const product = await catalog.product(productId);
     if (!product) return productResults("That product is no longer available.", []);
+    const image = product.product_image_base64;
+    console.info(JSON.stringify({
+      event: "whatsapp.flow_product_image",
+      productId,
+      included: typeof image === "string" && image.length > 0,
+      chars: typeof image === "string" ? image.length : 0,
+      rawBase64: typeof image === "string" && !image.startsWith("data:") && !image.startsWith("http"),
+    }));
     return { screen: "PRODUCT_DETAILS", data: product };
   } catch (error) {
     console.error(JSON.stringify({
