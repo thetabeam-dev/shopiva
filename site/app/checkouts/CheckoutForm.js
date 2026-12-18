@@ -1017,7 +1017,7 @@ export default function CheckoutPage() {
           </div>
         )}
       </div>
-      {!walletAccount ? (
+      {walletAccount ? (
         <div className="co-modal" role="dialog" aria-modal="true" aria-labelledby="co-wallet-title">
           <div className="co-modal__card">
             <h2 id="co-wallet-title">
