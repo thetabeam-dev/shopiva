@@ -44,10 +44,13 @@
     "WALLET_TRANSACTIONS": [
       "TRANSACTION_DETAILS"
     ],
-    "ORDER_DETAILS": [],
+    "ORDER_DETAILS": [
+      "ORDER_APP_LINK"
+    ],
     "RETURN_DETAILS": [],
     "DISPUTE_DETAILS": [],
-    "TRANSACTION_DETAILS": []
+    "TRANSACTION_DETAILS": [],
+    "ORDER_APP_LINK": []
   },
   "screens": [
     {
@@ -602,11 +605,11 @@
         },
         "payment_status": {
           "type": "string",
-          "__example__": "Paid"
+          "__example__": "Payment: Paid"
         },
         "order_date": {
           "type": "string",
-          "__example__": "2026-12-01"
+          "__example__": "Order date: 2026-12-01"
         },
         "fulfillment_heading": {
           "type": "string",
@@ -618,7 +621,7 @@
         },
         "fulfillment_method": {
           "type": "string",
-          "__example__": "Delivery"
+          "__example__": "Fulfillment: Delivery"
         },
         "fulfillment_window_label": {
           "type": "string",
@@ -634,7 +637,7 @@
         },
         "escrow_status": {
           "type": "string",
-          "__example__": "Held"
+          "__example__": "Status: Held"
         },
         "escrow_explanation": {
           "type": "string",
@@ -642,15 +645,15 @@
         },
         "escrow_held": {
           "type": "string",
-          "__example__": "NGN 50,000"
+          "__example__": "Amount held: NGN 50,000"
         },
         "escrow_released": {
           "type": "string",
-          "__example__": "NGN 0"
+          "__example__": "Amount released: NGN 0"
         },
         "escrow_refunded": {
           "type": "string",
-          "__example__": "NGN 0"
+          "__example__": "Amount refunded: NGN 0"
         },
         "show_escrow": {
           "type": "boolean",
@@ -713,19 +716,19 @@
         },
         "payment_subtotal": {
           "type": "string",
-          "__example__": "NGN 55,000"
+          "__example__": "Subtotal: NGN 55,000"
         },
         "payment_escrow_fee": {
           "type": "string",
-          "__example__": "NGN 1,650"
+          "__example__": "Escrow fee: NGN 1,650"
         },
         "payment_shipping": {
           "type": "string",
-          "__example__": "NGN 2,000"
+          "__example__": "Shipping cost: NGN 2,000"
         },
         "payment_discount": {
           "type": "string",
-          "__example__": "-NGN 1,000 (DECEMBER_PROMO)"
+          "__example__": "Discount: -NGN 1,000 (DECEMBER_PROMO)"
         },
         "show_discount": {
           "type": "boolean",
@@ -733,7 +736,7 @@
         },
         "payment_total": {
           "type": "string",
-          "__example__": "NGN 57,650"
+          "__example__": "Total paid: NGN 57,650"
         },
         "shop_name": {
           "type": "string",
@@ -765,11 +768,11 @@
           },
           {
             "type": "TextBody",
-            "text": "Payment: ${data.payment_status}"
+            "text": "${data.payment_status}"
           },
           {
             "type": "TextBody",
-            "text": "Order date: ${data.order_date}"
+            "text": "${data.order_date}"
           },
           {
             "type": "TextHeading",
@@ -781,7 +784,7 @@
           },
           {
             "type": "TextBody",
-            "text": "Fulfillment: ${data.fulfillment_method}"
+            "text": "${data.fulfillment_method}"
           },
           {
             "type": "TextBody",
@@ -800,22 +803,22 @@
           },
           {
             "type": "TextBody",
-            "text": "Status: ${data.escrow_status}",
+            "text": "${data.escrow_status}",
             "visible": "${data.show_escrow}"
           },
           {
             "type": "TextBody",
-            "text": "Amount held: ${data.escrow_held}",
+            "text": "${data.escrow_held}",
             "visible": "${data.show_escrow_held}"
           },
           {
             "type": "TextBody",
-            "text": "Amount released: ${data.escrow_released}",
+            "text": "${data.escrow_released}",
             "visible": "${data.show_escrow_released}"
           },
           {
             "type": "TextBody",
-            "text": "Amount refunded: ${data.escrow_refunded}",
+            "text": "${data.escrow_refunded}",
             "visible": "${data.show_escrow_refunded}"
           },
           {
@@ -844,24 +847,24 @@
           },
           {
             "type": "TextBody",
-            "text": "Subtotal: ${data.payment_subtotal}"
+            "text": "${data.payment_subtotal}"
           },
           {
             "type": "TextBody",
-            "text": "Escrow fee: ${data.payment_escrow_fee}"
+            "text": "${data.payment_escrow_fee}"
           },
           {
             "type": "TextBody",
-            "text": "Shipping cost: ${data.payment_shipping}"
+            "text": "${data.payment_shipping}"
           },
           {
             "type": "TextBody",
-            "text": "Discount: ${data.payment_discount}",
+            "text": "${data.payment_discount}",
             "visible": "${data.show_discount}"
           },
           {
             "type": "TextBody",
-            "text": "Total paid: ${data.payment_total}"
+            "text": "${data.payment_total}"
           },
           {
             "type": "TextHeading",
@@ -875,6 +878,44 @@
             "type": "TextBody",
             "text": "${data.shop_location}",
             "visible": "${data.show_shop_location}"
+          },
+          {
+            "type": "Footer",
+            "label": "View Full Order",
+            "on-click-action": {
+              "name": "navigate",
+              "next": {
+                "type": "screen",
+                "name": "ORDER_APP_LINK"
+              },
+              "payload": {
+                "full_order_url": "${data.full_order_url}"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ORDER_APP_LINK",
+      "title": "Full Order",
+      "terminal": false,
+      "data": {
+        "full_order_url": {
+          "type": "string",
+          "__example__": "https://shopiva-1.onrender.com/l/order/example"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "View Full Order"
+          },
+          {
+            "type": "TextBody",
+            "text": "Open this order in the DeeDyte app."
           },
           {
             "type": "EmbeddedLink",
@@ -1253,6 +1294,12 @@
               },
               "description": {
                 "type": "string"
+              },
+              "image": {
+                "type": "string"
+              },
+              "alt-text": {
+                "type": "string"
               }
             }
           },
@@ -1260,12 +1307,16 @@
             {
               "id": "product_101",
               "title": "Ballerina Shoes - NGN 9,500",
-              "description": "Shop location: Awka, Anambra State"
+              "description": "Shop location: Awka, Anambra State",
+              "image": "BASE64_ENCODED_IMAGE_DATA",
+              "alt-text": "Ballerina Shoes - NGN 9,500"
             },
             {
               "id": "product_102",
               "title": "Nike Air Max - NGN 45,000",
-              "description": "Shop location: Ikeja, Lagos State"
+              "description": "Shop location: Ikeja, Lagos State",
+              "image": "BASE64_ENCODED_IMAGE_DATA",
+              "alt-text": "Nike Air Max - NGN 45,000"
             }
           ]
         }
@@ -1284,9 +1335,16 @@
           {
             "type": "RadioButtonsGroup",
             "name": "selected_product_id",
-            "label": "Select a product to view",
+            "label": "Products",
             "required": true,
-            "data-source": "${data.products}"
+            "data-source": "${data.products}",
+            "on-select-action": {
+              "name": "data_exchange",
+              "payload": {
+                "action": "GET_PRODUCT_DETAILS",
+                "product_id": "${form.selected_product_id}"
+              }
+            }
           },
           {
             "type": "Footer",

@@ -93,19 +93,19 @@ test("parses a JSON string and an object the same way", () => {
 
 const sampleOrderDetails = {
   order_reference: "Order #7",
-  payment_status: "Paid",
-  order_date: "2026-12-01",
+  payment_status: "Payment: Paid",
+  order_date: "Order date: 2026-12-01",
   fulfillment_heading: "Delivery Address",
   fulfillment_place: "12 Allen Avenue, Ikeja, Lagos",
-  fulfillment_method: "Delivery",
+  fulfillment_method: "Fulfillment: Delivery",
   fulfillment_window_label: "Estimated Delivery",
   fulfillment_window: "Within 48 hours (tomorrow)",
   show_fulfillment_window: true,
-  escrow_status: "Held",
+  escrow_status: "Status: Held",
   escrow_explanation: "Funds are held in escrow until delivery is completed or the order is otherwise resolved.",
-  escrow_held: "NGN 55,000",
-  escrow_released: "NGN 0",
-  escrow_refunded: "NGN 0",
+  escrow_held: "Amount held: NGN 55,000",
+  escrow_released: "Amount released: NGN 0",
+  escrow_refunded: "Amount refunded: NGN 0",
   show_escrow: true,
   show_escrow_held: true,
   show_escrow_released: false,
@@ -115,12 +115,12 @@ const sampleOrderDetails = {
     { id: "22", title: "Phone case", description: "Qty 2 · NGN 2,500 · NGN 5,000", image: "abc", "alt-text": "Phone case" },
   ],
   products_message: "Products on this order.",
-  payment_subtotal: "NGN 55,000",
-  payment_escrow_fee: "NGN 1,650",
-  payment_shipping: "NGN 2,000",
-  payment_discount: "-NGN 1,000 (DECEMBER_PROMO)",
+  payment_subtotal: "Subtotal: NGN 55,000",
+  payment_escrow_fee: "Escrow fee: NGN 1,650",
+  payment_shipping: "Shipping cost: NGN 2,000",
+  payment_discount: "Discount: -NGN 1,000 (DECEMBER_PROMO)",
   show_discount: true,
-  payment_total: "NGN 57,650",
+  payment_total: "Total paid: NGN 57,650",
   shop_name: "Fashion Hub",
   shop_location: "Awka, Anambra",
   show_shop_location: true,
@@ -223,7 +223,10 @@ test("Activities and Wallet routing and payloads match the Flow screens", () => 
   assert.ok(screens.ORDER_DETAILS);
   assert.deepEqual(Object.keys(screens.ORDER_DETAILS.data), Object.keys(sampleOrderDetails));
   assert.equal(screens.ORDER_DETAILS.layout.children.some((child) => child.type === "RadioButtonsGroup"), true);
-  assert.equal(screens.ORDER_DETAILS.layout.children.some((child) => child.type === "EmbeddedLink" && child["on-click-action"]?.name === "open_url"), true);
+  const orderFooter = screens.ORDER_DETAILS.layout.children.find((child) => child.type === "Footer");
+  assert.equal(orderFooter?.label, "View Full Order");
+  assert.equal(orderFooter?.["on-click-action"]?.next?.name, "ORDER_APP_LINK");
+  assert.equal(screens.ORDER_APP_LINK.layout.children.some((child) => child.type === "EmbeddedLink" && child["on-click-action"]?.name === "open_url"), true);
   assert.ok(screens.RETURN_DETAILS);
   assert.ok(screens.DISPUTE_DETAILS);
   assert.ok(screens.TRANSACTION_DETAILS);
@@ -498,8 +501,8 @@ test("customer activity screens use the linked account only", async () => {
   assert.equal(detail.data.order_reference, "Order #7");
   assert.equal(detail.data.products.length, 2);
   assert.equal(detail.data.products[1].title, "Phone case");
-  assert.equal(detail.data.payment_total, "NGN 57,650");
-  assert.equal(detail.data.fulfillment_method, "Delivery");
+  assert.equal(detail.data.payment_total, "Total paid: NGN 57,650");
+  assert.equal(detail.data.fulfillment_method, "Fulfillment: Delivery");
   assert.match(detail.data.full_order_url, /^https:\/\//);
   assert.deepEqual(Object.keys(detail.data), Object.keys(sampleOrderDetails));
   const missing = await handleFlowDataExchange({

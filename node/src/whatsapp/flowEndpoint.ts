@@ -27,7 +27,13 @@ export type FlowExchangeBody = {
   data?: Record<string, unknown>;
 };
 
-export type FlowProduct = { id: string; title: string; description: string };
+export type FlowProduct = {
+  id: string;
+  title: string;
+  description: string;
+  image: string;
+  "alt-text": string;
+};
 
 export type FlowProductDetail = {
   product_id: string;
@@ -101,16 +107,20 @@ async function shopListingFacts(productIds: number[]): Promise<Map<number, strin
   return facts;
 }
 
-async function toFlowProducts(products: Array<{ id: number; name: string; price: number | null; currency: string }>): Promise<FlowProduct[]> {
+async function toFlowProducts(products: Array<{ id: number; name: string; price: number | null; currency: string; thumbnail_url?: string | null }>): Promise<FlowProduct[]> {
   const facts = await shopListingFacts(products.map((product) => product.id));
-  return products.slice(0, 10).map((product) => {
-    const fact = facts.get(product.id);
+  return Promise.all(products.slice(0, 10).map(async (product) => {
+    const fact = facts.get(product.id) || "Shop location unavailable";
+    const price = product.price == null ? "" : money(product.currency, product.price);
+    const name = product.name.trim() || "Product";
     return {
       id: String(product.id),
-      title: clip(product.price == null ? product.name : `${product.name} - ${money(product.currency, product.price)}`, 80),
-      description: fact || "Shop location unavailable",
+      title: clip(name, 30),
+      description: clip([price, fact].filter(Boolean).join(" · "), 300),
+      image: await flowProductImageBase64(product.thumbnail_url ?? null, 100_000),
+      "alt-text": clip(name, 100),
     };
-  });
+  }));
 }
 
 async function searchProductsForFlow(query: string, sessionKey: string): Promise<FlowProduct[]> {
@@ -212,7 +222,7 @@ function logImage(details: Record<string, unknown>): void {
   console.info(JSON.stringify({ event: "whatsapp.flow_image", ...details }));
 }
 
-export async function flowProductImageBase64(url: string | null): Promise<string> {
+export async function flowProductImageBase64(url: string | null, maxBytes = MAX_IMAGE_BYTES): Promise<string> {
   const source = url?.trim() ?? "";
   if (!source) {
     logImage({ available: false, converted: false, fallback: true, reason: "missing_url" });
@@ -261,7 +271,7 @@ export async function flowProductImageBase64(url: string | null): Promise<string
         return FALLBACK_IMAGE;
       }
       const declared = Number(response.headers.get("content-length"));
-      if (Number.isFinite(declared) && declared > MAX_IMAGE_BYTES) {
+      if (Number.isFinite(declared) && declared > maxBytes) {
         logImage({
           available: true,
           host: target.host,
@@ -276,7 +286,7 @@ export async function flowProductImageBase64(url: string | null): Promise<string
       }
       const bytes = Buffer.from(await response.arrayBuffer());
       const mime = imageMime(bytes);
-      if (!mime || bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) {
+      if (!mime || bytes.length === 0 || bytes.length > maxBytes) {
         logImage({
           available: true,
           host: target.host,
@@ -329,7 +339,13 @@ const databaseCatalog: Catalog = {
 function productResults(message: string, products: FlowProduct[]): Record<string, unknown> {
   const rows = products.length > 0
     ? products
-    : [{ id: "0", title: "No matching products", description: "Try another search or category." }];
+    : [{
+      id: "0",
+      title: "No matching products",
+      description: "Try another search or category.",
+      image: FALLBACK_IMAGE,
+      "alt-text": "No matching products",
+    }];
   return { screen: "PRODUCT_RESULTS", data: { results_message: message, products: rows } };
 }
 
