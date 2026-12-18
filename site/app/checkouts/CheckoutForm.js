@@ -1018,7 +1018,7 @@ export default function CheckoutPage() {
         )}
       </div>
       {walletAccount ? ( 
-        <div className="co-modal" role="dialog" aria-modal="true" aria-labelledby="co-wallet-title">
+        <div className="co-modal" role="dialog" aria-modal="true" aria-labelledby="co-wallet-title" style={{ position: "fixed", top: "0", left: "0", height: "100%", width: "100%"}}>
           <div className="co-modal__card">
             <h2 id="co-wallet-title">
               Transfer to your <span>wallet</span>
