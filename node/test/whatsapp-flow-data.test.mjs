@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { constants, createCipheriv, generateKeyPairSync, publicEncrypt, randomBytes } from "node:crypto";
 import { collectProductTypes, parseProductTypes, subcategoryId, subcategoryTitle } from "../dist/whatsapp/flowCatalog.js";
-import { flowProductImageBase64, imageMime, shopLocationLabel } from "../dist/whatsapp/flowEndpoint.js";
+import { flowProductImageBase64, imageMime, listingLocation, shopLocationLabel } from "../dist/whatsapp/flowEndpoint.js";
 import { decryptFlowRequest, encryptFlowResponse } from "../dist/whatsapp/flows.js";
 import { handleFlowDataExchange } from "../dist/whatsapp/flowEndpoint.js";
 
@@ -283,6 +283,12 @@ test("product images are raw jpeg or png base64 and private URLs are refused", a
   assert.equal(Buffer.from(missing, "base64").subarray(0, 4).toString("hex"), "89504e47");
   assert.equal(local, missing);
   assert.equal(insecure, missing);
+});
+
+test("product result rows show shop location only", () => {
+  assert.equal(listingLocation("Awka South, Anambra"), "Shop location: Awka South, Anambra");
+  assert.equal(listingLocation("Location unavailable"), "Shop location unavailable");
+  assert.equal(listingLocation(""), "Shop location unavailable");
 });
 
 test("shop location comes from the shop record", () => {

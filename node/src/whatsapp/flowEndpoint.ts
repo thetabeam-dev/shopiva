@@ -74,27 +74,25 @@ export function shopLocationLabel(location: unknown): string {
   return place || "Location unavailable";
 }
 
-function listingDescription(summary: string, location: string): string {
-  const detail = summary.trim() || "Product";
-  return clip(`${detail} | Shop location: ${location || "Location unavailable"}`, 300);
+export function listingLocation(location: string): string {
+  const place = location.trim();
+  if (!place || place === "Location unavailable") return "Shop location unavailable";
+  return clip(`Shop location: ${place}`, 300);
 }
 
-async function shopListingFacts(productIds: number[]): Promise<Map<number, { description: string; location: string }>> {
-  const facts = new Map<number, { description: string; location: string }>();
+async function shopListingFacts(productIds: number[]): Promise<Map<number, string>> {
+  const facts = new Map<number, string>();
   if (productIds.length === 0) return facts;
   const pool = await db();
-  const { rows } = await pool.query<{ id: number; description: string | null; location: unknown }>(
-    `SELECT p.id, p.description, s.location
+  const { rows } = await pool.query<{ id: number; location: unknown }>(
+    `SELECT p.id, s.location
      FROM products p
      INNER JOIN shops s ON s.id = p.shop_id
      WHERE p.id = ANY($1::int[])`,
     [productIds],
   );
   for (const row of rows) {
-    facts.set(Number(row.id), {
-      description: row.description?.trim() || "",
-      location: shopLocationLabel(row.location),
-    });
+    facts.set(Number(row.id), listingLocation(shopLocationLabel(row.location)));
   }
   return facts;
 }
@@ -106,7 +104,7 @@ async function toFlowProducts(products: Array<{ id: number; name: string; price:
     return {
       id: String(product.id),
       title: clip(product.price == null ? product.name : `${product.name} - ${money(product.currency, product.price)}`, 80),
-      description: listingDescription(fact?.description || product.name, fact?.location || "Location unavailable"),
+      description: fact || "Shop location unavailable",
     };
   });
 }
