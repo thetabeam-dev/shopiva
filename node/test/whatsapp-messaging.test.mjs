@@ -121,9 +121,23 @@ test("accepts a valid webhook signature", () => {
   assert.equal(verifyWhatsAppWebhookSignature(raw, signature, "secret"), true);
 });
 
-test("incoming shop command opens the shop flow", async () => {
+test("incoming shop command offers the Start Shopping button", async () => {
   const gateway = deps();
   await processWhatsAppWebhook(textPayload("m1", "/shop"), gateway);
+  assert.equal(gateway.sent[0].message.kind, "buttons");
+  assert.deepEqual(gateway.sent[0].message.buttons, [{ id: "cmd:shop", title: "Start Shopping" }]);
+});
+
+test("Start Shopping opens the shop flow", async () => {
+  const gateway = deps();
+  await processWhatsAppWebhook({
+    entry: [{ changes: [{ value: { messages: [{
+      id: "m1b",
+      from: "2348012345678",
+      type: "interactive",
+      interactive: { type: "button_reply", button_reply: { id: "cmd:shop", title: "Start Shopping" } },
+    }] } }] }],
+  }, gateway);
   assert.equal(gateway.sent[0].message.kind, "flow");
   assert.equal(gateway.sent[0].message.flowId, "1542270517949931");
   assert.equal(gateway.sent[0].message.screen, "WELCOME");
@@ -150,23 +164,25 @@ test("order lookup uses the linked customer and hides other accounts", async () 
   assert.match(gateway.sent[0].message.body, /shipped/);
 });
 
-test("interactive button replies route to the command", async () => {
+test("orders and support menu buttons stay empty until their flows exist", async () => {
   const gateway = deps();
-  await processWhatsAppWebhook({
-    entry: [{
-      changes: [{
-        value: {
-          messages: [{
-            id: "m5",
-            from: "2348012345678",
-            type: "interactive",
-            interactive: { type: "button_reply", button_reply: { id: "cmd:help", title: "Help" } },
-          }],
-        },
+  for (const [id, title] of [["cmd:orders", "View My Orders"], ["cmd:help", "I Need Support Now"]]) {
+    await processWhatsAppWebhook({
+      entry: [{
+        changes: [{
+          value: {
+            messages: [{
+              id: `m5-${id}`,
+              from: "2348012345678",
+              type: "interactive",
+              interactive: { type: "button_reply", button_reply: { id, title } },
+            }],
+          },
+        }],
       }],
-    }],
-  }, gateway);
-  assert.match(gateway.sent[0].message.body, /\/orders/);
+    }, gateway);
+  }
+  assert.equal(gateway.sent.length, 0);
 });
 
 test("flow submission parsing keeps the flow token", () => {

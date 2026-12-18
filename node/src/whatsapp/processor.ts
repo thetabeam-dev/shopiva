@@ -30,6 +30,7 @@ import {
   shippingRequestedReply,
   productDetailReply,
   productReplies,
+  openShopFlow,
   shopFlow,
   staticReplies,
   type OrderHit,
@@ -103,6 +104,20 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
   if (content.kind === "text" && isWhatsAppOptOutReply(content.text)) {
     await deps.optOut(message.from);
     return [{ kind: "text", body: "You are opted out of DeeDyte marketing messages on WhatsApp." }];
+  }
+  if (content.kind === "button" && (content.id === "cmd:orders" || content.id === "cmd:help")) {
+    return [];
+  }
+  if (content.kind === "button" && content.id === "cmd:shop") {
+    try {
+      return openShopFlow(await listFlowCategories());
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "whatsapp.shop_categories_failed",
+        error: error instanceof Error ? error.message : "category lookup failed",
+      }));
+      return openShopFlow();
+    }
   }
   if (content.kind === "flow") {
     const submission = parseFlowSubmission(content.responseJson);
@@ -282,15 +297,7 @@ async function respond(intent: Intent, from: string, text: string, deps: Messagi
   }
   if (intent.type === "fallback") return staticReplies("fallback");
   if (intent.type === "command" && intent.command === "shop") {
-    try {
-      return shopFlow(await listFlowCategories());
-    } catch (error) {
-      console.error(JSON.stringify({
-        event: "whatsapp.shop_categories_failed",
-        error: error instanceof Error ? error.message : "category lookup failed",
-      }));
-      return shopFlow();
-    }
+    return shopFlow();
   }
   if (intent.type === "search") {
     const products = deps.discover

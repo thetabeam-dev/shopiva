@@ -6,9 +6,9 @@ const MENU: OutboundMessage = {
   kind: "buttons",
   body: "What would you like to do?",
   buttons: [
-    { id: "cmd:shop", title: "Shop" },
-    { id: "cmd:orders", title: "My orders" },
-    { id: "cmd:help", title: "Help" },
+    { id: "cmd:shop", title: "Start Shopping" },
+    { id: "cmd:orders", title: "View My Orders" },
+    { id: "cmd:help", title: "I Need Support Now" },
   ],
 };
 
@@ -19,7 +19,7 @@ export function menuReply(intro: string): OutboundMessage[] {
 export function staticReplies(kind: "help" | "returns" | "payments" | "support" | "about" | "greeting" | "fallback"): OutboundMessage[] {
   const origin = getMessagingConfig().siteOrigin;
   const copy: Record<typeof kind, string> = {
-    greeting: "Hello, this is DeeDyte. I can help you find products, find vendors, check an order, or reach support.",
+    greeting: "Hello, this is DeeDyte. I can help you find products, check an order, or reach support.",
     help: `Customer options:\n/shop find products\n/orders recent purchases\n/track delivery status\n/returns refunds\n/payments how to pay\n/support talk to us\nYou can also visit ${origin}/contact.`,
     returns: `Returns and refunds are requested from your DeeDyte orders at ${origin}/activities/returns. Open the order, choose the item, and follow the return steps. Refunds go back through the original payment method after the vendor accepts the return.`,
     payments: `DeeDyte checkout uses Paystack. Pay on the site or in the app at ${origin}/checkouts. We never ask for your card PIN or password on WhatsApp.`,
@@ -30,7 +30,16 @@ export function staticReplies(kind: "help" | "returns" | "payments" | "support" 
   return [{ kind: "buttons", body: copy[kind], buttons: MENU.kind === "buttons" ? MENU.buttons : [] }];
 }
 
-export function shopFlow(categories: Array<{ id: string; title: string }> = []): OutboundMessage[] {
+
+export function shopFlow(): OutboundMessage[] {
+  return [{
+    kind: "buttons",
+    body: "Discover products from DeeDyte.",
+    buttons: [{ id: "cmd:shop", title: "Start Shopping" }],
+  }];
+}
+
+export function openShopFlow(categories: Array<{ id: string; title: string }> = []): OutboundMessage[] {
   const flowId = process.env.WHATSAPP_SHOP_FLOW_ID?.trim() || "1542270517949931";
   const screen = process.env.WHATSAPP_SHOP_FLOW_SCREEN?.trim() || "WELCOME";
   const media = process.env.WHATSAPP_SHOP_FLOW_IMAGE?.trim();
