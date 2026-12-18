@@ -139,6 +139,14 @@ export function parseWebhook(payload: WebhookPayload): {
       for (const message of change.value?.messages ?? []) {
         const bsuid = (message.from_user_id || message.user_id || contacts.find((contact) => contact.wa_id === message.from)?.user_id || "").trim();
         if (!message.id || (!message.from && !bsuid)) continue;
+        console.info(JSON.stringify({
+          event: "whatsapp.inbound_identity",
+          messageId: message.id,
+          type: message.type ?? "unsupported",
+          hasFrom: Boolean(message.from),
+          hasWaId: contacts.some((contact) => Boolean(contact.wa_id)),
+          hasBsuid: Boolean(bsuid),
+        }));
         messages.push({
           id: message.id,
           from: message.from ?? "",

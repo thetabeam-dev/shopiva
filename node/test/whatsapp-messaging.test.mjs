@@ -127,9 +127,8 @@ test("incoming shop command opens the shop flow", async () => {
   assert.equal(gateway.sent.length, 1);
   assert.equal(gateway.sent[0].message.kind, "flow");
   assert.equal(gateway.sent[0].message.flowId, "1542270517949931");
-  assert.equal(gateway.sent[0].message.screen, "WELCOME");
   assert.equal(gateway.sent[0].message.cta, "Start Shopping");
-  assert.equal(gateway.sent[0].message.action, "navigate");
+  assert.equal(gateway.sent[0].message.action, "data_exchange");
 });
 
 test("Start Shopping opens signup when the WhatsApp identity is new", async () => {
@@ -143,7 +142,8 @@ test("Start Shopping opens signup when the WhatsApp identity is new", async () =
     }] } }] }],
   }, gateway);
   assert.equal(gateway.sent[0].message.kind, "flow");
-  assert.equal(gateway.sent[0].message.screen, "SIGNUP");
+  assert.equal(gateway.sent[0].message.action, "data_exchange");
+  assert.equal(gateway.sent[0].message.cta, "Create Account");
 });
 
 test("Start Shopping opens the shop flow", async () => {
@@ -159,9 +159,9 @@ test("Start Shopping opens the shop flow", async () => {
   assert.equal(gateway.sent.length, 1);
   assert.equal(gateway.sent[0].message.kind, "flow");
   assert.equal(gateway.sent[0].message.flowId, "1542270517949931");
-  assert.equal(gateway.sent[0].message.screen, "WELCOME");
   assert.equal(gateway.sent[0].message.cta, "Start Shopping");
-  assert.equal(gateway.sent[0].message.action, "navigate");
+  assert.equal(gateway.sent[0].message.action, "data_exchange");
+  assert.equal(gateway.sent[0].message.screen, undefined);
   assert.match(gateway.sent[0].message.token, /^shop-/);
 });
 
@@ -173,9 +173,7 @@ test("shop flow is sent as a WhatsApp interactive flow message", async () => {
     flowId: "1542270517949931",
     cta: "Start Shopping",
     token: "shop-1",
-    action: "navigate",
-    screen: "WELCOME",
-    data: { categories: [{ id: "1", title: "Shoes" }] },
+    action: "data_exchange",
   }, config, async (_url, init) => {
     payload = JSON.parse(init.body);
     return { ok: true, status: 200, json: async () => ({ messages: [{ id: "wamid.flow" }] }) };
@@ -187,9 +185,8 @@ test("shop flow is sent as a WhatsApp interactive flow message", async () => {
   assert.equal(payload.interactive.action.parameters.flow_id, "1542270517949931");
   assert.equal(payload.interactive.action.parameters.flow_cta, "Start Shopping");
   assert.equal(payload.interactive.action.parameters.flow_token, "shop-1");
-  assert.equal(payload.interactive.action.parameters.flow_action, "navigate");
-  assert.equal(payload.interactive.action.parameters.flow_action_payload.screen, "WELCOME");
-  assert.deepEqual(payload.interactive.action.parameters.flow_action_payload.data.categories, [{ id: "1", title: "Shoes" }]);
+  assert.equal(payload.interactive.action.parameters.flow_action, "data_exchange");
+  assert.equal(payload.interactive.action.parameters.flow_action_payload, undefined);
 });
 
 test("unknown commands get a fallback with the command list", async () => {
@@ -323,6 +320,67 @@ test("flow submission with two products sends a list without images", async () =
   assert.equal(gateway.sent[0].message.kind, "list");
   assert.equal(gateway.sent.some((item) => item.message.kind === "image"), false);
   assert.equal(gateway.sent[0].message.rows.length, 2);
+});
+
+test("BSUID-only Start Shopping still opens the shop flow", async () => {
+  const gateway = deps({
+    customer: async () => ({ reason: "missing" }),
+    findIdentity: async (identity) => {
+      assert.equal(identity.phone, "");
+      assert.equal(identity.bsuid, "bsuid-only-user");
+      return { reason: "missing" };
+    },
+  });
+  await processWhatsAppWebhook({
+    entry: [{ changes: [{ value: {
+      contacts: [{ user_id: "bsuid-only-user" }],
+      messages: [{
+        id: "m-bsuid",
+        from_user_id: "bsuid-only-user",
+        type: "interactive",
+        interactive: { type: "button_reply", button_reply: { id: "cmd:shop", title: "Start Shopping" } },
+      }],
+    } }] }],
+  }, gateway);
+  assert.equal(gateway.sent[0].to, "bsuid-only-user");
+  assert.equal(gateway.sent[0].message.action, "data_exchange");
+  assert.equal(gateway.sent[0].message.cta, "Create Account");
+});
+
+test("database lookup failure does not open the flow", async () => {
+  const gateway = deps({
+    findIdentity: async () => {
+      throw new Error("database unavailable");
+    },
+  });
+  await processWhatsAppWebhook({
+    entry: [{ changes: [{ value: { messages: [{
+      id: "m-db",
+      from: "2348012345678",
+      type: "interactive",
+      interactive: { type: "button_reply", button_reply: { id: "cmd:shop", title: "Start Shopping" } },
+    }] } }] }],
+  }, gateway);
+  assert.equal(gateway.sent[0].message.kind, "text");
+  assert.match(gateway.sent[0].message.body, /couldn't open the shop/);
+});
+
+test("invalid Flow ID is reported by the Cloud API", async () => {
+  await assert.rejects(
+    () => sendWhatsAppMessage("2348012345678", {
+      kind: "flow",
+      body: "Open your DeeDyte dashboard.",
+      flowId: "0",
+      cta: "Start Shopping",
+      token: "shop-1",
+      action: "data_exchange",
+    }, config, async () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: { message: "Invalid flow id", error_data: { details: "flow_id is invalid" } } }),
+    })),
+    /Invalid flow id/,
+  );
 });
 
 test("rate limit stops a sender after 20 messages in a minute", () => {

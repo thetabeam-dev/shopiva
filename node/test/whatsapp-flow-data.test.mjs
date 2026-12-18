@@ -5,6 +5,7 @@ import { collectProductTypes, parseProductTypes, subcategoryId, subcategoryTitle
 import { flowProductImageBase64, imageMime, listingLocation, shopLocationLabel } from "../dist/whatsapp/flowEndpoint.js";
 import { decryptFlowRequest, encryptFlowResponse } from "../dist/whatsapp/flows.js";
 import { handleFlowDataExchange } from "../dist/whatsapp/flowEndpoint.js";
+import { rememberFlowSession } from "../dist/whatsapp/flowSession.js";
 
 const footwear = {
   male: ["sneakers", "formal shoes", "loafers", "boots", "sandals", "slides", "slippers"],
@@ -113,6 +114,17 @@ test("INIT opens signup when the WhatsApp identity is not registered", async () 
     flow_token: "shop-1",
   }, catalog(), { ...linkedCustomers, customerId: async () => null });
   assert.equal(response.screen, "SIGNUP");
+});
+
+test("INIT uses the launch session and does not look the customer up again", async () => {
+  const welcome = await rememberFlowSession({ phone: "2348012345678", bsuid: "" }, "WELCOME", "42");
+  const signup = await rememberFlowSession({ phone: "2348099990000", bsuid: "" }, "SIGNUP", null);
+  const existing = await handleFlowDataExchange({ action: "INIT", flow_token: welcome });
+  const created = await handleFlowDataExchange({ action: "INIT", flow_token: signup });
+  assert.equal(existing.screen, "WELCOME");
+  assert.deepEqual(existing.data, {});
+  assert.equal(created.screen, "SIGNUP");
+  assert.equal(created.data.error_message, "");
 });
 
 test("GET_CATEGORIES returns the category list", async () => {

@@ -103,10 +103,37 @@ function preview(message: InboundMessage): string {
 
 async function openShop(message: InboundMessage, deps: MessagingDeps): Promise<OutboundMessage[]> {
   const identity = { phone: message.from, bsuid: message.bsuid || "" };
-  const linked = deps.findIdentity
-    ? await deps.findIdentity(identity)
-    : await deps.customer(identity.phone || identity.bsuid);
-  return openShopFlow(identity, "id" in linked ? "WELCOME" : "SIGNUP");
+  console.info(JSON.stringify({
+    event: "whatsapp.start_shopping",
+    messageId: message.id,
+    hasPhone: Boolean(identity.phone),
+    hasBsuid: Boolean(identity.bsuid),
+    content: message.content.kind,
+  }));
+  console.info(JSON.stringify({
+    event: "whatsapp.customer_lookup_started",
+    hasPhone: Boolean(identity.phone),
+    hasBsuid: Boolean(identity.bsuid),
+  }));
+  try {
+    const linked = deps.findIdentity
+      ? await deps.findIdentity(identity)
+      : await deps.customer(identity.phone || identity.bsuid);
+    const existing = "id" in linked;
+    const screen = existing ? "WELCOME" : "SIGNUP";
+    console.info(JSON.stringify({
+      event: "whatsapp.customer_lookup_completed",
+      result: existing ? "existing" : linked.reason,
+      screen,
+    }));
+    return openShopFlow(identity, screen, existing ? linked.id : null);
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.customer_lookup_failed",
+      error: error instanceof Error ? error.message : "lookup failed",
+    }));
+    return [{ kind: "text", body: "I couldn't open the shop just now. Reply /shop again in a moment." }];
+  }
 }
 
 async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise<OutboundMessage[]> {
@@ -383,12 +410,12 @@ export async function processWhatsAppWebhook(
       body: preview(message),
     });
     if (!claimed) continue;
-    if (!allowSender(message.from)) {
+    if (!allowSender(message.from || message.bsuid)) {
       console.info(JSON.stringify({ event: "whatsapp.rate_limited", messageId: message.id }));
       continue;
     }
     try {
-      await deliver(message.from, await repliesFor(message, deps), deps);
+      await deliver(message.from || message.bsuid, await repliesFor(message, deps), deps);
     } catch (error) {
       const detail = error instanceof Error ? error.message : "send failed";
       console.error(JSON.stringify({

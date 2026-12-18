@@ -4,7 +4,7 @@ import { db } from "../config/database.js";
 import { sendEmail } from "../services/email.js";
 import { baseTemplate } from "../templates/email/base.js";
 import { findCustomerByIdentity, e164FromWhatsApp, subscriberFromWhatsApp } from "./customerIdentity.js";
-import { identityForFlowToken } from "./flowSession.js";
+import { identityForFlowToken, rememberRegisteredCustomer } from "./flowSession.js";
 
 const ACTIVATION_TTL_MS = 24 * 60 * 60 * 1000;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -61,7 +61,7 @@ export async function registerWhatsAppCustomer(
   token: string,
   input: { firstName: unknown; lastName: unknown; email: unknown },
 ): Promise<RegisterResult> {
-  const identity = identityForFlowToken(token);
+  const identity = await identityForFlowToken(token);
   if (!identity) return { ok: false, message: "This signup session has expired. Open Start Shopping again." };
 
   const firstName = cleanName(input.firstName);
@@ -96,6 +96,7 @@ export async function registerWhatsAppCustomer(
         return { ok: false, message: "Your account exists, but the activation email could not be sent. Try again." };
       }
     }
+    await rememberRegisteredCustomer(token, existing.id);
     return { ok: true };
   }
   if (existing.reason === "ambiguous") {
@@ -118,6 +119,7 @@ export async function registerWhatsAppCustomer(
     );
     if (again.rows[0]) {
       await client.query("COMMIT");
+      await rememberRegisteredCustomer(token, String(again.rows[0].user_id));
       return { ok: true };
     }
 
@@ -174,8 +176,10 @@ export async function registerWhatsAppCustomer(
       userId,
       error: error instanceof Error ? error.message : "email failed",
     }));
+    await rememberRegisteredCustomer(token, String(userId));
     return { ok: false, message: "Your account was created, but the activation email could not be sent. Submit the form again to resend it." };
   }
+  await rememberRegisteredCustomer(token, String(userId));
   return { ok: true };
 }
 

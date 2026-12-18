@@ -32,18 +32,31 @@ export function staticReplies(kind: "help" | "returns" | "payments" | "support" 
 }
 
 
-export function openShopFlow(identity: { phone: string; bsuid: string }, screen: "WELCOME" | "SIGNUP"): OutboundMessage[] {
+export async function openShopFlow(
+  identity: { phone: string; bsuid: string },
+  screen: "WELCOME" | "SIGNUP",
+  customerId: string | null,
+): Promise<OutboundMessage[]> {
   const flowId = process.env.WHATSAPP_SHOP_FLOW_ID?.trim() || "1542270517949931";
   const media = process.env.WHATSAPP_SHOP_FLOW_IMAGE?.trim();
+  const token = await rememberFlowSession(identity, screen, customerId);
+  console.info(JSON.stringify({
+    event: "whatsapp.flow_launch",
+    flowId,
+    action: "data_exchange",
+    screen,
+    hasPhone: Boolean(identity.phone),
+    hasBsuid: Boolean(identity.bsuid),
+    existingCustomer: Boolean(customerId),
+  }));
   return [{
     kind: "flow",
     ...(media ? { media } : {}),
     body: screen === "SIGNUP" ? "Create your DeeDyte account to continue." : "Open your DeeDyte dashboard.",
     flowId,
     cta: screen === "SIGNUP" ? "Create Account" : "Start Shopping",
-    token: rememberFlowSession(identity),
-    action: "navigate",
-    screen,
+    token,
+    action: "data_exchange",
   }];
 }
 

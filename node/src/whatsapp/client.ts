@@ -30,7 +30,9 @@ export type OutboundMessage =
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 
 function payloadFor(to: string, message: OutboundMessage): Record<string, unknown> {
-  const base = { messaging_product: "whatsapp", recipient_type: "individual", to };
+  const base = /^\d{8,15}$/.test(to)
+    ? { messaging_product: "whatsapp", recipient_type: "individual", to }
+    : { messaging_product: "whatsapp", recipient_type: "individual", recipient: to };
   if (message.kind === "text") {
     return { ...base, type: "text", text: { preview_url: false, body: message.body } };
   }
@@ -155,7 +157,7 @@ function payloadFor(to: string, message: OutboundMessage): Record<string, unknow
           flow_cta: message.cta.slice(0, 30),
           flow_token: message.token,
           flow_action: message.action,
-          ...(message.screen
+          ...(message.action === "navigate" && message.screen
             ? {
                 flow_action_payload: {
                   screen: message.screen,
@@ -193,8 +195,20 @@ export async function sendWhatsAppMessage(
     });
     const result = await response.json().catch(() => ({})) as {
       messages?: Array<{ id?: string }>;
-      error?: { message?: string; error_data?: { details?: string } };
+      error?: { message?: string; error_data?: { details?: string }; code?: number };
     };
+    if (message.kind === "flow") {
+      console.info(JSON.stringify({
+        event: "whatsapp.flow_send_response",
+        status: response.status,
+        ok: response.ok,
+        error: result.error?.message ?? null,
+        details: result.error?.error_data?.details ?? null,
+        code: result.error?.code ?? null,
+        action: message.action,
+        flowId: message.flowId,
+      }));
+    }
     if (response.ok) {
       const id = result.messages?.[0]?.id;
       if (!id) throw new Error("WhatsApp provider returned no message ID.");

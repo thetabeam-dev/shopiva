@@ -20,6 +20,11 @@ export async function findCustomerByIdentity(identity: FlowIdentity): Promise<Li
   const subscriber = subscriberFromWhatsApp(identity.phone);
   const bsuid = identity.bsuid.trim();
   if (!subscriber && !bsuid) return { reason: "missing" };
+  console.info(JSON.stringify({
+    event: "whatsapp.identity_query",
+    hasSubscriber: Boolean(subscriber),
+    hasBsuid: Boolean(bsuid),
+  }));
 
   const pool = await db();
   const { rows } = await pool.query<{ user_id: string }>(
