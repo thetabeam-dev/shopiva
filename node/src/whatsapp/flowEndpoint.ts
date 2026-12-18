@@ -13,8 +13,7 @@ import { databaseCustomers, type CustomerFlowStore } from "./flowCustomer.js";
 import { resolveFlowSession } from "./flowSession.js";
 import { registerWhatsAppCustomer } from "./registerCustomer.js";
 import { decryptFlowRequest, encryptFlowResponse, type EncryptedFlowRequest } from "./flows.js";
-import { getMessagingConfig } from "./config.js";
-
+import { matchNigeriaState, nigeriaCityOptions, nigeriaStateOptions } from "../data/ngLocations.js";
 const BLANK_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
 const FALLBACK_IMAGE = BLANK_PNG;
 const MAX_IMAGE_BYTES = 300_000;
@@ -513,8 +512,10 @@ export async function handleFlowDataExchange(
       return searchByCategory(text(data.category_id), text(data.subcategory_id), catalog);
     case "GET_PRODUCT_DETAILS":
       return getProductDetails(text(data.product_id), catalog);
-    case "GET_PICKUP_CHECKOUT":
-      return getPickupCheckout(text(data.product_id), catalog);
+    case "GET_DELIVERY_ADDRESS":
+      return deliveryAddressScreen(data);
+    case "GET_DELIVERY_CITIES":
+      return deliveryAddressScreen(data);
     case "GET_CUSTOMER_ORDERS":
       return customerOrders(token, customers);
     case "GET_CUSTOMER_ORDER":
@@ -581,7 +582,8 @@ function flowAction(body: FlowExchangeBody): string {
   if (screen === "ORDERS" || text(data.order_id) || text(data.selected_order_id)) return "GET_ORDER_DETAILS";
   if (screen === "RETURNS" || text(data.return_id) || text(data.selected_return_id)) return "GET_RETURN_DETAILS";
   if (screen === "DISPUTES" || text(data.dispute_id) || text(data.selected_dispute_id)) return "GET_DISPUTE_DETAILS";
-  if (screen === "PICKUP_CONFIRMATION") return "GET_PICKUP_CHECKOUT";
+  if (screen === "DELIVERY_SELECTION") return "GET_DELIVERY_ADDRESS";
+  if (screen === "DELIVERY_ADDRESS") return "GET_DELIVERY_CITIES";
   if (screen === "PRODUCT_RESULTS" || text(data.product_id)) return "GET_PRODUCT_DETAILS";
   if (screen === "SUBCATEGORY_SELECTION" || (text(data.category_id) && text(data.subcategory_id))) {
     return "CATEGORY_PRODUCT_SEARCH";
@@ -924,27 +926,25 @@ async function searchByCategory(
   }
 }
 
-async function getPickupCheckout(productId: string, catalog: Catalog): Promise<Record<string, unknown>> {
+function deliveryAddressScreen(data: Record<string, unknown>): Record<string, unknown> {
+  const productId = text(data.product_id);
   if (!productId || productId === "0") {
     return productResults("Select a product from the list.", []);
   }
-  try {
-    const product = await catalog.product(productId);
-    if (!product) return productResults("That product is no longer available.", []);
-    const origin = getMessagingConfig().siteOrigin;
-    return {
-      screen: "CHECKOUT_LINK",
-      data: {
-        checkout_url: `${origin}/checkouts?choice=pickup&product=${encodeURIComponent(product.product_id)}`,
-      },
-    };
-  } catch (error) {
-    console.error(JSON.stringify({
-      event: "whatsapp.flow_pickup_checkout_failed",
-      error: error instanceof Error ? error.message : "checkout link failed",
-    }));
-    return productResults("Checkout could not be opened. Try again.", []);
-  }
+  const state = matchNigeriaState(text(data.state));
+  return {
+    screen: "DELIVERY_ADDRESS",
+    data: {
+      product_id: productId,
+      states: nigeriaStateOptions(),
+      cities: nigeriaCityOptions(state),
+      address_line_1: text(data.address_line_1),
+      address_line_2: text(data.address_line_2),
+      address_line_3: text(data.address_line_3),
+      state,
+      city: "",
+    },
+  };
 }
 
 async function getProductDetails(productId: string, catalog: Catalog): Promise<Record<string, unknown>> {

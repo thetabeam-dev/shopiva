@@ -221,8 +221,8 @@ export function vendorShippingFeeFlow(details: {
   };
 }
 
-function checkoutButton(body: string, url: string): OutboundMessage {
-  return { kind: "cta", body, url, title: "Checkout Now" };
+function checkoutButton(body: string, url: string, title = "Checkout Now"): OutboundMessage {
+  return { kind: "cta", body, url, title };
 }
 
 export function pickupCheckoutReply(product: ProductHit, location: string, origin: string): OutboundMessage[] {
@@ -230,6 +230,7 @@ export function pickupCheckoutReply(product: ProductHit, location: string, origi
   return [checkoutButton(
     `Pick up ${product.name} (${price}) at ${location}. We do not take payment on WhatsApp.`,
     `${origin}/checkouts?choice=pickup&product=${product.id}`,
+    "Continue to Checkout",
   )];
 }
 

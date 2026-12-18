@@ -57,12 +57,8 @@
       "PICKUP_CONFIRMATION",
       "DELIVERY_ADDRESS"
     ],
-    "PICKUP_CONFIRMATION": [
-      "CHECKOUT_LINK",
-      "PRODUCT_RESULTS"
-    ],
-    "DELIVERY_ADDRESS": [],
-    "CHECKOUT_LINK": []
+    "PICKUP_CONFIRMATION": [],
+    "DELIVERY_ADDRESS": []
   },
   "screens": [
     {
@@ -1518,12 +1514,9 @@
                     "type": "Footer",
                     "label": "Continue",
                     "on-click-action": {
-                      "name": "navigate",
-                      "next": {
-                        "type": "screen",
-                        "name": "DELIVERY_ADDRESS"
-                      },
+                      "name": "data_exchange",
                       "payload": {
+                        "action": "GET_DELIVERY_ADDRESS",
                         "product_id": "${data.product_id}"
                       }
                     }
@@ -1538,7 +1531,7 @@
     {
       "id": "PICKUP_CONFIRMATION",
       "title": "Pickup Confirmation",
-      "terminal": false,
+      "terminal": true,
       "data": {
         "product_id": {
           "type": "string",
@@ -1564,9 +1557,9 @@
                 "type": "Footer",
                 "label": "Continue to Checkout",
                 "on-click-action": {
-                  "name": "data_exchange",
+                  "name": "complete",
                   "payload": {
-                    "action": "GET_PICKUP_CHECKOUT",
+                    "delivery_method": "PICKUP",
                     "product_id": "${data.product_id}"
                   }
                 }
@@ -1574,39 +1567,8 @@
             ]
           }
         ]
-      }
-    },
-    {
-      "id": "CHECKOUT_LINK",
-      "title": "Checkout",
-      "terminal": false,
-      "data": {
-        "checkout_url": {
-          "type": "string",
-          "__example__": "https://www.deedyte.com/checkouts?choice=pickup&product=16"
-        }
       },
-      "layout": {
-        "type": "SingleColumnLayout",
-        "children": [
-          {
-            "type": "TextHeading",
-            "text": "Complete your purchase"
-          },
-          {
-            "type": "TextBody",
-            "text": "Open checkout to finish this order. We do not take payment on WhatsApp."
-          },
-          {
-            "type": "EmbeddedLink",
-            "text": "Continue to Checkout",
-            "on-click-action": {
-              "name": "open_url",
-              "url": "${data.checkout_url}"
-            }
-          }
-        ]
-      }
+      "success": true
     },
     {
       "id": "DELIVERY_ADDRESS",
@@ -1617,6 +1579,66 @@
         "product_id": {
           "type": "string",
           "__example__": "16"
+        },
+        "states": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "Lagos",
+              "title": "Lagos"
+            }
+          ]
+        },
+        "cities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "Ikeja",
+              "title": "Ikeja"
+            }
+          ]
+        },
+        "address_line_1": {
+          "type": "string",
+          "__example__": ""
+        },
+        "address_line_2": {
+          "type": "string",
+          "__example__": ""
+        },
+        "address_line_3": {
+          "type": "string",
+          "__example__": ""
+        },
+        "state": {
+          "type": "string",
+          "__example__": ""
+        },
+        "city": {
+          "type": "string",
+          "__example__": ""
         }
       },
       "layout": {
@@ -1637,37 +1659,48 @@
               {
                 "type": "TextInput",
                 "name": "address_line_1",
-                "label": "Address Line 1",
+                "label": "Address 1",
                 "input-type": "text",
                 "required": true
               },
               {
                 "type": "TextInput",
                 "name": "address_line_2",
-                "label": "Address Line 2",
+                "label": "Address 2",
                 "input-type": "text",
                 "required": true
               },
               {
                 "type": "TextInput",
                 "name": "address_line_3",
-                "label": "Address Line 3 (Optional)",
+                "label": "Address 3 (Optional)",
                 "input-type": "text",
                 "required": false
               },
               {
-                "type": "TextInput",
+                "type": "Dropdown",
                 "name": "state",
                 "label": "State",
-                "input-type": "text",
-                "required": true
+                "required": true,
+                "data-source": "${data.states}",
+                "on-select-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "action": "GET_DELIVERY_CITIES",
+                    "product_id": "${data.product_id}",
+                    "state": "${form.state}",
+                    "address_line_1": "${form.address_line_1}",
+                    "address_line_2": "${form.address_line_2}",
+                    "address_line_3": "${form.address_line_3}"
+                  }
+                }
               },
               {
-                "type": "TextInput",
+                "type": "Dropdown",
                 "name": "city",
                 "label": "City",
-                "input-type": "text",
-                "required": true
+                "required": true,
+                "data-source": "${data.cities}"
               },
               {
                 "type": "Footer",
@@ -1685,7 +1718,14 @@
                   }
                 }
               }
-            ]
+            ],
+            "init-values": {
+              "address_line_1": "${data.address_line_1}",
+              "address_line_2": "${data.address_line_2}",
+              "address_line_3": "${data.address_line_3}",
+              "state": "${data.state}",
+              "city": "${data.city}"
+            }
           }
         ]
       }

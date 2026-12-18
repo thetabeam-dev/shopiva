@@ -17,7 +17,7 @@ function collectTsx(dir, out) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, ent.name);
     if (ent.isDirectory()) collectTsx(full, out);
-    else if (ent.isFile() && ent.name.endsWith(".tsx")) out.push(full);
+    else if (ent.isFile() && (ent.name.endsWith(".tsx") || ent.name.endsWith(".json"))) out.push(full);
   }
 }
 

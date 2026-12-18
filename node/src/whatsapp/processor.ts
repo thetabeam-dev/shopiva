@@ -18,6 +18,7 @@ import {
 import { isWhatsAppOptOutReply, parseFlowSubmission, parseWebhook, type InboundMessage, type WebhookPayload } from "./inbound.js";
 import { claimDeliverySession, readDeliverySession } from "./delivery.js";
 import { claimCheckoutToken, confirmShippingFee, deliveryChoice, loadProductShop, notifyVendorOfShipping, openShippingRequest, readShippingRequest, type ProductShop } from "./shipping.js";
+import { cityBelongsToState } from "../data/ngLocations.js";
 import { interpretReplyId, interpretText, type Intent } from "./intent.js";
 import {
   flowReceivedReply,
@@ -336,6 +337,11 @@ async function fulfillDelivery(
     return pickupCheckoutReply(product, shop.location, deps.origin);
   }
   if (choice !== "ship") return [{ kind: "text", body: "Choose pickup or ship to your location." }];
+  const state = flowField(values, "state");
+  const city = flowField(values, "city") || flowField(values, "area");
+  if (!cityBelongsToState(state, city)) {
+    return [{ kind: "text", body: "Choose a state, then choose a city in that state." }];
+  }
   if (!claim()) return [{ kind: "text", body: "This delivery form was already submitted." }];
   const request = openShippingRequest({
     sessionId,

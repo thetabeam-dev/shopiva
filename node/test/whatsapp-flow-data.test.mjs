@@ -415,21 +415,37 @@ test("viewing a product returns details and does not complete the flow", async (
   assert.deepEqual(shopping.routing_model.DELIVERY_SELECTION, ["PICKUP_CONFIRMATION", "DELIVERY_ADDRESS"]);
   const pickupScreen = shopping.screens.find((screen) => screen.id === "PICKUP_CONFIRMATION");
   const pickupFooter = pickupScreen.layout.children[0].children.find((child) => child.type === "Footer");
-  assert.equal(pickupScreen.terminal, false);
-  assert.equal(pickupFooter["on-click-action"].name, "data_exchange");
-  assert.equal(pickupFooter["on-click-action"].payload.action, "GET_PICKUP_CHECKOUT");
-  const checkoutScreen = shopping.screens.find((screen) => screen.id === "CHECKOUT_LINK");
-  const checkoutLink = checkoutScreen.layout.children.find((child) => child.type === "EmbeddedLink");
-  assert.equal(checkoutLink["on-click-action"].name, "open_url");
-  assert.equal(checkoutLink["on-click-action"].url, "${data.checkout_url}");
-  const checkout = await handleFlowDataExchange({
+  assert.equal(pickupScreen.terminal, true);
+  assert.equal(pickupFooter["on-click-action"].name, "complete");
+  assert.equal(pickupFooter["on-click-action"].payload.delivery_method, "PICKUP");
+  assert.equal(shopping.screens.some((screen) => screen.id === "CHECKOUT_LINK"), false);
+  const addressScreen = shopping.screens.find((screen) => screen.id === "DELIVERY_ADDRESS");
+  const addressForm = addressScreen.layout.children.find((child) => child.type === "Form");
+  const stateField = addressForm.children.find((child) => child.name === "state");
+  const cityField = addressForm.children.find((child) => child.name === "city");
+  assert.equal(stateField.type, "Dropdown");
+  assert.equal(cityField.type, "Dropdown");
+  assert.equal(stateField["on-select-action"].payload.action, "GET_DELIVERY_CITIES");
+  const opened = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
-    screen: "PICKUP_CONFIRMATION",
-    data: { action: "GET_PICKUP_CHECKOUT", product_id: "16" },
+    screen: "DELIVERY_SELECTION",
+    data: { action: "GET_DELIVERY_ADDRESS", product_id: "16" },
   }, catalog());
-  assert.equal(checkout.screen, "CHECKOUT_LINK");
-  assert.match(checkout.data.checkout_url, /\/checkouts\?choice=pickup&product=16$/);
+  assert.equal(opened.screen, "DELIVERY_ADDRESS");
+  assert.equal(opened.data.states.some((state) => state.id === "Lagos"), true);
+  assert.equal(opened.data.cities[0].id, "0");
+  const lagos = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    screen: "DELIVERY_ADDRESS",
+    data: { action: "GET_DELIVERY_CITIES", product_id: "16", state: "Lagos", address_line_1: "12 Market Road" },
+  }, catalog());
+  assert.equal(lagos.screen, "DELIVERY_ADDRESS");
+  assert.equal(lagos.data.state, "Lagos");
+  assert.equal(lagos.data.address_line_1, "12 Market Road");
+  assert.equal(lagos.data.cities.some((city) => city.id === "Ikeja"), true);
+  assert.equal(lagos.data.cities.some((city) => city.id === "Aba South"), false);
   assert.equal(response.data.vendor_name, "Ada Shoes");
   assert.equal(response.data.vendor_location, "Awka, Anambra");
   const gone = await handleFlowDataExchange({

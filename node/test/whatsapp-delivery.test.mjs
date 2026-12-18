@@ -159,7 +159,7 @@ test("pickup sends a checkout link without an address", async () => {
   assert.match(sent[0].body, /Pick up Nike Black Sneakers/);
   assert.match(sent[0].body, /Ada Shoes, Ikeja, Lagos/);
   assert.match(sent[0].url, /choice=pickup&product=16/);
-  assert.equal(sent[0].title, "Checkout Now");
+  assert.equal(sent[0].title, "Continue to Checkout");
   assert.doesNotMatch(sent[0].body, /missing a name/);
   sent.length = 0;
   await processWhatsAppWebhook(completion("pickup-2"), deliveryDeps(sent));
@@ -175,8 +175,8 @@ test("shipping waits for the product vendor to set the fee", async () => {
     nfm_reply: { response_json: JSON.stringify({ flow_token: flow.token, product_id: "16", delivery_method: "ship_to_location" }) },
   });
   await processWhatsAppWebhook(missing, deliveryDeps(sent, notified));
-  assert.match(sent[0].body, /Hold on/);
-  assert.equal(notified.length, 1);
+  assert.match(sent[0].body, /state/);
+  assert.equal(notified.length, 0);
   sent.length = 0;
   const [complete] = deliveryDetailsFlow("16", "2348012345678");
   await processWhatsAppWebhook(payload("ship-ok", {
@@ -197,11 +197,11 @@ test("shipping waits for the product vendor to set the fee", async () => {
   }), deliveryDeps(sent, notified));
   assert.match(sent[0].body, /shipping fee/);
   assert.equal(sent[0].kind, "text");
-  assert.equal(notified[1].vendorId, "9");
-  assert.equal(notified[1].city, "Ikeja");
-  assert.equal(notified[1].address, "12 Market Road");
-  assert.equal(notified[1].addressLine2, "Suite 4");
-  assert.equal(notified[1].addressLine3, "Near the market");
+  assert.equal(notified[0].vendorId, "9");
+  assert.equal(notified[0].city, "Ikeja");
+  assert.equal(notified[0].address, "12 Market Road");
+  assert.equal(notified[0].addressLine2, "Suite 4");
+  assert.equal(notified[0].addressLine3, "Near the market");
   assert.equal(confirmShippingFee(complete.token, "8", 500).ok, false);
   const priced = confirmShippingFee(complete.token, "9", 500);
   assert.equal(priced.ok, true);
