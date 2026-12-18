@@ -9,6 +9,7 @@ import { sendWhatsAppMessage } from "../dist/whatsapp/client.js";
 import { parseFlowSubmission, parseWebhook } from "../dist/whatsapp/inbound.js";
 import { interpretText } from "../dist/whatsapp/intent.js";
 import { allowSender, processWhatsAppWebhook } from "../dist/whatsapp/processor.js";
+import { supportEmailContent, SUPPORT_INBOX } from "../dist/whatsapp/supportEmail.js";
 
 const config = {
   accessToken: "test-token",
@@ -399,6 +400,28 @@ test("invalid Flow ID is reported by the Cloud API", async () => {
     })),
     /Invalid flow id/,
   );
+});
+
+test("support form email includes the message for the admin inbox", () => {
+  assert.equal(SUPPORT_INBOX, "admin@deedyte.com");
+  const content = supportEmailContent({
+    name: "Ada Okeke",
+    email: "ada@example.com",
+    topic: "order_support",
+    message: "Order 42 has not arrived.",
+    whatsapp: "2348012345678",
+  });
+  assert.ok(content);
+  assert.equal(content.subject, "WhatsApp support: Order support");
+  assert.equal(content.replyTo, "ada@example.com");
+  assert.match(content.text, /Order 42 has not arrived\./);
+  assert.equal(supportEmailContent({
+    name: "",
+    email: "ada@example.com",
+    topic: "account",
+    message: "Hello",
+    whatsapp: "",
+  }), null);
 });
 
 test("rate limit stops a sender after 20 messages in a minute", () => {

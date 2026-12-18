@@ -14,7 +14,7 @@ export const FAQ_ITEMS = [
   {
     question: "How do I place an order?",
     answer:
-      "Download the DeeDyte app from the App Store or Google Play, browse products from different vendors, chat with the seller if you have questions, and check out. You can then follow your order from pending to completed in the app.",
+      "You can conveniently place an order through the DeeDyte WhatsApp chatbot or our mobile app, available on the App Store and Google Play. Browse products from multiple vendors, communicate directly with sellers for enquiries, and complete your purchase securely. You can also track your order status from pending to completed directly within the app.",
   },
   {
     question: "What if there is a problem with my order?",

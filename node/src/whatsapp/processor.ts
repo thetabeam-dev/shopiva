@@ -21,6 +21,7 @@ import { claimCheckoutToken, confirmShippingFee, deliveryChoice, loadProductShop
 import { cityBelongsToState } from "../data/ngLocations.js";
 import { buyerFromWhatsApp, checkoutUrlWithBuyer } from "./checkoutPrefill.js";
 import { interpretReplyId, interpretText, type Intent } from "./intent.js";
+import { sendSupportEmail } from "./supportEmail.js";
 import {
   flowReceivedReply,
   flowSearchQuery,
@@ -162,7 +163,27 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
     if (submission.flowToken?.startsWith("faq-")) {
       const section = flowField(submission.values, "section");
       if (section === "CONTACT_SUPPORT") {
-        return [{ kind: "text", body: "We received your message. DeeDyte support will reply by email." }];
+        try {
+          const sent = await sendSupportEmail({
+            name: flowField(submission.values, "full_name"),
+            email: flowField(submission.values, "email"),
+            topic: flowField(submission.values, "topic"),
+            message: flowField(submission.values, "message"),
+            whatsapp: message.from || message.bsuid,
+          });
+          if (!sent) {
+            return [{ kind: "text", body: "Add your name, email, and message, then send it again." }];
+          }
+          console.info(JSON.stringify({ event: "whatsapp.support_email_sent", messageId: message.id }));
+          return [{ kind: "text", body: "We received your message. DeeDyte support will reply by email." }];
+        } catch (error) {
+          console.error(JSON.stringify({
+            event: "whatsapp.support_email_failed",
+            messageId: message.id,
+            error: error instanceof Error ? error.message : "send failed",
+          }));
+          return [{ kind: "text", body: "We couldn't send your message just now. Email admin@deedyte.com directly." }];
+        }
       }
       return menuReply("You can keep exploring DeeDyte or start shopping.");
     }
