@@ -1,3 +1,5 @@
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 import type { Request, Response } from "express";
 import { db } from "../config/database.js";
 import { discoverProducts, searchByCategorySelection } from "../search/discover.js";
@@ -9,7 +11,9 @@ import {
 } from "./flowCatalog.js";
 import { decryptFlowRequest, encryptFlowResponse, type EncryptedFlowRequest } from "./flows.js";
 
-const BLANK_IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+const BLANK_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+const FALLBACK_IMAGE = `data:image/png;base64,${BLANK_PNG}`;
+const MAX_IMAGE_BYTES = 200_000;
 
 export type FlowExchangeBody = {
   action?: string;
@@ -26,7 +30,8 @@ export type FlowProductDetail = {
   product_price: string;
   product_description: string;
   vendor_name: string;
-  product_image: string;
+  vendor_location: string;
+  product_image_base64: string;
 };
 
 type Catalog = {
@@ -48,22 +53,71 @@ function clip(value: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
+export function shopLocationLabel(location: unknown): string {
+  let value = location;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return "Location unavailable";
+    try {
+      value = JSON.parse(trimmed) as unknown;
+    } catch {
+      return trimmed;
+    }
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "Location unavailable";
+  const row = value as Record<string, unknown>;
+  const city = typeof row.city === "string" ? row.city.trim() : "";
+  const state = typeof row.state === "string" ? row.state.trim() : "";
+  const address = typeof row.address === "string" ? row.address.trim() : "";
+  const place = [city, state].filter(Boolean).join(", ") || address;
+  return place || "Location unavailable";
+}
+
+function listingDescription(summary: string, location: string): string {
+  const detail = summary.trim() || "Product";
+  return clip(`${detail} | Shop location: ${location || "Location unavailable"}`, 300);
+}
+
+async function shopListingFacts(productIds: number[]): Promise<Map<number, { description: string; location: string }>> {
+  const facts = new Map<number, { description: string; location: string }>();
+  if (productIds.length === 0) return facts;
+  const pool = await db();
+  const { rows } = await pool.query<{ id: number; description: string | null; location: unknown }>(
+    `SELECT p.id, p.description, s.location
+     FROM products p
+     INNER JOIN shops s ON s.id = p.shop_id
+     WHERE p.id = ANY($1::int[])`,
+    [productIds],
+  );
+  for (const row of rows) {
+    facts.set(Number(row.id), {
+      description: row.description?.trim() || "",
+      location: shopLocationLabel(row.location),
+    });
+  }
+  return facts;
+}
+
+async function toFlowProducts(products: Array<{ id: number; name: string; price: number | null; currency: string }>): Promise<FlowProduct[]> {
+  const facts = await shopListingFacts(products.map((product) => product.id));
+  return products.slice(0, 10).map((product) => {
+    const fact = facts.get(product.id);
+    return {
+      id: String(product.id),
+      title: clip(product.price == null ? product.name : `${product.name} - ${money(product.currency, product.price)}`, 80),
+      description: listingDescription(fact?.description || product.name, fact?.location || "Location unavailable"),
+    };
+  });
+}
+
 async function searchProductsForFlow(query: string, sessionKey: string): Promise<FlowProduct[]> {
   const products = await discoverProducts(sessionKey || "shop", query);
-  return products.slice(0, 10).map((product) => ({
-    id: String(product.id),
-    title: clip(product.price == null ? product.name : `${product.name} - ${money(product.currency, product.price)}`, 80),
-    description: clip(product.name, 80),
-  }));
+  return toFlowProducts(products);
 }
 
 async function categoryProductsForFlow(categoryId: string, subcategoryId: string): Promise<FlowProduct[]> {
   const products = await searchByCategorySelection(categoryId, subcategoryId);
-  return products.slice(0, 10).map((product) => ({
-    id: String(product.id),
-    title: clip(product.price == null ? product.name : `${product.name} - ${money(product.currency, product.price)}`, 80),
-    description: clip(`${product.name}`, 80),
-  }));
+  return toFlowProducts(products);
 }
 
 async function productDetailsForFlow(productId: string): Promise<FlowProductDetail | null> {
@@ -76,11 +130,12 @@ async function productDetailsForFlow(productId: string): Promise<FlowProductDeta
     description: string | null;
     thumbnail_url: string | null;
     vendor: string | null;
+    location: unknown;
     price: string | null;
     currency: string | null;
     quantity: string | null;
   }>(
-    `SELECT p.id, p.name, p.description, p.thumbnail_url, s.name AS vendor,
+    `SELECT p.id, p.name, p.description, p.thumbnail_url, s.name AS vendor, s.location,
             MIN(i.price) AS price,
             COALESCE(MAX(i.currency), 'NGN') AS currency,
             COALESCE(SUM(i.quantity), 0) AS quantity
@@ -88,21 +143,84 @@ async function productDetailsForFlow(productId: string): Promise<FlowProductDeta
      INNER JOIN shops s ON s.id = p.shop_id
      LEFT JOIN inventory i ON i.product_id = p.id
      WHERE p.id = $1 AND p.is_published = true AND p.status = 'active'
-     GROUP BY p.id, s.name
+     GROUP BY p.id, s.name, s.location
      HAVING COALESCE(SUM(i.quantity), 0) > 0 OR BOOL_OR(i.allow_backorder)`,
     [id],
   );
   const row = rows[0];
   if (!row) return null;
-  const image = row.thumbnail_url?.startsWith("https://") ? row.thumbnail_url : BLANK_IMAGE;
   return {
     product_id: String(row.id),
     product_name: row.name,
     product_price: money(row.currency, row.price == null ? null : Number(row.price)),
     product_description: clip(row.description || "No description yet.", 300),
     vendor_name: row.vendor?.trim() || "DeeDyte vendor",
-    product_image: image,
+    vendor_location: shopLocationLabel(row.location),
+    product_image_base64: await flowProductImageDataUri(row.thumbnail_url),
   };
+}
+
+export function imageMime(bytes: Buffer): "image/jpeg" | "image/png" | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
+  return null;
+}
+
+function privateAddress(ip: string): boolean {
+  const value = ip.toLowerCase();
+  if (value === "::1" || value.startsWith("fe80:") || value.startsWith("fc") || value.startsWith("fd")) return true;
+  if (!isIP(value) || value.includes(":")) return false;
+  const [a = -1, b = -1] = value.split(".").map(Number);
+  return a === 10 || a === 127 || a === 0
+    || (a === 169 && b === 254)
+    || (a === 172 && b >= 16 && b <= 31)
+    || (a === 192 && b === 168)
+    || (a === 100 && b >= 64 && b <= 127);
+}
+
+async function publicHttpsUrl(raw: string): Promise<URL | null> {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.username || url.password) return null;
+  const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return null;
+  try {
+    const ips = isIP(host) ? [host] : (await lookup(host, { all: true })).map((row) => row.address);
+    if (ips.length === 0 || ips.some(privateAddress)) return null;
+  } catch {
+    return null;
+  }
+  return url;
+}
+
+export async function flowProductImageDataUri(url: string | null): Promise<string> {
+  if (!url) return FALLBACK_IMAGE;
+  let current = url.trim();
+  try {
+    for (let hop = 0; hop < 3; hop += 1) {
+      const target = await publicHttpsUrl(current);
+      if (!target) return FALLBACK_IMAGE;
+      const response = await fetch(target, { redirect: "manual" });
+      if (response.status >= 300 && response.status < 400) {
+        const next = response.headers.get("location");
+        if (!next) return FALLBACK_IMAGE;
+        current = new URL(next, target).toString();
+        continue;
+      }
+      if (!response.ok) return FALLBACK_IMAGE;
+      const bytes = Buffer.from(await response.arrayBuffer());
+      const mime = imageMime(bytes);
+      if (!mime || bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) return FALLBACK_IMAGE;
+      return `data:${mime};base64,${bytes.toString("base64")}`;
+    }
+  } catch {
+    return FALLBACK_IMAGE;
+  }
+  return FALLBACK_IMAGE;
 }
 
 const databaseCatalog: Catalog = {

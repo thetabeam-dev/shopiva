@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { constants, createCipheriv, generateKeyPairSync, publicEncrypt, randomBytes } from "node:crypto";
 import { collectProductTypes, parseProductTypes, subcategoryId, subcategoryTitle } from "../dist/whatsapp/flowCatalog.js";
+import { flowProductImageDataUri, imageMime, shopLocationLabel } from "../dist/whatsapp/flowEndpoint.js";
 import { decryptFlowRequest, encryptFlowResponse } from "../dist/whatsapp/flows.js";
 import { handleFlowDataExchange } from "../dist/whatsapp/flowEndpoint.js";
 
@@ -38,7 +39,8 @@ function catalog(productType = footwear) {
           product_price: "NGN 15,000",
           product_description: "Black sneakers",
           vendor_name: "Ada Shoes",
-          product_image: "https://cdn.example/shoe.jpg",
+          vendor_location: "Awka, Anambra",
+          product_image_base64: "aW1hZ2U=",
         }
       : null,
     subcategories: async (id) => {
@@ -207,6 +209,7 @@ test("viewing a product returns details and does not complete the flow", async (
   assert.equal(response.screen, "PRODUCT_DETAILS");
   assert.equal(response.data.product_id, "16");
   assert.equal(response.data.vendor_name, "Ada Shoes");
+  assert.equal(response.data.vendor_location, "Awka, Anambra");
   const gone = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
@@ -266,6 +269,26 @@ test("encrypted Flow payload round-trips", () => {
   const response = encryptFlowResponse({ data: { status: "active" } }, decrypted.aesKey, decrypted.initialVector);
   assert.equal(typeof response, "string");
   assert.ok(response.length > 10);
+});
+
+test("product images are jpeg or png data URIs and private URLs are refused", async () => {
+  assert.equal(imageMime(Buffer.from([0xff, 0xd8, 0xff, 0x00])), "image/jpeg");
+  assert.equal(imageMime(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0])), "image/png");
+  assert.equal(imageMime(Buffer.from("not-an-image")), null);
+  const missing = await flowProductImageDataUri(null);
+  const local = await flowProductImageDataUri("https://127.0.0.1/thumb.jpg");
+  const insecure = await flowProductImageDataUri("http://cdn.example/thumb.jpg");
+  assert.match(missing, /^data:image\/png;base64,/);
+  assert.equal(local, missing);
+  assert.equal(insecure, missing);
+});
+
+test("shop location comes from the shop record", () => {
+  assert.equal(shopLocationLabel({ city: "Awka", state: "Anambra" }), "Awka, Anambra");
+  assert.equal(shopLocationLabel('{"city":"Ikeja","state":"Lagos"}'), "Ikeja, Lagos");
+  assert.equal(shopLocationLabel({ address: "12 Market Road" }), "12 Market Road");
+  assert.equal(shopLocationLabel(null), "Location unavailable");
+  assert.equal(shopLocationLabel({}), "Location unavailable");
 });
 
 test("collectProductTypes walks nested arrays", () => {
