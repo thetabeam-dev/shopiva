@@ -53,7 +53,7 @@ function DrawerLink({ href, label, description, Icon, onNavigate, badge }) {
     );
 }
 
-export default function CustomerHeader() {
+export default function CustomerHeader({ locked = false }) {
     const pathname = usePathname();
     const [sessionName, setSessionName] = useState(null);
     const [cartCount, setCartCount] = useState(0);
@@ -160,11 +160,18 @@ export default function CustomerHeader() {
 
     return (
         <>
-            <header className="buyer-header">
-                <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex", flex: "0 0 auto" }}>
-                    <Image src="/Deedyte.png" alt="DeeDyte" className="buyer-header__logo" unoptimized width={400} height={400} />
-                </Link>
-
+            <header className={`buyer-header${locked ? " buyer-header--locked" : ""}`}>
+                {locked ? (
+                    <span aria-label="DeeDyte" style={{ display: "inline-flex", flex: "0 0 auto" }}>
+                        <Image src="/Deedyte.png" alt="DeeDyte" className="buyer-header__logo" unoptimized width={400} height={400} />
+                    </span>
+                ) : (
+                    <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex", flex: "0 0 auto" }}>
+                        <Image src="/Deedyte.png" alt="DeeDyte" className="buyer-header__logo" unoptimized width={400} height={400} />
+                    </Link>
+                )}
+                {locked ? null : (
+                <>
                 <form
                     className="buyer-search"
                     role="search"
@@ -250,9 +257,11 @@ export default function CustomerHeader() {
                         {menuOpen ? <IoClose size={22} /> : <IoMenuOutline size={22} />}
                     </button>
                 </div>
+                </>
+                )}
             </header>
 
-            {menuMounted ? createPortal(
+            {!locked && menuMounted ? createPortal(
             <>
             <div
                 className={`buyer-nav-overlay${menuOpen ? " is-open" : ""}`}

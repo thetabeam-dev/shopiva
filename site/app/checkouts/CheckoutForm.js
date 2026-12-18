@@ -700,11 +700,9 @@ export default function CheckoutPage() {
 
   return (
     <div className={`co-shell${fromWhatsApp ? " co-shell--whatsapp" : ""}`}>
-      {fromWhatsApp ? null : (
-        <div className="buyer-head">
-          <CustomerHeader />
-        </div>
-      )}
+      <div className="buyer-head">
+        <CustomerHeader locked={fromWhatsApp} />
+      </div>
       <div className="co-page">
         <div className="co-safe" role="note">
           <IoLockClosed size={14} />

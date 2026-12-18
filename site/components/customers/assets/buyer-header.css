@@ -1,3 +1,7 @@
+.buyer-header.buyer-header--locked {
+  grid-template-columns: auto;
+}
+
 .buyer-header .buyer-header-group--compact,
 .buyer-header .buyer-nav-toggle {
   display: none;

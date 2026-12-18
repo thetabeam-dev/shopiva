@@ -26,11 +26,9 @@ export default function CheckoutSuccessPage() {
 
   return (
     <div className={`co-shell${fromWhatsApp ? " co-shell--whatsapp" : ""}`}>
-      {fromWhatsApp ? null : (
-        <div className="buyer-head">
-          <CustomerHeader />
-        </div>
-      )}
+      <div className="buyer-head">
+        <CustomerHeader locked={fromWhatsApp} />
+      </div>
       <div className="co-page co-success">
         <div className="co-success__mark" aria-hidden="true">
           <IoCheckmark size={28} />
