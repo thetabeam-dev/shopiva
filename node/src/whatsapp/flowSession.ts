@@ -25,7 +25,7 @@ export async function rememberFlowSession(
   screen: FlowScreen,
   customerId: string | null,
 ): Promise<string> {
-  const token = `shop-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const token = `shop-${screen === "WELCOME" ? "w" : "s"}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   const session: FlowSession = {
     phone: identity.phone.trim(),
     bsuid: identity.bsuid.trim(),

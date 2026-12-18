@@ -403,13 +403,6 @@ export async function handleFlowDataExchange(
   const token = text(body.flow_token);
   const secret = process.env.WHATSAPP_FLOW_TOKEN_SECRET?.trim();
   const tokenOk = Boolean(token) && (!secret || token === secret || token.startsWith("shop-"));
-  if (!tokenOk) {
-    if (body.action === "INIT" || body.action === "BACK") {
-      return startScreen("This signup session has expired. Open Start Shopping again.");
-    }
-    return signupError("This signup session has expired. Open Start Shopping again.");
-  }
-
   const data = body.data ?? {};
   if (typeof data.error === "string") {
     console.error(JSON.stringify({
@@ -420,6 +413,12 @@ export async function handleFlowDataExchange(
       errorMessage: typeof data.error_message === "string" ? data.error_message : null,
     }));
     return { data: { acknowledged: true } };
+  }
+  if (!tokenOk) {
+    if (body.action === "INIT" || body.action === "BACK") {
+      return initError(token, "This signup session has expired. Open Start Shopping again.");
+    }
+    return signupError("This signup session has expired. Open Start Shopping again.");
   }
   const requested = flowAction(body);
 
@@ -457,8 +456,6 @@ export async function handleFlowDataExchange(
       return walletTransactions(token, customers);
     case "REGISTER_CUSTOMER":
       return registerCustomer(token, data);
-    case "OPEN_SHOP":
-      return openShopScreen(token, customers);
     default:
       console.error(JSON.stringify({
         event: "whatsapp.flow_unsupported_action",
@@ -507,7 +504,6 @@ function flowAction(body: FlowExchangeBody): string {
     return "CATEGORY_PRODUCT_SEARCH";
   }
   if (screen === "CATEGORY_SELECTION" || text(data.category_id)) return "GET_SUBCATEGORIES";
-  if (screen === "START") return "OPEN_SHOP";
   if (screen === "SIGNUP") return "REGISTER_CUSTOMER";
   if (screen === "EXPLORE") return "GET_CATEGORIES";
   if (screen === "WALLET") return "GET_WALLET_TRANSACTIONS";
@@ -543,37 +539,43 @@ function signupError(message: string): Record<string, unknown> {
   return { screen: "SIGNUP", data: { error_message: message } };
 }
 
-function startScreen(message: string): Record<string, unknown> {
-  return { screen: "START", data: { message } };
+function welcomeScreen(): Record<string, unknown> {
+  return { screen: "WELCOME", data: {} };
+}
+
+function launchScreen(token: string): "WELCOME" | "SIGNUP" | null {
+  if (token.startsWith("shop-w-")) return "WELCOME";
+  if (token.startsWith("shop-s-")) return "SIGNUP";
+  return null;
+}
+
+function initError(token: string, message: string): Record<string, unknown> {
+  if (launchScreen(token) === "WELCOME") return welcomeScreen();
+  return signupError(message);
 }
 
 async function initialScreen(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
-  if (customers !== databaseCustomers) {
-    return startScreen("Tap Continue to open DeeDyte.");
-  }
   try {
     const session = await resolveFlowSession(token);
-    if (!session) return startScreen("This signup session has expired. Open Start Shopping again.");
-    return startScreen("Tap Continue to open DeeDyte.");
+    if (session?.screen === "WELCOME" || session?.customerId) return welcomeScreen();
+    if (session?.screen === "SIGNUP") return { screen: "SIGNUP", data: { error_message: "" } };
+    if (customers !== databaseCustomers) {
+      const customerId = await customers.customerId(token);
+      if (customerId) return welcomeScreen();
+      return { screen: "SIGNUP", data: { error_message: "" } };
+    }
+    console.error(JSON.stringify({
+      event: "whatsapp.flow_init_session_missing",
+      launchScreen: launchScreen(token),
+    }));
+    return initError(token, "This signup session has expired. Open Start Shopping again.");
   } catch (error) {
     console.error(JSON.stringify({
       event: "whatsapp.flow_init_failed",
       error: error instanceof Error ? error.message : "init failed",
     }));
-    return startScreen("The shop could not be opened. Close this form and tap Start Shopping again.");
+    return initError(token, "The shop could not be opened. Close this form and tap Start Shopping again.");
   }
-}
-
-async function openShopScreen(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
-  if (customers !== databaseCustomers) {
-    const customerId = await customers.customerId(token);
-    if (customerId) return { screen: "WELCOME", data: {} };
-    return { screen: "SIGNUP", data: { error_message: "" } };
-  }
-  const session = await resolveFlowSession(token);
-  if (!session) return signupError("This signup session has expired. Open Start Shopping again.");
-  if (session.screen === "WELCOME" || session.customerId) return { screen: "WELCOME", data: {} };
-  return { screen: "SIGNUP", data: { error_message: "" } };
 }
 
 async function registerCustomer(token: string, data: Record<string, unknown>): Promise<Record<string, unknown>> {

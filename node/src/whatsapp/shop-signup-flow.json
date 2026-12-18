@@ -1,0 +1,775 @@
+{
+  "version": "7.3",
+  "data_api_version": "4.0",
+  "routing_model": {
+    "SIGNUP": [
+      "WELCOME"
+    ],
+    "WELCOME": [
+      "EXPLORE",
+      "ACTIVITIES",
+      "WALLET"
+    ],
+    "EXPLORE": [
+      "SEARCH_PRODUCTS",
+      "CATEGORY_SELECTION"
+    ],
+    "SEARCH_PRODUCTS": [
+      "PRODUCT_RESULTS"
+    ],
+    "CATEGORY_SELECTION": [
+      "SUBCATEGORY_SELECTION"
+    ],
+    "SUBCATEGORY_SELECTION": [
+      "PRODUCT_RESULTS"
+    ],
+    "PRODUCT_RESULTS": [
+      "PRODUCT_DETAILS"
+    ],
+    "PRODUCT_DETAILS": [],
+    "ACTIVITIES": [
+      "ORDERS",
+      "RETURNS",
+      "DISPUTES"
+    ],
+    "ORDERS": [],
+    "RETURNS": [],
+    "DISPUTES": [],
+    "WALLET": [
+      "WALLET_TRANSACTIONS"
+    ],
+    "WALLET_TRANSACTIONS": []
+  },
+  "screens": [
+    {
+      "id": "SIGNUP",
+      "title": "Create Your DeeDyte Account",
+      "terminal": false,
+      "data": {
+        "error_message": {
+          "type": "string",
+          "__example__": ""
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Welcome to DeeDyte"
+          },
+          {
+            "type": "TextBody",
+            "text": "Let's create your account to continue. Enter your details below."
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.error_message}"
+          },
+          {
+            "type": "TextInput",
+            "name": "first_name",
+            "label": "First Name",
+            "required": true,
+            "input-type": "text",
+            "helper-text": "Enter your first name"
+          },
+          {
+            "type": "TextInput",
+            "name": "last_name",
+            "label": "Last Name",
+            "required": true,
+            "input-type": "text",
+            "helper-text": "Enter your last name"
+          },
+          {
+            "type": "TextInput",
+            "name": "email",
+            "label": "Email Address",
+            "required": true,
+            "input-type": "email",
+            "helper-text": "Enter an email address you can access"
+          },
+          {
+            "type": "Footer",
+            "label": "Create Account",
+            "on-click-action": {
+              "name": "data_exchange",
+              "payload": {
+                "action": "REGISTER_CUSTOMER",
+                "first_name": "${form.first_name}",
+                "last_name": "${form.last_name}",
+                "email": "${form.email}"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "WELCOME",
+      "title": "Welcome to DeeDyte",
+      "terminal": false,
+      "data": {},
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "NavigationList",
+            "name": "main_navigation",
+            "label": "Welcome to DeeDyte",
+            "description": "What would you like to do?",
+            "list-items": [
+              {
+                "id": "explore",
+                "main-content": {
+                  "title": "Explore",
+                  "description": "Find products"
+                },
+                "on-click-action": {
+                  "name": "navigate",
+                  "next": {
+                    "type": "screen",
+                    "name": "EXPLORE"
+                  },
+                  "payload": {}
+                }
+              },
+              {
+                "id": "activities",
+                "main-content": {
+                  "title": "Activities",
+                  "description": "Orders and returns"
+                },
+                "on-click-action": {
+                  "name": "navigate",
+                  "next": {
+                    "type": "screen",
+                    "name": "ACTIVITIES"
+                  },
+                  "payload": {}
+                }
+              },
+              {
+                "id": "wallet",
+                "main-content": {
+                  "title": "Wallet",
+                  "description": "Balance and history"
+                },
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "action": "GET_WALLET_OVERVIEW",
+                    "user_action": "GET_WALLET_OVERVIEW"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "EXPLORE",
+      "title": "Explore",
+      "terminal": false,
+      "data": {},
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "NavigationList",
+            "name": "explore_navigation",
+            "label": "Explore DeeDyte",
+            "description": "How would you like to shop?",
+            "list-items": [
+              {
+                "id": "search_products",
+                "main-content": {
+                  "title": "Search Products",
+                  "description": "Find products"
+                },
+                "on-click-action": {
+                  "name": "navigate",
+                  "next": {
+                    "type": "screen",
+                    "name": "SEARCH_PRODUCTS"
+                  },
+                  "payload": {}
+                }
+              },
+              {
+                "id": "shop_by_category",
+                "main-content": {
+                  "title": "Shop by Category",
+                  "description": "Browse categories"
+                },
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "action": "GET_CATEGORIES",
+                    "user_action": "GET_CATEGORIES"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ACTIVITIES",
+      "title": "Activities",
+      "terminal": false,
+      "data": {},
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "NavigationList",
+            "name": "activities_navigation",
+            "label": "Your Activities",
+            "description": "Choose an activity",
+            "list-items": [
+              {
+                "id": "orders",
+                "main-content": {
+                  "title": "Orders",
+                  "description": "View your orders"
+                },
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "action": "GET_CUSTOMER_ORDERS",
+                    "user_action": "GET_CUSTOMER_ORDERS"
+                  }
+                }
+              },
+              {
+                "id": "returns",
+                "main-content": {
+                  "title": "Returns",
+                  "description": "Track returns"
+                },
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "action": "GET_CUSTOMER_RETURNS",
+                    "user_action": "GET_CUSTOMER_RETURNS"
+                  }
+                }
+              },
+              {
+                "id": "disputes",
+                "main-content": {
+                  "title": "Disputes",
+                  "description": "View your disputes"
+                },
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "action": "GET_CUSTOMER_DISPUTES",
+                    "user_action": "GET_CUSTOMER_DISPUTES"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ORDERS",
+      "title": "Your Orders",
+      "terminal": false,
+      "data": {
+        "orders_summary": {
+          "type": "string",
+          "__example__": "Order #DD-1001 | Processing | NGN 25,000\\nOrder #DD-1002 | Delivered | NGN 12,500"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Your Orders"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.orders_summary}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "RETURNS",
+      "title": "Your Returns",
+      "terminal": false,
+      "data": {
+        "returns_summary": {
+          "type": "string",
+          "__example__": "Return #RT-1001 | Awaiting review | Order #DD-1001"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Return Requests"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.returns_summary}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "DISPUTES",
+      "title": "Your Disputes",
+      "terminal": false,
+      "data": {
+        "disputes_summary": {
+          "type": "string",
+          "__example__": "Dispute #DP-1001 | Under review | Order #DD-1002"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Dispute Requests"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.disputes_summary}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "WALLET",
+      "title": "Wallet",
+      "terminal": false,
+      "data": {
+        "balance": {
+          "type": "string",
+          "__example__": "NGN 125,000.00"
+        },
+        "currency": {
+          "type": "string",
+          "__example__": "NGN"
+        },
+        "recent_transactions_summary": {
+          "type": "string",
+          "__example__": "Credit | Wallet funding | +NGN 50,000 | Successful\\nDebit | Order payment | -NGN 12,500 | Successful"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Wallet Balance"
+          },
+          {
+            "type": "TextSubheading",
+            "text": "${data.balance}"
+          },
+          {
+            "type": "TextBody",
+            "text": "Currency: ${data.currency}"
+          },
+          {
+            "type": "TextHeading",
+            "text": "Recent Transactions"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.recent_transactions_summary}"
+          },
+          {
+            "type": "Footer",
+            "label": "View All Transactions",
+            "on-click-action": {
+              "name": "data_exchange",
+              "payload": {
+                "action": "GET_WALLET_TRANSACTIONS",
+                "user_action": "GET_WALLET_TRANSACTIONS"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "WALLET_TRANSACTIONS",
+      "title": "Transaction History",
+      "terminal": false,
+      "data": {
+        "transactions_summary": {
+          "type": "string",
+          "__example__": "Credit | Wallet funding | +NGN 50,000 | Successful\\nDebit | Order payment | -NGN 12,500 | Successful"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Transaction History"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.transactions_summary}"
+          }
+        ]
+      }
+    },
+    {
+      "id": "SEARCH_PRODUCTS",
+      "title": "Search Products",
+      "terminal": false,
+      "data": {},
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "What are you looking for?"
+          },
+          {
+            "type": "TextBody",
+            "text": "Search for products using their name, brand or description. You can include details such as colour, size and other specifications."
+          },
+          {
+            "type": "TextInput",
+            "name": "search_query",
+            "label": "Search Here",
+            "required": true,
+            "input-type": "text",
+            "helper-text": "Enter product name, brand, colour or size"
+          },
+          {
+            "type": "Footer",
+            "label": "Find Products",
+            "on-click-action": {
+              "name": "data_exchange",
+              "payload": {
+                "action": "AI_PRODUCT_SEARCH",
+                "search_query": "${form.search_query}"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "CATEGORY_SELECTION",
+      "title": "Browse Categories",
+      "terminal": false,
+      "data": {
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "1",
+              "title": "Apparel & Accessories"
+            },
+            {
+              "id": "2",
+              "title": "Beauty"
+            },
+            {
+              "id": "16",
+              "title": "Footwear & Accessories"
+            }
+          ]
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Browse Categories"
+          },
+          {
+            "type": "TextBody",
+            "text": "Choose a category to explore available products."
+          },
+          {
+            "type": "Dropdown",
+            "name": "category_id",
+            "label": "Select a category",
+            "required": true,
+            "data-source": "${data.categories}"
+          },
+          {
+            "type": "Footer",
+            "label": "Continue",
+            "on-click-action": {
+              "name": "data_exchange",
+              "payload": {
+                "action": "GET_SUBCATEGORIES",
+                "category_id": "${form.category_id}"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "SUBCATEGORY_SELECTION",
+      "title": "Select a Subcategory",
+      "terminal": false,
+      "data": {
+        "category_id": {
+          "type": "string",
+          "__example__": "16"
+        },
+        "category_name": {
+          "type": "string",
+          "__example__": "Footwear & Accessories"
+        },
+        "subcategories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "sneakers",
+              "title": "Sneakers"
+            },
+            {
+              "id": "formal-shoes",
+              "title": "Formal Shoes"
+            },
+            {
+              "id": "sandals",
+              "title": "Sandals"
+            },
+            {
+              "id": "slides",
+              "title": "Slides"
+            }
+          ]
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Choose a Subcategory"
+          },
+          {
+            "type": "TextBody",
+            "text": "Select a subcategory to narrow down your search."
+          },
+          {
+            "type": "Dropdown",
+            "name": "subcategory_id",
+            "label": "Select a subcategory",
+            "required": true,
+            "data-source": "${data.subcategories}"
+          },
+          {
+            "type": "Footer",
+            "label": "Find Products",
+            "on-click-action": {
+              "name": "data_exchange",
+              "payload": {
+                "action": "CATEGORY_PRODUCT_SEARCH",
+                "category_id": "${data.category_id}",
+                "category_name": "${data.category_name}",
+                "subcategory_id": "${form.subcategory_id}"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "PRODUCT_RESULTS",
+      "title": "Available Products",
+      "terminal": false,
+      "data": {
+        "results_message": {
+          "type": "string",
+          "__example__": "We found these products for you."
+        },
+        "products": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "product_101",
+              "title": "Ballerina Shoes - NGN 9,500",
+              "description": "Shop location: Awka, Anambra State"
+            },
+            {
+              "id": "product_102",
+              "title": "Nike Air Max - NGN 45,000",
+              "description": "Shop location: Ikeja, Lagos State"
+            }
+          ]
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Available Products"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.results_message}"
+          },
+          {
+            "type": "RadioButtonsGroup",
+            "name": "selected_product_id",
+            "label": "Select a product to view",
+            "required": true,
+            "data-source": "${data.products}"
+          },
+          {
+            "type": "Footer",
+            "label": "View Product",
+            "on-click-action": {
+              "name": "data_exchange",
+              "payload": {
+                "action": "GET_PRODUCT_DETAILS",
+                "product_id": "${form.selected_product_id}"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "PRODUCT_DETAILS",
+      "title": "Product Details",
+      "terminal": true,
+      "success": true,
+      "data": {
+        "product_id": {
+          "type": "string",
+          "__example__": "product_101"
+        },
+        "product_name": {
+          "type": "string",
+          "__example__": "Ballerina Shoes"
+        },
+        "product_price": {
+          "type": "string",
+          "__example__": "NGN 9,500"
+        },
+        "product_description": {
+          "type": "string",
+          "__example__": "Comfy shoes for occasions"
+        },
+        "vendor_name": {
+          "type": "string",
+          "__example__": "Fashion Hub"
+        },
+        "vendor_location": {
+          "type": "string",
+          "__example__": "Awka, Anambra State"
+        },
+        "product_image_base64": {
+          "type": "string",
+          "__example__": "BASE64_ENCODED_IMAGE_DATA"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Image",
+            "src": "${data.product_image_base64}",
+            "alt-text": "Product image",
+            "scale-type": "cover",
+            "height": 280
+          },
+          {
+            "type": "TextHeading",
+            "text": "${data.product_name}"
+          },
+          {
+            "type": "TextSubheading",
+            "text": "${data.product_price}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.product_description}"
+          },
+          {
+            "type": "TextBody",
+            "text": "Sold by:"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.vendor_name}"
+          },
+          {
+            "type": "TextBody",
+            "text": "Shop Location:"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.vendor_location}"
+          },
+          {
+            "type": "Footer",
+            "label": "Select This Product",
+            "on-click-action": {
+              "name": "complete",
+              "payload": {
+                "action": "PRODUCT_SELECTED",
+                "product_id": "${data.product_id}"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

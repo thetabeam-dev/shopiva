@@ -37,7 +37,12 @@ export async function openShopFlow(
   screen: "WELCOME" | "SIGNUP",
   customerId: string | null,
 ): Promise<OutboundMessage[]> {
-  const flowId = process.env.WHATSAPP_SHOP_FLOW_ID?.trim() || "1542270517949931";
+  const signupFlowId = process.env.WHATSAPP_SIGNUP_FLOW_ID?.trim() || "1542270517949931";
+  const configuredShopFlowId = process.env.WHATSAPP_SHOP_FLOW_ID?.trim();
+  const shopFlowId = configuredShopFlowId && configuredShopFlowId !== signupFlowId
+    ? configuredShopFlowId
+    : "29745510725068218";
+  const flowId = screen === "SIGNUP" ? signupFlowId : shopFlowId;
   const media = process.env.WHATSAPP_SHOP_FLOW_IMAGE?.trim();
   const token = await rememberFlowSession(identity, screen, customerId);
   console.info(JSON.stringify({

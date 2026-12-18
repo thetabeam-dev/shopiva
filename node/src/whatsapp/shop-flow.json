@@ -2,13 +2,6 @@
   "version": "7.3",
   "data_api_version": "4.0",
   "routing_model": {
-    "START": [
-      "SIGNUP",
-      "WELCOME"
-    ],
-    "SIGNUP": [
-      "WELCOME"
-    ],
     "WELCOME": [
       "EXPLORE",
       "ACTIVITIES",
@@ -45,105 +38,6 @@
     "WALLET_TRANSACTIONS": []
   },
   "screens": [
-    {
-      "id": "START",
-      "title": "DeeDyte",
-      "terminal": false,
-      "data": {
-        "message": {
-          "type": "string",
-          "__example__": "Tap Continue to open DeeDyte."
-        }
-      },
-      "layout": {
-        "type": "SingleColumnLayout",
-        "children": [
-          {
-            "type": "TextHeading",
-            "text": "DeeDyte"
-          },
-          {
-            "type": "TextBody",
-            "text": "${data.message}"
-          },
-          {
-            "type": "Footer",
-            "label": "Continue",
-            "on-click-action": {
-              "name": "data_exchange",
-              "payload": {
-                "action": "OPEN_SHOP"
-              }
-            }
-          }
-        ]
-      }
-    },
-    {
-      "id": "SIGNUP",
-      "title": "Create Your DeeDyte Account",
-      "terminal": false,
-      "data": {
-        "error_message": {
-          "type": "string",
-          "__example__": ""
-        }
-      },
-      "layout": {
-        "type": "SingleColumnLayout",
-        "children": [
-          {
-            "type": "TextHeading",
-            "text": "Welcome to DeeDyte"
-          },
-          {
-            "type": "TextBody",
-            "text": "Let's create your account to continue. Enter your details below."
-          },
-          {
-            "type": "TextBody",
-            "text": "${data.error_message}"
-          },
-          {
-            "type": "TextInput",
-            "name": "first_name",
-            "label": "First Name",
-            "required": true,
-            "input-type": "text",
-            "helper-text": "Enter your first name"
-          },
-          {
-            "type": "TextInput",
-            "name": "last_name",
-            "label": "Last Name",
-            "required": true,
-            "input-type": "text",
-            "helper-text": "Enter your last name"
-          },
-          {
-            "type": "TextInput",
-            "name": "email",
-            "label": "Email Address",
-            "required": true,
-            "input-type": "email",
-            "helper-text": "Enter an email address you can access"
-          },
-          {
-            "type": "Footer",
-            "label": "Create Account",
-            "on-click-action": {
-              "name": "data_exchange",
-              "payload": {
-                "action": "REGISTER_CUSTOMER",
-                "first_name": "${form.first_name}",
-                "last_name": "${form.last_name}",
-                "email": "${form.email}"
-              }
-            }
-          }
-        ]
-      }
-    },
     {
       "id": "WELCOME",
       "title": "Welcome to DeeDyte",

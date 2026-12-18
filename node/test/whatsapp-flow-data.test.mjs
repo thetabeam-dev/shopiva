@@ -105,16 +105,8 @@ test("INIT returns the dashboard", async () => {
     action: "INIT",
     flow_token: "shop-1",
   }, catalog(), linkedCustomers);
-  assert.equal(response.screen, "START");
-  assert.equal(typeof response.data.message, "string");
-  const opened = await handleFlowDataExchange({
-    action: "data_exchange",
-    screen: "START",
-    flow_token: "shop-1",
-    data: { action: "OPEN_SHOP" },
-  }, catalog(), linkedCustomers);
-  assert.equal(opened.screen, "WELCOME");
-  assert.deepEqual(opened.data, {});
+  assert.equal(response.screen, "WELCOME");
+  assert.deepEqual(response.data, {});
 });
 
 test("INIT opens signup when the WhatsApp identity is not registered", async () => {
@@ -122,14 +114,8 @@ test("INIT opens signup when the WhatsApp identity is not registered", async () 
     action: "INIT",
     flow_token: "shop-1",
   }, catalog(), { ...linkedCustomers, customerId: async () => null });
-  assert.equal(response.screen, "START");
-  const opened = await handleFlowDataExchange({
-    action: "data_exchange",
-    screen: "START",
-    flow_token: "shop-1",
-    data: { action: "OPEN_SHOP" },
-  }, catalog(), { ...linkedCustomers, customerId: async () => null });
-  assert.equal(opened.screen, "SIGNUP");
+  assert.equal(response.screen, "SIGNUP");
+  assert.equal(response.data.error_message, "");
 });
 
 test("INIT uses the launch session and does not look the customer up again", async () => {
@@ -137,24 +123,12 @@ test("INIT uses the launch session and does not look the customer up again", asy
   const signup = await rememberFlowSession({ phone: "2348099990000", bsuid: "" }, "SIGNUP", null);
   const existing = await handleFlowDataExchange({ action: "INIT", flow_token: welcome });
   const created = await handleFlowDataExchange({ action: "INIT", flow_token: signup });
-  assert.equal(existing.screen, "START");
-  assert.equal(created.screen, "START");
-  const openedExisting = await handleFlowDataExchange({
-    action: "data_exchange",
-    screen: "START",
-    flow_token: welcome,
-    data: { action: "OPEN_SHOP" },
-  });
-  const openedNew = await handleFlowDataExchange({
-    action: "data_exchange",
-    screen: "START",
-    flow_token: signup,
-    data: { action: "OPEN_SHOP" },
-  });
-  assert.equal(openedExisting.screen, "WELCOME");
-  assert.deepEqual(openedExisting.data, {});
-  assert.equal(openedNew.screen, "SIGNUP");
-  assert.equal(openedNew.data.error_message, "");
+  assert.equal(existing.screen, "WELCOME");
+  assert.deepEqual(existing.data, {});
+  assert.equal(created.screen, "SIGNUP");
+  assert.equal(created.data.error_message, "");
+  assert.match(welcome, /^shop-w-/);
+  assert.match(signup, /^shop-s-/);
 });
 
 test("Activities and Wallet routing and payloads match the Flow screens", () => {
@@ -198,22 +172,28 @@ test("Activities and Wallet routing and payloads match the Flow screens", () => 
 });
 
 test("INIT screens are published entry screens and WELCOME data stays empty", async () => {
-  const flow = JSON.parse(readFileSync(new URL("../src/whatsapp/shop-flow.json", import.meta.url), "utf8"));
-  const inbound = new Set(Object.values(flow.routing_model).flat());
-  const entryScreens = Object.keys(flow.routing_model).filter((screen) => !inbound.has(screen));
-  assert.deepEqual(entryScreens, ["START"]);
+  const shopping = JSON.parse(readFileSync(new URL("../src/whatsapp/shop-flow.json", import.meta.url), "utf8"));
+  const signupFlow = JSON.parse(readFileSync(new URL("../src/whatsapp/shop-signup-flow.json", import.meta.url), "utf8"));
+  const entries = (flow) => {
+    const inbound = new Set(Object.values(flow.routing_model).flat());
+    return Object.keys(flow.routing_model).filter((screen) => !inbound.has(screen));
+  };
+  assert.deepEqual(entries(shopping), ["WELCOME"]);
+  assert.deepEqual(entries(signupFlow), ["SIGNUP"]);
+  assert.equal(shopping.screens.some((screen) => screen.id === "START"), false);
+  assert.equal(signupFlow.screens.some((screen) => screen.id === "START"), false);
   const welcome = await rememberFlowSession({ phone: "2348012345678", bsuid: "" }, "WELCOME", "42");
   const response = await handleFlowDataExchange({ action: "INIT", flow_token: welcome, version: "3.0", screen: "" });
-  assert.equal(response.screen, "START");
-  assert.equal(typeof response.data.message, "string");
+  assert.equal(response.screen, "WELCOME");
+  assert.deepEqual(response.data, {});
   assert.equal(Object.prototype.hasOwnProperty.call(response, "version"), false);
-  assert.equal(entryScreens.includes(response.screen), true);
+  assert.equal(entries(shopping).includes(response.screen), true);
 });
 
 test("missing Flow session INIT returns signup with the required error field", async () => {
-  const response = await handleFlowDataExchange({ action: "INIT", flow_token: "shop-missing-session" });
-  assert.equal(response.screen, "START");
-  assert.match(response.data.message, /expired/);
+  const response = await handleFlowDataExchange({ action: "INIT", flow_token: "shop-s-missing-session" });
+  assert.equal(response.screen, "SIGNUP");
+  assert.match(response.data.error_message, /expired/);
 });
 
 test("Meta client error notifications are acknowledged", async () => {
@@ -292,7 +272,8 @@ test("invalid category and empty product types return an error screen", async ()
 
 test("invalid flow token and invalid subcategory are rejected", async () => {
   const token = await handleFlowDataExchange({ action: "INIT", flow_token: "" }, catalog());
-  assert.equal(token.screen, "START");
+  assert.equal(token.screen, "SIGNUP");
+  assert.match(token.data.error_message, /expired/);
   const bad = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",

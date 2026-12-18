@@ -126,7 +126,7 @@ test("incoming shop command opens the shop flow", async () => {
   await processWhatsAppWebhook(textPayload("m1", "/shop"), gateway);
   assert.equal(gateway.sent.length, 1);
   assert.equal(gateway.sent[0].message.kind, "flow");
-  assert.equal(gateway.sent[0].message.flowId, "1542270517949931");
+  assert.equal(gateway.sent[0].message.flowId, "29745510725068218");
   assert.equal(gateway.sent[0].message.cta, "Start Shopping");
   assert.equal(gateway.sent[0].message.action, "data_exchange");
 });
@@ -142,6 +142,7 @@ test("Start Shopping opens signup when the WhatsApp identity is new", async () =
     }] } }] }],
   }, gateway);
   assert.equal(gateway.sent[0].message.kind, "flow");
+  assert.equal(gateway.sent[0].message.flowId, "1542270517949931");
   assert.equal(gateway.sent[0].message.action, "data_exchange");
   assert.equal(gateway.sent[0].message.cta, "Create Account");
 });
@@ -158,11 +159,11 @@ test("Start Shopping opens the shop flow", async () => {
   }, gateway);
   assert.equal(gateway.sent.length, 1);
   assert.equal(gateway.sent[0].message.kind, "flow");
-  assert.equal(gateway.sent[0].message.flowId, "1542270517949931");
+  assert.equal(gateway.sent[0].message.flowId, "29745510725068218");
   assert.equal(gateway.sent[0].message.cta, "Start Shopping");
   assert.equal(gateway.sent[0].message.action, "data_exchange");
   assert.equal(gateway.sent[0].message.screen, undefined);
-  assert.match(gateway.sent[0].message.token, /^shop-/);
+  assert.match(gateway.sent[0].message.token, /^shop-w-/);
 });
 
 test("shop flow is sent as a WhatsApp interactive flow message", async () => {
