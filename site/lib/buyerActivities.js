@@ -10,9 +10,9 @@
  * @module lib/buyerActivities
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDisplayDate } from "./formatDisplayDate";
-import { formatNaira } from "../app/orders/orderDemoData";
+import { formatNaira } from "./vendorCart";
 import {
   describeDeliveryWindow,
   describeEscrow,
@@ -21,6 +21,18 @@ import {
   returnThemeFor,
 } from "./orderDetailUi";
 import { API_BACKEND, buyerAuthHeaders } from "../reusables/shopBackendAuth";
+import { useActivityLiveTick } from "./useActivityLiveTick";
+
+/** Bumps when the customer signs in, so a WhatsApp order link can reload after the auth modal. */
+function useCustomerSessionTick() {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setTick((value) => value + 1);
+    window.addEventListener("customer-session", bump);
+    return () => window.removeEventListener("customer-session", bump);
+  }, []);
+  return tick;
+}
 
 // ============================================================================
 // CONSTANTS
@@ -620,6 +632,8 @@ export async function submitProductReview(item, { rating, reviewTag, comment }) 
 export function useBuyerOrders() {
   const [loading, setLoading] = useState(true);
   const [all, setAll] = useState([]);
+  const sessionTick = useCustomerSessionTick();
+  const liveTick = useActivityLiveTick("order");
 
   useEffect(() => {
     let cancelled = false;
@@ -643,7 +657,7 @@ export function useBuyerOrders() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [sessionTick, liveTick]);
 
   return useMemo(() => ({ loading, orders: all }), [all, loading]);
 }
@@ -655,6 +669,7 @@ export function useBuyerOrders() {
 export function useBuyerReturns() {
   const [loading, setLoading] = useState(true);
   const [returns, setReturns] = useState([]);
+  const liveTick = useActivityLiveTick("return");
 
   useEffect(() => {
     let cancelled = false;
@@ -678,7 +693,7 @@ export function useBuyerReturns() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [liveTick]);
 
   return { loading, returns };
 }
@@ -691,6 +706,7 @@ export function useBuyerDisputes() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [disputes, setDisputes] = useState([]);
+  const liveTick = useActivityLiveTick("dispute");
 
   useEffect(() => {
     let cancelled = false;
@@ -724,7 +740,7 @@ export function useBuyerDisputes() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [liveTick]);
 
   return { loading, error, disputes };
 }
@@ -787,16 +803,25 @@ export function useBuyerPendingReviews() {
 function useBuyerDetail(path, id, key, mapper) {
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState(null);
+  const sessionTick = useCustomerSessionTick();
+  const liveKind = path.endsWith("/returns") ? "return" : path.endsWith("/disputes") ? "dispute" : "order";
+  const liveTick = useActivityLiveTick(liveKind);
+  const loadedKey = useRef("");
 
   useEffect(() => {
     if (!id) {
       setDetail(null);
       setLoading(false);
+      loadedKey.current = "";
       return undefined;
     }
     let cancelled = false;
-    setLoading(true);
-    setDetail(null);
+    const requestKey = `${path}:${id}`;
+    const silent = loadedKey.current === requestKey;
+    if (!silent) {
+      setLoading(true);
+      setDetail(null);
+    }
     (async () => {
       try {
         const res = await fetch(`${API_BACKEND}${path}/${encodeURIComponent(id)}`, {
@@ -806,7 +831,9 @@ function useBuyerDetail(path, id, key, mapper) {
         });
         const data = await res.json().catch(() => ({}));
         if (cancelled) return;
-        setDetail(res.ok && data[key] ? mapper(data[key]) : null);
+        const next = res.ok && data[key] ? mapper(data[key]) : null;
+        if (next) loadedKey.current = requestKey;
+        setDetail(next);
       } catch {
         if (!cancelled) setDetail(null);
       } finally {
@@ -818,7 +845,7 @@ function useBuyerDetail(path, id, key, mapper) {
     };
     // `mapper` is a module-level function, so it never changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, id, key]);
+  }, [path, id, key, sessionTick, liveTick]);
 
   return { loading, detail };
 }

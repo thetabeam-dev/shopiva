@@ -1472,6 +1472,9 @@
   margin: 12px 0 0;
 }
 .act-page .act-od-abtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 1;
   height: 44px;
   min-height: 44px;
@@ -1482,6 +1485,8 @@
   color: #111;
   font-size: 0.875rem;
   font-weight: 600;
+  line-height: 1;
+  text-align: center;
   cursor: pointer;
 }
 .act-page .act-od-abtn--cancel {

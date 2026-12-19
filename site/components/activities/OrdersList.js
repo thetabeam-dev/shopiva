@@ -9,7 +9,8 @@
  * @module components/activities/OrdersList
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { API_BACKEND } from "../../reusables/shopBackendAuth";
 import { useBuyerOrders } from "../../lib/buyerActivities";
 import { STATUS_THEME } from "../../lib/orderDetailUi";
 import { DETAIL_KINDS, useActivityDetail } from "./ActivityDetailContext";
@@ -53,6 +54,28 @@ export default function OrdersList() {
 
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
+
+  // WhatsApp "View Full Order" lands here with a signed token. The shell then
+  // shows the same detail as a tap on the order: a side column on a laptop,
+  // and a sheet over the list on a phone.
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("t")?.trim() || "";
+    if (!token) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BACKEND}/l/order/${encodeURIComponent(token)}/resolve`);
+        const data = await res.json().catch(() => ({}));
+        if (cancelled || !res.ok || data?.ok !== true || !data.orderId) return;
+        openDetail(DETAIL_KINDS.order, data.orderId);
+      } catch {
+        // The orders list stays usable when the link is missing or expired.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [openDetail]);
 
   const countBy = (status) => source.filter((o) => o.status === status).length;
 

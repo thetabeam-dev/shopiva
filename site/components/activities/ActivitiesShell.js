@@ -11,7 +11,7 @@
  * @module components/activities/ActivitiesShell
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -120,10 +120,15 @@ function ActivitiesFrame({ children }) {
   const pathname = usePathname();
   const { selected, closeDetail } = useActivityDetail();
   const [navOpen, setNavOpen] = useState(false);
+  const previousPath = useRef(pathname);
 
-  // Leaving an activity closes its open detail and the navigation drawer
+  // Leaving an activity closes its open detail and the navigation drawer.
+  // The first render keeps a detail opened from the WhatsApp order link.
   useEffect(() => {
-    closeDetail();
+    if (previousPath.current !== pathname) {
+      closeDetail();
+      previousPath.current = pathname;
+    }
     setNavOpen(false);
   }, [pathname, closeDetail]);
 

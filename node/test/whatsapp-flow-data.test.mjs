@@ -7,7 +7,7 @@ import { flowProductImageBase64, imageMime, listingLocation, shopLocationLabel }
 import { decryptFlowRequest, encryptFlowResponse } from "../dist/whatsapp/flows.js";
 import { handleFlowDataExchange } from "../dist/whatsapp/flowEndpoint.js";
 import { rememberFlowSession } from "../dist/whatsapp/flowSession.js";
-import { createOrderLinkToken, detectStorePlatform, readOrderLinkToken } from "../dist/whatsapp/orderLink.js";
+import { createOrderLinkToken, detectStorePlatform, orderSmartLink, readOrderLinkToken } from "../dist/whatsapp/orderLink.js";
 import { checkoutUrlWithBuyer, createCheckoutPrefillToken, readCheckoutPrefillToken } from "../dist/whatsapp/checkoutPrefill.js";
 
 const footwear = {
@@ -779,6 +779,7 @@ test("order smart-link tokens are signed, short-lived, and platform-aware", () =
   assert.equal(detectStorePlatform("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"), "ios");
   assert.equal(detectStorePlatform("Mozilla/5.0 (Linux; Android 14)"), "android");
   assert.equal(detectStorePlatform("Mozilla/5.0 (Macintosh; Intel Mac OS X)"), "other");
+  assert.match(orderSmartLink("7"), /^https:\/\/www\.deedyte\.com\/activities\/orders\?t=/);
 });
 
 test("WhatsApp checkout prefill tokens carry buyer details", () => {

@@ -18,7 +18,7 @@ import {
   IoLocation,
   IoStorefrontOutline,
 } from "react-icons/io5";
-import { formatNaira } from "../../app/orders/orderDemoData";
+import { formatNaira } from "../../lib/vendorCart";
 import { initialsOf } from "../../lib/orderDetailUi";
 import Image from "next/image";
 

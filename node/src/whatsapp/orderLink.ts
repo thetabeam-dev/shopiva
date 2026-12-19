@@ -83,10 +83,14 @@ export function readOrderLinkToken(token: string, now = Date.now()): string | nu
   }
 }
 
+export function orderActivitiesUrl(token: string): string {
+  return `${siteOrigin()}/activities/orders?t=${encodeURIComponent(token)}`;
+}
+
 export function orderSmartLink(orderId: string): string {
   const token = createOrderLinkToken(orderId);
-  if (!token) return `${siteOrigin()}/download`;
-  return `${publicApiOrigin()}/l/order/${encodeURIComponent(token)}`;
+  if (!token) return `${siteOrigin()}/activities/orders`;
+  return orderActivitiesUrl(token);
 }
 
 export function detectStorePlatform(userAgent: string): "ios" | "android" | "other" {
@@ -155,8 +159,7 @@ export function WhatsAppOrderLinkController(req: Request, res: Response): void {
     res.status(404).type("html").send("<!doctype html><title>Link expired</title><p>This order link is invalid or has expired. Open the order again from WhatsApp.</p>");
     return;
   }
-  const platform = detectStorePlatform(String(req.headers["user-agent"] ?? ""));
-  res.status(200).type("html").send(smartLinkPage(token, platform));
+  res.redirect(302, orderActivitiesUrl(token));
 }
 
 export function WhatsAppOrderLinkResolveController(req: Request, res: Response): void {

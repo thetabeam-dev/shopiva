@@ -23,7 +23,7 @@ import {
 import { formatDisplayDate } from "../../lib/formatDisplayDate";
 import { useBuyerDisputeDetail } from "../../lib/buyerActivities";
 import { SUPPORT_PHONE, disputeThemeFor } from "../../lib/orderDetailUi";
-import { formatNaira } from "../../app/orders/orderDemoData";
+import { formatNaira } from "../../lib/vendorCart";
 import { StatusPill } from "./DetailParts";
 import DetailSheet from "./DetailSheet";
 import Image from "next/image";

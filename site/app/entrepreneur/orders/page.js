@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useDispatch, useSelector } from "react-redux"
 import { getOrdersByShop, getShopsByOwner } from "../../../lib/productApi"
+import { useActivityLiveTick } from "../../../lib/useActivityLiveTick"
 import { set_entrepreneur_shop_details } from "../../../redux/entrepreneur/entrepreneur_shop"
 import "./styles/xxl.css"
 import "./styles/s.css"
@@ -62,6 +63,7 @@ export default function ManageOrders() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const liveTick = useActivityLiveTick("order")
   useEffect(() => {
     if (entrepreneurId == null) {
       setLoading(false)
@@ -70,7 +72,7 @@ export default function ManageOrders() {
     }
     let cancelled = false
     ;(async () => {
-      setLoading(true)
+      if (liveTick === 0) setLoading(true)
       setError("")
       try {
         const shopsRes = await getShopsByOwner(entrepreneurId)
@@ -113,7 +115,7 @@ export default function ManageOrders() {
     return () => {
       cancelled = true
     }
-  }, [entrepreneurId, shopFromStore?.id, shopFromStore?.shop_id])
+  }, [entrepreneurId, shopFromStore?.id, shopFromStore?.shop_id, liveTick])
 
   const selectedShopId = useMemo(() => {
     if (!shops.length) return ""

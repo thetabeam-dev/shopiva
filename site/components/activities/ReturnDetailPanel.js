@@ -14,7 +14,7 @@ import { useState } from "react";
 import { IoCalendarOutline, IoCubeOutline, IoPricetagOutline } from "react-icons/io5";
 import { useBuyerReturnDetail } from "../../lib/buyerActivities";
 import { describeReturnProgress, returnTurnHint } from "../../lib/orderDetailUi";
-import { formatNaira } from "../../app/orders/orderDemoData";
+import { formatNaira } from "../../lib/vendorCart";
 import {
   CancelledBanner,
   DetailHero,

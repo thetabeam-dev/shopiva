@@ -5,6 +5,7 @@ import Link from "next/link";
 import backSvg from "@/svgs/backward-arrow-svgrepo-com.svg";
 import { formatDisplayDate } from "@/lib/formatDisplayDate";
 import { API_BACKEND, buyerAuthHeaders } from "@/reusables/shopBackendAuth";
+import { useActivityLiveTick } from "@/lib/useActivityLiveTick";
 import "./styles/s.css";
 import "./styles/xxl.css";
 import Image from "next/image";
@@ -76,6 +77,7 @@ function shortReason(value) {
 export default function BuyerDisputesPage() {
   const [disputes, setDisputes] = useState([]);
   const [loadError, setLoadError] = useState("");
+  const liveTick = useActivityLiveTick("dispute");
 
   useEffect(() => {
     let cancelled = false;
@@ -115,7 +117,7 @@ export default function BuyerDisputesPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [liveTick]);
 
   const openDisputes = useMemo(() => {
     const openList = [];

@@ -271,6 +271,7 @@ function CustomerRestrictedLayout({ children }) {
           onAuthenticated={() => {
             setAuthModalOpen(false);
             recheck();
+            window.dispatchEvent(new Event("customer-session"));
           }}
           onClose={() => setAuthModalOpen(false)}
         />

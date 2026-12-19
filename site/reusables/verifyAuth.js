@@ -92,7 +92,10 @@ export function authRoleForPath(pathname) {
 function loginPathFor(role, pathname) {
   // Login is general (not role based); `role` only decides which session was checked
   const params = new URLSearchParams();
-  const next = String(pathname || "").split("?")[0];
+  let next = String(pathname || "").split("?")[0];
+  if (typeof window !== "undefined" && window.location.search.startsWith("?")) {
+    next += window.location.search;
+  }
   if (next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/auth")) {
     params.set("next", next);
   }

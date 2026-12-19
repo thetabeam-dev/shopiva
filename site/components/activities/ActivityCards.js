@@ -11,7 +11,7 @@
 import { formatDisplayDate } from "../../lib/formatDisplayDate";
 import { describeOrderDate, orderStatusLabel } from "../../lib/buyerActivities";
 import { disputeThemeFor } from "../../lib/orderDetailUi";
-import { formatNaira } from "../../app/orders/orderDemoData";
+import { formatNaira } from "../../lib/vendorCart";
 import Image from "next/image";
 
 // ============================================================================

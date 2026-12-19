@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useDispatch, useSelector } from "react-redux"
 import { getOrdersByShop, getShopsByOwner, patchShopOrderStatus } from "../../../../lib/productApi"
+import { useActivityLiveTick } from "../../../../lib/useActivityLiveTick"
 import { set_entrepreneur_shop_details } from "../../../../redux/entrepreneur/entrepreneur_shop"
 import "./styles/s.css"
 import "./styles/xxl.css"
@@ -456,6 +457,9 @@ export default function VendorOrderDetailPage() {
     }
   }, [order?.status, order?.order_id])
 
+  const liveTick = useActivityLiveTick("order")
+  const loadedOrderId = useRef("")
+
   useEffect(() => {
     if (entrepreneurId == null) {
       setLoading(false)
@@ -463,10 +467,13 @@ export default function VendorOrderDetailPage() {
       return
     }
     let cancelled = false
+    const silent = loadedOrderId.current === orderIdParam
     ;(async () => {
-      setLoading(true)
-      setOrder(null)
-      setError("")
+      if (!silent) {
+        setLoading(true)
+        setOrder(null)
+        setError("")
+      }
       try {
         const shopsRes = await getShopsByOwner(entrepreneurId)
         if (cancelled) return
@@ -497,6 +504,8 @@ export default function VendorOrderDetailPage() {
           return
         }
         setOrder(found)
+        loadedOrderId.current = orderIdParam
+        if (silent) return
 
         const ws = loadWorkspace(String(shopId), found.order_id)
         const floor = minVendorProgressStepForStatus(found?.status)
@@ -527,7 +536,7 @@ export default function VendorOrderDetailPage() {
     return () => {
       cancelled = true
     }
-  }, [entrepreneurId, shopFromStore?.id, shopFromStore?.shop_id, orderIdParam])
+  }, [entrepreneurId, shopFromStore?.id, shopFromStore?.shop_id, orderIdParam, liveTick])
 
   useEffect(() => {
     if (!order?.order_id || !selectedShopId) return

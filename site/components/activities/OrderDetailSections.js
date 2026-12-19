@@ -24,7 +24,7 @@ import {
   buyerTurnHint,
   describeOrderProgress,
 } from "../../lib/orderDetailUi";
-import { formatNaira } from "../../app/orders/orderDemoData";
+import { formatNaira } from "../../lib/vendorCart";
 import { DETAIL_KINDS, useActivityDetail } from "./ActivityDetailContext";
 import {
   CancelledBanner,
