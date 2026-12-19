@@ -1,10 +1,9 @@
 import { db } from "../config/database.js";
-import { authenticatedWhatsAppUrlForUser } from "../services/whatsappMagicLink.js";
 import { formatPhoneNumber } from "../utils/phone.js";
 import { isPickupShippingAddress } from "../utils/shippingAddress.js";
 import { sendWhatsAppMessage, type OutboundMessage } from "./client.js";
 import { missingMessagingSettings } from "./config.js";
-import { orderAppLink, orderSmartLink } from "./orderLink.js";
+import { orderWhatsAppViewUrl, siteOrigin } from "./orderLink.js";
 
 export type PaidOrderNoticeDetails = {
   orderId: number;
@@ -13,7 +12,7 @@ export type PaidOrderNoticeDetails = {
   shopName: string;
   shopLocation: string;
   shopPhone: string;
-  deliveryMethod: "Pickup" | "Shipping";
+  deliveryMethod: "Pickup from vendor location" | "Shipping";
   shippingAddress: string;
   amountPaid: number;
   currency: string;
@@ -27,9 +26,34 @@ function clean(value: unknown): string {
   return String(value ?? "").replace(/\s+/g, " ").trim();
 }
 
-function displayName(fname: unknown, lname: unknown, fallback: string): string {
-  const name = [clean(fname), clean(lname)].filter(Boolean).join(" ");
+function looksHiddenIdentity(value: string): boolean {
+  const text = value.trim().toLowerCase();
+  if (!text) return true;
+  if (text.includes("@")) return true;
+  if (text.startsWith("phone.")) return true;
+  return false;
+}
+
+export function publicNoticeName(
+  profileName: unknown,
+  fname: unknown,
+  lname: unknown,
+  fallback: string,
+): string {
+  const profile = clean(profileName);
+  if (profile && !looksHiddenIdentity(profile)) return profile;
+  const name = [clean(fname), clean(lname)]
+    .filter((part) => part && !looksHiddenIdentity(part))
+    .join(" ");
   return name || fallback;
+}
+
+export function paidOrderDeliveryMethod(pickup: boolean): "Pickup from vendor location" | "Shipping" {
+  return pickup ? "Pickup from vendor location" : "Shipping";
+}
+
+export function vendorOrderViewUrl(orderId: number | string): string {
+  return `${siteOrigin()}/entrepreneur/orders/${encodeURIComponent(String(orderId))}`;
 }
 
 export function displayWhatsAppNumber(value: unknown): string {
@@ -130,12 +154,12 @@ export function formatPaidAmount(amount: number, currency = "NGN"): string {
 function detailLines(details: PaidOrderNoticeDetails, role: NoticeRole): string[] {
   const lines = role === "vendor"
     ? [
-        "An order was paid for. Here are the details.",
-        `user: ${details.buyerName}`,
+        "An order was paid for and here are the details.",
+        `customer: ${details.buyerName}`,
         `phone: ${details.buyerPhone}`,
       ]
     : [
-        "You paid for an order. Here are the details.",
+        "You paid for an order and here are the details.",
         `shop name: ${details.shopName}`,
         `shop location: ${details.shopLocation}`,
         `phone: ${details.shopPhone}`,
@@ -210,9 +234,12 @@ async function loadPaidOrderNotice(orderId: number): Promise<{
     buyer_fname: string | null;
     buyer_lname: string | null;
     buyer_phone: string | null;
+    buyer_whatsapp_number: string | null;
     buyer_wa_phone: string | null;
+    buyer_profile_name: string | null;
     vendor_id: number | null;
     vendor_phone: string | null;
+    vendor_whatsapp_number: string | null;
     shop_name: string | null;
     shop_phone: string | null;
     shop_location: unknown;
@@ -231,9 +258,12 @@ async function loadPaidOrderNotice(orderId: number): Promise<{
             buyer.fname AS buyer_fname,
             buyer.lname AS buyer_lname,
             buyer.phone AS buyer_phone,
+            buyer.whatsapp_number AS buyer_whatsapp_number,
             COALESCE(identity.phone_e164, identity.phone_subscriber) AS buyer_wa_phone,
+            profile.profile_name AS buyer_profile_name,
             shop.ownerid AS vendor_id,
             vendor.phone AS vendor_phone,
+            vendor.whatsapp_number AS vendor_whatsapp_number,
             shop.name AS shop_name,
             shop.contactphone AS shop_phone,
             shop.location AS shop_location,
@@ -248,6 +278,17 @@ async function loadPaidOrderNotice(orderId: number): Promise<{
      FROM orders o
      LEFT JOIN users buyer ON buyer.id::text = o.customer_id
      LEFT JOIN whatsapp_customer_identities identity ON identity.user_id = buyer.id
+     LEFT JOIN LATERAL (
+       SELECT wp.profile_name
+       FROM whatsapp_profiles wp
+       WHERE wp.phone_e164 = COALESCE(identity.phone_e164, buyer.whatsapp_number)
+          OR (
+            identity.phone_subscriber IS NOT NULL
+            AND wp.phone_subscriber = identity.phone_subscriber
+          )
+       ORDER BY wp.updated_at DESC
+       LIMIT 1
+     ) profile ON true
      LEFT JOIN shops shop ON shop.id::text = o.shop_id
      LEFT JOIN users vendor ON vendor.id = shop.ownerid
      WHERE o.id = $1
@@ -260,8 +301,8 @@ async function loadPaidOrderNotice(orderId: number): Promise<{
   if (payment && payment !== "success" && payment !== "paid") return null;
 
   const pickup = isPaidOrderPickup(row.shipping_address, row.shipping_method);
-  const buyerPhoneSource = row.buyer_wa_phone || row.buyer_phone;
-  const shopPhoneSource = row.vendor_phone || row.shop_phone;
+  const buyerPhoneSource = row.buyer_wa_phone || row.buyer_whatsapp_number || row.buyer_phone;
+  const shopPhoneSource = row.vendor_whatsapp_number || row.vendor_phone || row.shop_phone;
   const paidAt = row.updated_at || row.created_at;
   return {
     buyerId: Number(row.customer_id),
@@ -270,12 +311,12 @@ async function loadPaidOrderNotice(orderId: number): Promise<{
     vendorSendTo: whatsappSendAddress(shopPhoneSource),
     details: {
       orderId: row.id,
-      buyerName: displayName(row.buyer_fname, row.buyer_lname, "Customer"),
+      buyerName: publicNoticeName(row.buyer_profile_name, row.buyer_fname, row.buyer_lname, "Customer"),
       buyerPhone: displayWhatsAppNumber(buyerPhoneSource),
       shopName: clean(row.shop_name) || "Shop",
       shopLocation: shopLocationLabel(row.shop_location),
       shopPhone: displayWhatsAppNumber(shopPhoneSource),
-      deliveryMethod: pickup ? "Pickup" : "Shipping",
+      deliveryMethod: paidOrderDeliveryMethod(pickup),
       shippingAddress: formatPaidOrderAddress(row.shipping_address),
       amountPaid: Number(row.total_paid || 0),
       currency: clean(row.currency) || "NGN",
@@ -304,10 +345,7 @@ async function sendRoleNotice(
   }
   if (!(await claimNotice(orderId, role))) return;
   try {
-    const url = role === "buyer"
-      ? await authenticatedWhatsAppUrlForUser(userId, viewUrl)
-      : viewUrl;
-    await sendWhatsAppMessage(to, paidOrderNoticeMessage(details, role, url));
+    await sendWhatsAppMessage(to, paidOrderNoticeMessage(details, role, viewUrl));
   } catch (error) {
     await releaseNotice(orderId, role).catch(() => undefined);
     console.error(JSON.stringify({
@@ -327,8 +365,8 @@ export async function notifyPaidOrderOnWhatsApp(orderId: unknown): Promise<void>
   try {
     const loaded = await loadPaidOrderNotice(id);
     if (!loaded) return;
-    const buyerView = orderSmartLink(String(id));
-    const vendorView = orderAppLink(String(id), "vendor");
+    const buyerView = orderWhatsAppViewUrl(String(id), "buyer");
+    const vendorView = orderWhatsAppViewUrl(String(id), "vendor");
     await sendRoleNotice(id, "buyer", loaded.buyerSendTo, loaded.buyerId, loaded.details, buyerView);
     await sendRoleNotice(id, "vendor", loaded.vendorSendTo, loaded.vendorId, loaded.details, vendorView);
   } catch (error) {

@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import { getJwtSecret } from "../middleware/auth.js";
 
 const TOKEN_TTL_MS = 30 * 60 * 1000;
+const WHATSAPP_VIEW_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const APP_STORE_URL = "https://apps.apple.com/app/id6792328397";
 const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.thetabeam.shopiva";
 const SITE_ORIGIN = "https://www.deedyte.com";
@@ -56,11 +57,11 @@ export function siteOrigin(): string {
   }
 }
 
-export function createOrderLinkToken(orderId: string, now = Date.now()): string | null {
+export function createOrderLinkToken(orderId: string, now = Date.now(), ttlMs = TOKEN_TTL_MS): string | null {
   if (!/^\d+$/.test(orderId) || orderId === "0") return null;
   const secret = linkSecret();
   if (!secret) return null;
-  const payload = encode(JSON.stringify({ o: orderId, exp: now + TOKEN_TTL_MS } satisfies OrderLinkPayload));
+  const payload = encode(JSON.stringify({ o: orderId, exp: now + ttlMs } satisfies OrderLinkPayload));
   return `${payload}.${sign(payload, secret)}`;
 }
 
@@ -91,6 +92,18 @@ export function orderSmartLink(orderId: string): string {
   const token = createOrderLinkToken(orderId);
   if (!token) return `${siteOrigin()}/activities/orders`;
   return orderActivitiesUrl(token);
+}
+
+/** WhatsApp View order link. Opening it signs the matching buyer or vendor in. */
+export function orderWhatsAppViewUrl(orderId: string, audience: "buyer" | "vendor" = "buyer"): string {
+  const token = createOrderLinkToken(orderId, Date.now(), WHATSAPP_VIEW_TTL_MS);
+  if (!token) {
+    return audience === "vendor"
+      ? `${siteOrigin()}/entrepreneur/orders/${encodeURIComponent(orderId)}`
+      : `${siteOrigin()}/activities/orders`;
+  }
+  const url = `${siteOrigin()}/auth/whatsapp/order?t=${encodeURIComponent(token)}`;
+  return audience === "vendor" ? `${url}&as=vendor` : url;
 }
 
 /** App link for a paid order. Vendors open the full order in the DeeDyte app. */

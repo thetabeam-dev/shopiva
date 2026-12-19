@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { getJwtSecret } from "../middleware/auth.js";
-import { createMagicLink, exchangeMagicLink } from "../services/whatsappMagicLink.js";
+import { createMagicLink, exchangeMagicLink, exchangeOrderViewLink } from "../services/whatsappMagicLink.js";
 
 const WINDOW_MS = 10 * 60 * 1000;
 const GENERATE_MAX = 10;
@@ -105,5 +105,33 @@ export async function ExchangeWhatsAppMagicLinkController(req: Request, res: Res
       error: error instanceof Error ? error.message : "exchange failed",
     }));
     res.status(500).json({ ok: false, error: "This sign-in link could not be used." });
+  }
+}
+
+export async function ExchangeWhatsAppOrderViewController(req: Request, res: Response): Promise<void> {
+  const ip = clientIp(req);
+  if (magicLinkRateLimited(`order-exchange:${ip}`, EXCHANGE_MAX)) {
+    res.status(429).json({ ok: false, error: "Too many sign-in attempts. Try again later." });
+    return;
+  }
+  try {
+    const exchanged = await exchangeOrderViewLink(req.body?.token, req.body?.as);
+    if (!exchanged.ok) {
+      res.status(exchanged.status).json({ ok: false, error: exchanged.error });
+      return;
+    }
+    res.status(200).json({
+      ok: true,
+      token: exchanged.token,
+      role: exchanged.role,
+      redirect: exchanged.redirect,
+      user: exchanged.user,
+    });
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.order_view_exchange_failed",
+      error: error instanceof Error ? error.message : "exchange failed",
+    }));
+    res.status(500).json({ ok: false, error: "This order link could not be used." });
   }
 }

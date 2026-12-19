@@ -81,7 +81,9 @@ async function notifyVendorOfBuyerPayment(
 
     const buyerTitle = "Payment Successful";
     const buyerMessage = `Your payment of ₦${orderTotal} for order(s) ${orders.map((o) => `#${o.id}`).join(", ")} was successful. The seller can now start processing your order.`;
-    void notifyPaidOrderOnWhatsApp(orderId);
+    for (const paid of orders) {
+      void notifyPaidOrderOnWhatsApp(paid.id);
+    }
 
     const buyerUserId = Number(customerId);
     if (Number.isFinite(buyerUserId) && buyerUserId > 0) {

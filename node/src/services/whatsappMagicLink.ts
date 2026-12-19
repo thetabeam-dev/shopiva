@@ -6,6 +6,7 @@ import { formatPhoneNumber } from "../utils/phone.js";
 import { siteOrigin } from "../whatsapp/orderLink.js";
 
 export const MAGIC_LINK_TTL_MS = 2 * 60 * 1000;
+export const WHATSAPP_MESSAGE_LINK_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const WHATSAPP_LOGIN_PURPOSE = "whatsapp_login";
 
 export type MagicLinkRole = "customer" | "entrepreneur";
@@ -105,13 +106,19 @@ export function safeMagicRedirect(raw: unknown, role: MagicLinkRole): string | n
 
   const vendorPath = pathAllowed(pathname, VENDOR_PREFIXES);
   const buyerPath = pathAllowed(pathname, BUYER_PREFIXES);
-  if (role === "entrepreneur") {
-    if (!vendorPath && pathname !== "/wallet") return null;
-  } else if (!buyerPath) {
-    return null;
-  }
+  // The same account can buy and sell. WhatsApp links may open either shell.
+  if (!vendorPath && !buyerPath && pathname !== "/wallet") return null;
+  if (role !== "entrepreneur" && role !== "customer") return null;
 
   return `${pathname}${search}`;
+}
+
+/** Cookie/session shell for the page the WhatsApp link opens. */
+export function magicLandingRole(redirect: string, fallback: MagicLinkRole): MagicLinkRole {
+  const pathname = String(redirect || "").split("?")[0] || "/";
+  if (pathname === "/entrepreneur" || pathname.startsWith("/entrepreneur/")) return "entrepreneur";
+  if (pathname.startsWith("/")) return "customer";
+  return fallback;
 }
 
 function normalizeRole(role: string | null | undefined): MagicLinkRole | null {
@@ -217,9 +224,8 @@ export const databaseMagicLinkStore: MagicLinkStore = {
     const pool = await db();
     const { rows } = await pool.query<{ user_id: number; redirect_url: string }>(
       `UPDATE whatsapp_login_jti
-          SET used_at = $2
+          SET used_at = COALESCE(used_at, $2)
         WHERE jti = $1
-          AND used_at IS NULL
           AND expires_at > $2
         RETURNING user_id, redirect_url`,
       [jti, now.toISOString()],
@@ -278,7 +284,7 @@ export function readWhatsAppLoginJwt(token: string): WhatsAppLoginClaims | null 
 }
 
 export async function createMagicLink(
-  input: { waId?: string; userId?: number; redirectUrl: string },
+  input: { waId?: string; userId?: number; redirectUrl: string; ttlMs?: number },
   store: MagicLinkStore = databaseMagicLinkStore,
   now = Date.now(),
 ): Promise<{ ok: true; url: string; expiresAt: string; role: MagicLinkRole } | { ok: false; status: number; error: string }> {
@@ -290,7 +296,9 @@ export async function createMagicLink(
   const redirect = safeMagicRedirect(input.redirectUrl, user.role);
   if (!redirect) return { ok: false, status: 400, error: "That redirect destination is not allowed." };
 
-  const ttlMs = magicLinkTtlMs();
+  const ttlMs = Number.isFinite(input.ttlMs) && Number(input.ttlMs) > 0
+    ? Number(input.ttlMs)
+    : magicLinkTtlMs();
   const jti = randomBytes(16).toString("hex");
   const expiresAt = new Date(now + ttlMs);
   const token = signWhatsAppLoginJwt(user.id, redirect, jti, ttlMs);
@@ -335,6 +343,13 @@ export async function exchangeMagicLink(
   const redirect = safeMagicRedirect(claims.redirect || consumed.redirectUrl, user.role);
   if (!redirect) return { ok: false, status: 400, error: "That redirect destination is not allowed." };
 
+  return issueMagicSession(user, redirect);
+}
+
+function issueMagicSession(
+  user: MagicLinkUser,
+  redirect: string,
+): { ok: true; token: string; role: MagicLinkRole; redirect: string; user: { id: number; email: string; role: MagicLinkRole } } | { ok: false; status: number; error: string } {
   const secret = getJwtSecret();
   if (!secret) return { ok: false, status: 500, error: "Server configuration error." };
 
@@ -346,16 +361,59 @@ export async function exchangeMagicLink(
   return {
     ok: true,
     token: session,
-    role: user.role,
+    role: magicLandingRole(redirect, user.role),
     redirect,
     user: { id: user.id, email: user.email, role: user.role },
   };
 }
 
+/** Sign the buyer or vendor in when they open a WhatsApp order link. */
+export async function exchangeOrderViewLink(
+  rawToken: unknown,
+  audience: unknown,
+): Promise<
+  | { ok: true; token: string; role: MagicLinkRole; redirect: string; user: { id: number; email: string; role: MagicLinkRole } }
+  | { ok: false; status: number; error: string }
+> {
+  const { readOrderLinkToken } = await import("../whatsapp/orderLink.js");
+  const token = typeof rawToken === "string" ? rawToken.trim() : "";
+  const orderId = readOrderLinkToken(token);
+  if (!orderId) return { ok: false, status: 401, error: "This order link is invalid or has expired." };
+
+  const asVendor = String(audience ?? "").trim().toLowerCase() === "vendor";
+  const pool = await db();
+  const { rows } = await pool.query<{ customer_id: string | null; ownerid: number | null }>(
+    `SELECT o.customer_id::text AS customer_id, shop.ownerid
+     FROM orders o
+     LEFT JOIN shops shop ON shop.id::text = o.shop_id
+     WHERE o.id = $1
+     LIMIT 1`,
+    [orderId],
+  );
+  const userId = asVendor ? Number(rows[0]?.ownerid) : Number(rows[0]?.customer_id);
+  if (!Number.isInteger(userId) || userId <= 0) {
+    return { ok: false, status: 404, error: "This order link is invalid or has expired." };
+  }
+
+  const user = await databaseMagicLinkStore.findUserById(userId);
+  if (!user) return { ok: false, status: 401, error: "This sign-in link is invalid, expired, or already used." };
+
+  const redirect = asVendor
+    ? `/entrepreneur/orders/${orderId}`
+    : `/activities/orders?t=${encodeURIComponent(token)}`;
+  const safe = safeMagicRedirect(redirect, user.role);
+  if (!safe) return { ok: false, status: 400, error: "That redirect destination is not allowed." };
+  return issueMagicSession(user, safe);
+}
+
 /** Replace a DeeDyte website URL with a single-use WhatsApp login JWT URL when the user is known. */
 export async function authenticatedWhatsAppUrl(waId: string, destination: string): Promise<string> {
   try {
-    const created = await createMagicLink({ waId, redirectUrl: destination });
+    const created = await createMagicLink({
+      waId,
+      redirectUrl: destination,
+      ttlMs: WHATSAPP_MESSAGE_LINK_TTL_MS,
+    });
     return created.ok ? created.url : destination;
   } catch (error) {
     console.error(JSON.stringify({
@@ -368,7 +426,11 @@ export async function authenticatedWhatsAppUrl(waId: string, destination: string
 
 export async function authenticatedWhatsAppUrlForUser(userId: number, destination: string): Promise<string> {
   try {
-    const created = await createMagicLink({ userId, redirectUrl: destination });
+    const created = await createMagicLink({
+      userId,
+      redirectUrl: destination,
+      ttlMs: WHATSAPP_MESSAGE_LINK_TTL_MS,
+    });
     return created.ok ? created.url : destination;
   } catch (error) {
     console.error(JSON.stringify({

@@ -29,20 +29,26 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const role = data.role === "entrepreneur" ? "entrepreneur" : "customer";
-  const cookieName = role === "entrepreneur" ? "entrepreneur_secret" : "customer_secret";
   const redirect = typeof data.redirect === "string" && data.redirect.startsWith("/") ? data.redirect : "/";
+  const role = redirect.startsWith("/entrepreneur")
+    ? "entrepreneur"
+    : data.role === "entrepreneur"
+      ? "entrepreneur"
+      : "customer";
   const response = NextResponse.json({
     ok: true,
     role,
     redirect,
   });
-  response.cookies.set(cookieName, data.token, {
+  const cookie = {
     expires: new Date(Date.now() + COOKIE_EXPIRATION_MS),
     path: "/",
-    sameSite: "lax",
+    sameSite: "lax" as const,
     httpOnly: false,
     secure: process.env.NODE_ENV === "production",
-  });
+  };
+  // The same account can buy and sell, so WhatsApp sign-in opens either shell.
+  response.cookies.set("customer_secret", data.token, cookie);
+  response.cookies.set("entrepreneur_secret", data.token, cookie);
   return response;
 }

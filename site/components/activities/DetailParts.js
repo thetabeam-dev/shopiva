@@ -193,9 +193,10 @@ export function SummaryActions({ actions, notice = "" }) {
         ))}
       </div>
       {notice ? (
-        <p className="act-od-notice" role="status">
-          {notice}
-        </p>
+        <div className="act-od-notice" role="status">
+          <IoInformationCircleOutline size={18} aria-hidden="true" />
+          <p>{notice}</p>
+        </div>
       ) : null}
     </>
   );

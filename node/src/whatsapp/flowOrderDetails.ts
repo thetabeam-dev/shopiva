@@ -1,7 +1,6 @@
 import { db } from "../config/database.js";
 import { isPickupShippingAddress } from "../utils/shippingAddress.js";
-import { orderSmartLink } from "./orderLink.js";
-import { authenticatedWhatsAppUrlForUser } from "../services/whatsappMagicLink.js";
+import { orderWhatsAppViewUrl } from "./orderLink.js";
 
 const FALLBACK_IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
 const LIST_IMAGE_BYTES = 100_000;
@@ -355,6 +354,6 @@ export async function orderDetailsForCustomer(customerId: string, orderId: strin
     shop_name: shopName,
     shop_location: shopLocation || "Not available",
     show_shop_location: Boolean(shopLocation),
-    full_order_url: await authenticatedWhatsAppUrlForUser(Number(customerId), orderSmartLink(String(order.id))),
+    full_order_url: orderWhatsAppViewUrl(String(order.id), "buyer"),
   };
 }
