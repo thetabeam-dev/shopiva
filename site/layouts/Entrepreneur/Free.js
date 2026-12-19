@@ -256,6 +256,17 @@ export default function EntrepreneurFreeLayout({ children }) {
     ].some(
       (path) => normalizedPath === path || normalizedPath.startsWith(`${path}/`),
     );
+  const isLegalPage = [
+    "/privacy-policy",
+    "/terms-of-use",
+    "/legal",
+    "/contact",
+    "/how-it-works",
+    "/download",
+    "/partner",
+  ].some(
+    (path) => normalizedPath === path || normalizedPath.startsWith(`${path}/`),
+  );
 
   /**
    * Renders the desktop navigation menu
@@ -308,7 +319,7 @@ export default function EntrepreneurFreeLayout({ children }) {
    * Renders the mobile menu button
    */
   const renderMobileMenuButton = () => (
-    <section style={{ marginRight: "10px" }} onClick={handleMenu}>
+    <section className="header-menu-toggle" style={{ marginRight: "10px" }} onClick={handleMenu}>
       <Image
         src={menuActive ? close_img : menu_img}
         style={{ height: "35px", width: "35px", borderRadius: "7px" }}
@@ -492,8 +503,8 @@ export default function EntrepreneurFreeLayout({ children }) {
           </ul>
         </section>
 
-        {/* Mobile Menu Button */}
-        {screenWidth < MOBILE_MENU_BREAKPOINT && renderMobileMenuButton()}
+        {/* Mobile Menu Button — legal pages keep the logo-only header */}
+        {!isLegalPage && screenWidth < MOBILE_MENU_BREAKPOINT && renderMobileMenuButton()}
       </div>
 
       {!isPublicInfoPage ? (
@@ -506,7 +517,7 @@ export default function EntrepreneurFreeLayout({ children }) {
       {/* Dropdown Menus */}
       {solutionMenu && <Solution />}
       {resourcesMenu && <Resources />}
-      {menuActive && (
+      {menuActive && !isLegalPage && (
         <MenuComp
           logged_in={loggedIn}
           onClose={() => setMenuActive(false)}

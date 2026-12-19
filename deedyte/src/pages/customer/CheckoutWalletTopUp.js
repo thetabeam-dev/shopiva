@@ -15,11 +15,11 @@ import { set_orderInfo } from '../../../redux/order';
 
 const TEAL = '#00926e';
 
-/** Round up to the next ₦10 so the transfer is never below the amount still owed. */
-function roundUpToTen(amount) {
+/** Nigerian banks reject transfers below ₦100, so a smaller shortfall is raised to ₦100. */
+function minimumBankTransfer(amount) {
   const value = Number(amount);
   if (!Number.isFinite(value) || value <= 0) return 0;
-  return Math.ceil(value / 10) * 10;
+  return value < 100 ? 100 : value;
 }
 
 export default function CheckoutWalletTopUpScreen() {
@@ -174,7 +174,7 @@ export default function CheckoutWalletTopUpScreen() {
         setCompleting(false);
         Alert.alert(
           'Transfer not received yet',
-          `Your wallet balance is ${formatNaira(next)}. Transfer ${formatNaira(roundUpToTen(Math.max(0, orderTotal - next)))} and this screen will place the order as soon as it arrives.`,
+          `Your wallet balance is ${formatNaira(next)}. Transfer ${formatNaira(minimumBankTransfer(Math.max(0, orderTotal - next)))} and this screen will place the order as soon as it arrives.`,
         );
       }
     } catch (err) {
@@ -185,7 +185,7 @@ export default function CheckoutWalletTopUpScreen() {
   };
 
   const shortfall = Math.max(0, orderTotal - balance);
-  const transferAmount = roundUpToTen(shortfall);
+  const transferAmount = minimumBankTransfer(shortfall);
   const bank = String(wallet?.bank_name ?? '').trim() || 'Not available yet';
   const accountName = String(wallet?.account_name ?? '').trim() || 'Not available yet';
   const accountNumber = String(wallet?.account_number ?? '').trim() || 'Not available yet';
@@ -209,7 +209,11 @@ export default function CheckoutWalletTopUpScreen() {
       <View style={styles.amountCard}>
         <Text style={styles.amountLabel}>Amount to transfer</Text>
         <Text style={styles.amountValue}>{formatNaira(transferAmount)}</Text>
-        <Text style={styles.amountHint}>Rounded up to the next ₦10 so the transfer covers the order.</Text>
+        <Text style={styles.amountHint}>
+          {shortfall > 0 && shortfall < 100
+            ? 'Banks require a minimum transfer of ₦100. The extra stays in your wallet.'
+            : 'This covers the amount still needed for the order.'}
+        </Text>
       </View>
 
       <View style={styles.summary}>

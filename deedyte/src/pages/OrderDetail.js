@@ -1692,7 +1692,7 @@ export default function OrderDetailScreen() {
             payOrderId: orderId,
             orderTotal: total,
             walletBalance: balance,
-            transferAmount: Math.ceil(shortfall / 10) * 10,
+            transferAmount: shortfall > 0 && shortfall < 100 ? 100 : shortfall,
           });
           return;
         }

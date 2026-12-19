@@ -92,13 +92,30 @@ function NavigationTree() {
     if (auth.status === 'signedOut') {
       const route = navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : 'Splash';
       if (route === 'Splash' || route === 'AuthMethod' || route === 'Login' || route === 'SignUp') return;
-      await setPreAuthChoice('customer').catch(() => {});
+      const role = target.vendor ? 'vendor' : 'customer';
+      await setPreAuthChoice(role).catch(() => {});
       const intent = await signedOutAuthIntent();
-      navigationRef.navigate('AuthMethod', { allowSkip: true, intentRole: 'customer', intent });
+      navigationRef.navigate('AuthMethod', {
+        allowSkip: !target.vendor,
+        intentRole: role,
+        intent,
+      });
       return;
     }
     if (auth.status !== 'signedIn') return;
-    if (auth.activeRole === 'vendor') {
+    if (target.vendor && auth.activeRole !== 'vendor') {
+      if (switchingRole.current) return;
+      switchingRole.current = true;
+      try {
+        await setActiveRole('vendor');
+      } catch {
+        void discardPendingDeferredLink();
+      } finally {
+        switchingRole.current = false;
+      }
+      return;
+    }
+    if (!target.vendor && auth.activeRole === 'vendor') {
       if (switchingRole.current) return;
       switchingRole.current = true;
       try {

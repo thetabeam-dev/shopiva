@@ -93,6 +93,14 @@ export function orderSmartLink(orderId: string): string {
   return orderActivitiesUrl(token);
 }
 
+/** App link for a paid order. Vendors open the full order in the DeeDyte app. */
+export function orderAppLink(orderId: string, audience: "buyer" | "vendor" = "buyer"): string {
+  const token = createOrderLinkToken(orderId);
+  if (!token) return `${siteOrigin()}/download`;
+  const url = `${siteOrigin()}/order/${encodeURIComponent(token)}`;
+  return audience === "vendor" ? `${url}?as=vendor` : url;
+}
+
 export function detectStorePlatform(userAgent: string): "ios" | "android" | "other" {
   if (/iPhone|iPad|iPod/i.test(userAgent)) return "ios";
   if (/Android/i.test(userAgent)) return "android";

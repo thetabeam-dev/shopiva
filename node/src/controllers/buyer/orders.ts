@@ -11,6 +11,7 @@ import { sendNotificationEmail } from "../../services/email.js";
 import { emitBuyerPaymentToVendor } from "../../socket/order.js";
 import { ensurePaidOrderChatRoom } from "../../services/buyer/checkoutConfirm.js";
 import { recordPlatformPromoAbsorptionForOrder } from "../../services/platformPromoAbsorption.js";
+import { notifyPaidOrderOnWhatsApp } from "../../whatsapp/paidOrderNotice.js";
 
 async function notifyVendorOfBuyerPayment(
   shopId: unknown,
@@ -80,6 +81,8 @@ async function notifyVendorOfBuyerPayment(
 
     const buyerTitle = "Payment Successful";
     const buyerMessage = `Your payment of ₦${orderTotal} for order(s) ${orders.map((o) => `#${o.id}`).join(", ")} was successful. The seller can now start processing your order.`;
+    void notifyPaidOrderOnWhatsApp(orderId);
+
     const buyerUserId = Number(customerId);
     if (Number.isFinite(buyerUserId) && buyerUserId > 0) {
       await createAndEmitNotification({

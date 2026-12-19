@@ -8,7 +8,7 @@ export type OutboundMessage =
   | { kind: "buttons"; body: string; buttons: OutboundButton[] }
   | { kind: "list"; body: string; button: string; rows: OutboundRow[] }
   | { kind: "image"; link: string; caption?: string }
-  | { kind: "cta"; body: string; url: string; title: string }
+  | { kind: "cta"; body: string; url: string; title: string; imageUrl?: string }
   | { kind: "template"; name: string; language: string; bodyParams?: string[] }
   | {
       kind: "flow";
@@ -108,11 +108,15 @@ function payloadFor(to: string, message: OutboundMessage): Record<string, unknow
     };
   }
   if (message.kind === "cta") {
+    const imageUrl = message.imageUrl?.trim() ?? "";
     return {
       ...base,
       type: "interactive",
       interactive: {
         type: "cta_url",
+        ...(imageUrl.startsWith("https://")
+          ? { header: { type: "image", image: { link: imageUrl } } }
+          : {}),
         body: { text: message.body.slice(0, 1024) },
         action: {
           name: "cta_url",

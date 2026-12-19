@@ -115,14 +115,15 @@ export function invoiceFromLink(link) {
 /**
  * Accepts signed WhatsApp order links: `/order/<token>` or `deedyte://order/<token>`
  * @param {string | null | undefined} link
- * @returns {{ orderToken: string } | null}
+ * @returns {{ orderToken: string, vendor: boolean } | null}
  */
 export function orderFromLink(link) {
   if (!link) return null;
+  const vendor = orderLinkIsVendor(link);
   try {
     if (String(link).startsWith('deedyte://order/')) {
       const token = decodeURIComponent(String(link).replace(/^deedyte:\/\/order\//i, '').split(/[?#]/)[0] || '').trim();
-      return token ? { orderToken: token } : null;
+      return token ? { orderToken: token, vendor } : null;
     }
   } catch {
     // fall through
@@ -131,7 +132,18 @@ export function orderFromLink(link) {
   if (segments.length !== 2 || segments[0] !== 'order') return null;
   const orderToken = String(segments[1] || '').trim();
   if (!orderToken || orderToken.length < 8) return null;
-  return { orderToken };
+  return { orderToken, vendor };
+}
+
+/** @param {string | null | undefined} link */
+function orderLinkIsVendor(link) {
+  try {
+    const raw = String(link || '');
+    const query = raw.includes('?') ? raw.slice(raw.indexOf('?') + 1).split('#')[0] : '';
+    return new URLSearchParams(query).get('as') === 'vendor';
+  } catch {
+    return false;
+  }
 }
 
 /** @param {string | null | undefined} link */
@@ -328,7 +340,7 @@ export async function openPendingDeferredProduct() {
  * @param {number} [attempt]
  */
 /**
- * Opens a signed WhatsApp order link on the customer Order-detail screen.
+ * Opens a signed WhatsApp order link on the Order-detail screen for the current role.
  * @param {number} [attempt]
  */
 export async function openPendingDeferredOrder(attempt = 0) {

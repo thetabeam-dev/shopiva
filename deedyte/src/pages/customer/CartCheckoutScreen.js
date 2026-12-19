@@ -961,7 +961,7 @@ export default function CartCheckoutScreen({ navigation }) {
       navigation.navigate('Checkout-wallet-topup', {
         orderTotal: total,
         walletBalance: walletBalance || 0,
-        transferAmount: Math.ceil(shortfall / 10) * 10,
+        transferAmount: shortfall > 0 && shortfall < 100 ? 100 : shortfall,
         subtotal,
         shipping: chargedShipping,
         listedShipping,

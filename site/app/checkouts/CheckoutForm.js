@@ -39,10 +39,10 @@ function escrowNaira(goods) {
   return Math.min(150000, Math.max(3000, fee)) / 100;
 }
 
-function roundUpToTen(amount) {
+function minimumBankTransfer(amount) {
   const value = Number(amount);
   if (!Number.isFinite(value) || value <= 0) return 0;
-  return Math.ceil(value / 10) * 10;
+  return value < 100 ? 100 : value;
 }
 
 function digitCount(s) {
@@ -1124,7 +1124,7 @@ export default function CheckoutPage() {
               <hr />
               <div className="co-modal__row co-modal__row--total">
                 <span>Amount to transfer</span>
-                <strong>{fmt(roundUpToTen(Math.max(0, Number(walletAccount?.amount) - liveBalance)))}</strong>
+                <strong>{fmt(minimumBankTransfer(Math.max(0, Number(walletAccount?.amount) - liveBalance)))}</strong>
               </div>
             </div>
             <p className="co-modal__note">

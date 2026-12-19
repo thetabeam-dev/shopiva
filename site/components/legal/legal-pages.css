@@ -46,7 +46,8 @@ body.legal-route .header {
 /* Hide marketing CTAs that cover document text on mobile */
 body.legal-route .header section ul,
 body.legal-route .dashboard-summary,
-body.legal-route .menu-floater {
+body.legal-route .menu-floater,
+body.legal-route .header-menu-toggle {
   display: none !important;
 }
 

@@ -16,6 +16,7 @@ import { persistShippingAddress } from "../../utils/shippingAddress.js";
 import { createEscrowForOrder } from "../../models/escrow.js";
 import { calculateEscrowFee, policy } from "../../utils/escrow.js";
 import { notifyTelegramChatRoomCreated } from "../../utils/telegramNotify.js";
+import { notifyPaidOrderOnWhatsApp } from "../../whatsapp/paidOrderNotice.js";
 import {
   allocateDiscount,
   calculateDiscount,
@@ -256,10 +257,12 @@ export async function notifyVendorOfPurchase(
   summary?: { itemCount: number; total: number },
 ): Promise<void> {
   try {
+    const sourceId = Number(orderId);
+    if (!Number.isFinite(sourceId) || sourceId <= 0) return;
+    void notifyPaidOrderOnWhatsApp(sourceId);
     const owner = await GetShopOwnerByShopIdService(Number(shopId));
     const vendorId = Number(owner?.id);
-    const sourceId = Number(orderId);
-    if (!Number.isFinite(vendorId) || vendorId <= 0 || !Number.isFinite(sourceId) || sourceId <= 0) return;
+    if (!Number.isFinite(vendorId) || vendorId <= 0) return;
 
     await emitBuyerPaymentToVendor(sourceId, vendorId);
 
