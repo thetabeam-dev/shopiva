@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { AppState, Dimensions, Image, StyleSheet, Text, View } from "react-native";
 import { useAuth } from "../hooks/useAuth";
 import { invoiceFromLink, loadPendingDeferredLink } from "../auth/deferredLink";
+import { signedOutAuthIntent } from "../auth/session";
 
 const w = Dimensions.get("screen").width;
 const h = Dimensions.get("screen").height;
@@ -19,15 +20,19 @@ export function SplashScreen() {
     const destination = useRef(null);
 
     const replaceToDestination = useCallback(() => {
-        if (destination.current === 'customer') {
-            navigation.replace("Login", { allowSkip: true, intentRole: 'customer' });
-            return;
-        }
-        if (destination.current === 'vendor') {
-            navigation.replace("Login", { allowSkip: false, intentRole: 'vendor' });
-            return;
-        }
-        navigation.replace("AuthPurpose");
+        void (async () => {
+            if (destination.current === 'customer') {
+                const intent = await signedOutAuthIntent();
+                navigation.replace('AuthMethod', { allowSkip: true, intentRole: 'customer', intent });
+                return;
+            }
+            if (destination.current === 'vendor') {
+                const intent = await signedOutAuthIntent();
+                navigation.replace('AuthMethod', { allowSkip: false, intentRole: 'vendor', intent });
+                return;
+            }
+            navigation.replace("AuthPurpose");
+        })();
     }, [navigation]);
 
     const goNext = useCallback(() => {

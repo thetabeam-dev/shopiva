@@ -15,6 +15,7 @@ import {
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { resetPasswordWithPin, verifyPasswordResetPin } from '../../api/auth';
+import AuthRoleLabel from './AuthRoleLabel';
 import { AUTH } from './theme';
 
 export default function ResetPasswordScreen({ navigation, route }) {
@@ -68,7 +69,7 @@ export default function ResetPasswordScreen({ navigation, route }) {
         return;
       }
       Alert.alert('Password updated', 'You can log in with your new password.', [
-        { text: 'Log in', onPress: () => navigation.navigate('Login') },
+        { text: 'Log in', onPress: () => navigation.navigate('AuthMethod', { intent: 'login' }) },
       ]);
     } catch (e) {
       Alert.alert('Network error', e instanceof Error ? e.message : String(e));
@@ -87,6 +88,7 @@ export default function ResetPasswordScreen({ navigation, route }) {
         contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}
       >
+        <AuthRoleLabel />
         <Text style={styles.brand}>New password</Text>
         <Text style={styles.subtitle}>
           {pinOpen

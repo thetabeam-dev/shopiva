@@ -20,6 +20,8 @@ import { claimDeliverySession, readDeliverySession } from "./delivery.js";
 import { claimCheckoutToken, confirmShippingFee, deliveryChoice, loadProductShop, notifyVendorOfShipping, openShippingRequest, readShippingRequest, type ProductShop } from "./shipping.js";
 import { cityBelongsToState } from "../data/ngLocations.js";
 import { buyerFromWhatsApp, checkoutUrlWithBuyer } from "./checkoutPrefill.js";
+import { authenticatedWhatsAppUrl } from "../services/whatsappMagicLink.js";
+import { rememberWhatsAppProfile } from "./profileName.js";
 import { issueCheckoutLink } from "./checkoutLink.js";
 import { interpretReplyId, interpretText, type Intent } from "./intent.js";
 import { sendSupportEmail } from "./supportEmail.js";
@@ -227,7 +229,7 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
         return [{ kind: "text", body: "The buyer has the checkout button." }];
       }
       await deps.send(pendingFee.phone, checkoutMessage.kind === "cta"
-        ? { ...checkoutMessage, url: checkoutUrlWithBuyer(checkoutMessage.url, buyer, linkId) }
+        ? { ...checkoutMessage, url: await authenticatedWhatsAppUrl(pendingFee.phone, checkoutUrlWithBuyer(checkoutMessage.url, buyer, linkId)) }
         : checkoutMessage);
       return [{ kind: "text", body: "The buyer has the checkout button." }];
     }
@@ -370,7 +372,8 @@ async function respond(intent: Intent, message: InboundMessage, text: string, de
     const linked = await deps.customer(from);
     if ("reason" in linked) return identityReply(linked.reason, deps.origin);
     const orderId = intent.type === "command" ? intent.argument : "";
-    return orderReplies(await deps.orders(linked.id, orderId), deps.origin);
+    const detailsUrl = await authenticatedWhatsAppUrl(from, `${deps.origin}/activities/orders`);
+    return orderReplies(await deps.orders(linked.id, orderId), deps.origin, detailsUrl);
   }
   return staticReplies("fallback");
 }
@@ -406,9 +409,18 @@ async function fulfillDelivery(
       }));
       return [{ kind: "text", body: "Checkout could not be opened just now. Please try again." }];
     }
-    return pickupCheckoutReply(product, shop.location, deps.origin).map((reply) => (
-      reply.kind === "cta" ? { ...reply, url: checkoutUrlWithBuyer(reply.url, buyer, linkId) } : reply
-    ));
+    const replies = [];
+    for (const reply of pickupCheckoutReply(product, shop.location, deps.origin)) {
+      if (reply.kind === "cta") {
+        replies.push({
+          ...reply,
+          url: await authenticatedWhatsAppUrl(phone, checkoutUrlWithBuyer(reply.url, buyer, linkId)),
+        });
+      } else {
+        replies.push(reply);
+      }
+    }
+    return replies;
   }
   if (choice !== "ship") return [{ kind: "text", body: "Choose pickup or ship to your location." }];
   const state = flowField(values, "state");
@@ -505,6 +517,9 @@ export async function processWhatsAppWebhook(
       body: preview(message),
     });
     if (!claimed) continue;
+    if (message.profileName) {
+      await rememberWhatsAppProfile(message.from, message.profileName);
+    }
     if (!allowSender(message.from || message.bsuid)) {
       console.info(JSON.stringify({ event: "whatsapp.rate_limited", messageId: message.id }));
       continue;
@@ -533,7 +548,10 @@ export async function processWhatsAppWebhook(
             kind: "cta",
             body: "Pick up this order on DeeDyte. We do not take payment on WhatsApp.",
             title: "Checkout Now",
-            url: `${deps.origin}/checkouts?choice=pickup&product=${encodeURIComponent(productId)}&src=wa`,
+            url: await authenticatedWhatsAppUrl(
+              message.from,
+              `${deps.origin}/checkouts?choice=pickup&product=${encodeURIComponent(productId)}&src=wa`,
+            ),
           };
         } else if (productId) {
           fallback = {

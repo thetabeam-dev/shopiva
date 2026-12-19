@@ -1,4 +1,4 @@
-import { apiFetch } from './client';
+import { apiFetch, apiFetchAuth } from './client';
 import { DEFAULT_API_BASE_URL, getApiBaseUrl } from './config';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getFcmToken } from '../utils/firebaseTokenReqConfig';
@@ -124,11 +124,11 @@ export async function loginWithPassword(emailOrUsername, password) {
     await AsyncStorage.setItem('fcm', fcmToken);
   }
 
-  /** Backend `/user/signin` expects `{ email, password }` (email sign-in only). */
+  const isEmail = login.includes('@');
   const res = await apiFetchSafe('/user/signin', {
     method: 'POST',
     body: JSON.stringify({
-      email: login,
+      ...(isEmail ? { email: login } : { phone: login }),
       password: pwd,
       fcmToken
     }),
@@ -177,8 +177,8 @@ export async function loginWithPassword(emailOrUsername, password) {
  *   phone: string;
  * }} fields
  */
-export async function registerAccount({ fname, lname, name, email, password, phone }) {
-  const em = String(email).trim().toLowerCase();
+export async function registerAccount({ fname, lname, name, email, password, phone, whatsappRegistrationToken }) {
+  const em = String(email ?? '').trim().toLowerCase();
   const first = String(fname ?? '').trim();
   const last = String(lname ?? '').trim();
   const names =
@@ -191,7 +191,7 @@ export async function registerAccount({ fname, lname, name, email, password, pho
     body: JSON.stringify({
       fname: names.fname,
       lname: names.lname,
-      email: em,
+      ...(em ? { email: em } : {}),
       phone: String(phone ?? '').trim(),
       password: String(password),
       provider: 'local',
@@ -199,6 +199,7 @@ export async function registerAccount({ fname, lname, name, email, password, pho
       src: 'app',
       deviceId: 'react-native',
       deviceToken: 'react-native',
+      ...(whatsappRegistrationToken ? { whatsappRegistrationToken } : {}),
     }),
   });
 
@@ -380,4 +381,72 @@ export async function resetPasswordWithPin(email, resetToken, newPassword) {
     return { ok: false, message: pickErrorMessage(data, res) };
   }
   return { ok: true };
+}
+
+async function readAuthJson(res) {
+  if (isNetworkError(res)) {
+    return { ok: false, message: cannotReachApiMessage() };
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return {
+      ok: false,
+      code: typeof data?.code === 'string' ? data.code : undefined,
+      message: pickErrorMessage(data, res),
+      registration_token: typeof data?.registration_token === 'string' ? data.registration_token : undefined,
+      phone_number: typeof data?.phone_number === 'string' ? data.phone_number : undefined,
+      retry_at: typeof data?.retry_at === 'string' ? data.retry_at : undefined,
+      fname: typeof data?.fname === 'string' ? data.fname : undefined,
+      lname: typeof data?.lname === 'string' ? data.lname : undefined,
+    };
+  }
+  return { ok: true, ...data };
+}
+
+export async function checkWhatsAppPhone(phoneNumber) {
+  const res = await apiFetchSafe('/api/auth/whatsapp/check', {
+    method: 'POST',
+    body: JSON.stringify({ phone_number: String(phoneNumber ?? '').trim() }),
+  });
+  return readAuthJson(res);
+}
+
+export async function sendWhatsAppOtp(phoneNumber, purpose = 'login') {
+  const res = await apiFetchSafe('/api/auth/whatsapp/send-otp', {
+    method: 'POST',
+    body: JSON.stringify({ phone_number: String(phoneNumber ?? '').trim(), purpose }),
+  });
+  return readAuthJson(res);
+}
+
+export async function verifyWhatsAppOtp({ verificationId, phone, otp }) {
+  const fcmToken = await getFcmToken();
+  const res = await apiFetchSafe('/api/auth/whatsapp/verify-otp', {
+    method: 'POST',
+    body: JSON.stringify({
+      verification_id: String(verificationId ?? '').trim(),
+      phone_number: String(phone ?? '').trim(),
+      otp: String(otp ?? '').trim(),
+      ...(fcmToken ? { fcmToken } : {}),
+    }),
+  });
+  const data = await readAuthJson(res);
+  if (!data.ok) return data;
+  const token = pickToken(data);
+  if (!token) {
+    return { ok: false, message: 'Login did not return a token.' };
+  }
+  return { ok: true, token, user: pickUser(data) };
+}
+
+export async function linkWhatsAppOtp({ verificationId, phone, otp }) {
+  const res = await apiFetchAuth('/api/auth/whatsapp/link', {
+    method: 'POST',
+    body: JSON.stringify({
+      verification_id: String(verificationId ?? '').trim(),
+      phone_number: String(phone ?? '').trim(),
+      otp: String(otp ?? '').trim(),
+    }),
+  });
+  return readAuthJson(res);
 }

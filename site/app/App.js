@@ -44,7 +44,7 @@ const USER_ROLES = {
 };
 
 /** Auth page identifiers (also used for /auth/* unified auth) */
-const AUTH_PAGES = ["signup", "login", "wait-list", "shop", "password-recovery"];
+const AUTH_PAGES = ["signup", "login", "wait-list", "shop", "password-recovery", "whatsapp"];
 
 /** Shared legal / company info pages (global; not role-scoped) */
 const PUBLIC_INFO_PATHS = [

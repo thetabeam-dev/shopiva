@@ -15,6 +15,7 @@ import {
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { requestPasswordResetPin } from '../../api/auth';
+import AuthRoleLabel from './AuthRoleLabel';
 import { AUTH } from './theme';
 
 export default function PasswordRecoveryScreen({ navigation }) {
@@ -67,6 +68,7 @@ export default function PasswordRecoveryScreen({ navigation }) {
         <View style={styles.logoBlock}>
           <Image source={require('../../assets/Deedyte.png')} style={{ height: 50, width: 50 }} />
           <Text style={styles.brand}>Reset password</Text>
+          <AuthRoleLabel />
           <Text style={styles.subtitle}>
             Enter the email on your account. If it matches, we will send a PIN to that inbox.
           </Text>

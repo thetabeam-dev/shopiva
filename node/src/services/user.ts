@@ -178,10 +178,28 @@ export function requireTwoNameParts(input: {
     };
 }
 
-export async function SignupService(payload: NewUserDocument & { src: string; deviceId: string; deviceToken: string; name?: string }) {
+export async function SignupService(payload: NewUserDocument & { src: string; deviceId: string; deviceToken: string; name?: string; whatsappRegistrationToken?: string }) {
+    const registrationToken = typeof payload.whatsappRegistrationToken === "string" ? payload.whatsappRegistrationToken.trim() : "";
+    let verifiedWhatsApp: { e164: string; subscriber: string | null } | null = null;
+    if (registrationToken) {
+        const { consumeWhatsAppRegistration } = await import("./whatsappOtp.js");
+        verifiedWhatsApp = await consumeWhatsAppRegistration(registrationToken, payload.phone);
+        const { resolveWhatsAppSignupNames } = await import("../whatsapp/profileName.js");
+        const whatsappNames = await resolveWhatsAppSignupNames({
+            e164: verifiedWhatsApp.e164,
+            country: "NG",
+            national: verifiedWhatsApp.subscriber ?? "",
+            subscriber: verifiedWhatsApp.subscriber,
+        });
+        if (whatsappNames) {
+            payload = { ...payload, fname: whatsappNames.fname, lname: whatsappNames.lname };
+        }
+    }
     const { fname, lname } = requireTwoNameParts(payload);
-    const phoneVal = requireNigerianMobile(payload.phone);
-    payload = { ...payload, fname, lname, phone: phoneVal as unknown as number };
+    const phoneVal = requireNigerianMobile(verifiedWhatsApp?.subscriber ?? payload.phone);
+    const providedEmail = String(payload.email ?? "").trim().toLowerCase();
+    const email = providedEmail || `phone.${phoneVal}@deedyte.com`;
+    payload = { ...payload, fname, lname, email, phone: phoneVal as unknown as number };
 
     const userDoc = await model.findUserByEmail(payload.email);
 
@@ -196,6 +214,16 @@ export async function SignupService(payload: NewUserDocument & { src: string; de
         // Fetch updated user data
         const updatedUser = await model.findUserById(userId);
         const { password, ...userWithoutPassword } = updatedUser[0];
+
+        if (verifiedWhatsApp) {
+            const { databaseOtpStore } = await import("./whatsappOtp.js");
+            await databaseOtpStore.markWhatsAppVerified(userId, {
+                e164: verifiedWhatsApp.e164,
+                country: "NG",
+                national: verifiedWhatsApp.subscriber ?? phoneVal,
+                subscriber: verifiedWhatsApp.subscriber,
+            });
+        }
 
         // Generate JWT token
         const token = jwt.sign(
@@ -259,6 +287,16 @@ export async function SignupService(payload: NewUserDocument & { src: string; de
 
     const { password, ...userWithoutPassword } = created;
 
+    if (verifiedWhatsApp) {
+        const { databaseOtpStore } = await import("./whatsappOtp.js");
+        await databaseOtpStore.markWhatsAppVerified(created.id, {
+            e164: verifiedWhatsApp.e164,
+            country: "NG",
+            national: verifiedWhatsApp.subscriber ?? phoneVal,
+            subscriber: verifiedWhatsApp.subscriber,
+        });
+    }
+
     const token = jwt.sign(
         { id: created.id, email: created.email },
         JWT_SECRET,
@@ -294,11 +332,25 @@ export async function finalizeOAuthSession(userId: number): Promise<{ token: str
 }
 
 export async function SigninService(payload: AuthData) {
-    // Find user by email
-    const users = await model.findUserByEmail(payload.email);
-
-    if (users.length === 0) {
-        throw new Error("email does not exist");
+    const email = String(payload.email ?? "").trim();
+    const phoneRaw = String(payload.phone ?? "").trim() || (!email.includes("@") ? email : "");
+    let users;
+    if (phoneRaw) {
+        const { normalizeInternationalPhone } = await import("../utils/internationalPhone.js");
+        const phone = normalizeInternationalPhone(phoneRaw);
+        if (!phone) throw new Error("Enter a valid phone or WhatsApp number");
+        users = await model.findUserByPhoneLogin(phone.subscriber, phone.e164);
+        if (users.length === 0) {
+            throw new Error("phone does not exist");
+        }
+        if (users.length > 1) {
+            throw new Error("This phone number is linked to more than one account");
+        }
+    } else {
+        users = await model.findUserByEmail(email);
+        if (users.length === 0) {
+            throw new Error("email does not exist");
+        }
     }
 
     const user = users[0];

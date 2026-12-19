@@ -9,6 +9,7 @@ import {
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../hooks/useAuth';
+import { signedOutAuthIntent } from '../../auth/session';
 import { AUTH } from './theme';
 
 /**
@@ -19,15 +20,19 @@ export default function AuthPurposeScreen({ navigation }) {
   const insets = useSafeAreaInsets();
   const { setPreAuthChoice } = useAuth();
 
-  const goCustomer = useCallback(() => {
-    void setPreAuthChoice('customer');
-    navigation.navigate('Login', { allowSkip: true, intentRole: 'customer' });
+  const goAuth = useCallback(async (intentRole, allowSkip) => {
+    void setPreAuthChoice(intentRole);
+    const intent = await signedOutAuthIntent();
+    navigation.navigate('AuthMethod', { allowSkip, intentRole, intent });
   }, [navigation, setPreAuthChoice]);
 
+  const goCustomer = useCallback(() => {
+    void goAuth('customer', true);
+  }, [goAuth]);
+
   const goVendor = useCallback(() => {
-    void setPreAuthChoice('vendor');
-    navigation.navigate('Login', { allowSkip: false, intentRole: 'vendor' });
-  }, [navigation, setPreAuthChoice]);
+    void goAuth('vendor', false);
+  }, [goAuth]);
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 16 }]}>

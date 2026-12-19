@@ -26,7 +26,7 @@ import { navigationRef } from './root';
 import { connectChatSocket } from '../socket/chatSocket';
 import { DEFAULT_API_BASE_URL } from '../api/config';
 import { getMessaging } from '@react-native-firebase/messaging';
-import { getStoredUser } from '../auth/session';
+import { getStoredUser, signedOutAuthIntent } from '../auth/session';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   discardPendingDeferredLink,
@@ -59,9 +59,10 @@ function NavigationTree() {
 
     if (auth.status === 'signedOut') {
       const route = navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : 'Splash';
-      if (route === 'Splash' || route === 'Login') return;
+      if (route === 'Splash' || route === 'AuthMethod' || route === 'Login' || route === 'SignUp') return;
       await setPreAuthChoice('vendor').catch(() => {});
-      navigationRef.navigate('Login', { allowSkip: false, intentRole: 'vendor' });
+      const intent = await signedOutAuthIntent();
+      navigationRef.navigate('AuthMethod', { allowSkip: false, intentRole: 'vendor', intent });
       return;
     }
     if (auth.status !== 'signedIn') return;
@@ -90,9 +91,10 @@ function NavigationTree() {
 
     if (auth.status === 'signedOut') {
       const route = navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : 'Splash';
-      if (route === 'Splash' || route === 'Login') return;
+      if (route === 'Splash' || route === 'AuthMethod' || route === 'Login' || route === 'SignUp') return;
       await setPreAuthChoice('customer').catch(() => {});
-      navigationRef.navigate('Login', { allowSkip: true, intentRole: 'customer' });
+      const intent = await signedOutAuthIntent();
+      navigationRef.navigate('AuthMethod', { allowSkip: true, intentRole: 'customer', intent });
       return;
     }
     if (auth.status !== 'signedIn') return;
@@ -123,12 +125,13 @@ function NavigationTree() {
       return;
     }
     if (auth.status === 'signedOut') {
-      // Splash and Login already take a pending link to customer sign-in.
+      // Splash, Login, and SignUp already take a pending link to customer auth.
       const route = navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : 'Splash';
-      if (route === 'Splash' || route === 'Login') return;
+      if (route === 'Splash' || route === 'AuthMethod' || route === 'Login' || route === 'SignUp') return;
       if (!pending) return;
       await setPreAuthChoice('customer').catch(() => {});
-      navigationRef.navigate('Login', { allowSkip: true, intentRole: 'customer' });
+      const intent = await signedOutAuthIntent();
+      navigationRef.navigate('AuthMethod', { allowSkip: true, intentRole: 'customer', intent });
       return;
     }
     if (auth.status !== 'signedIn') return;

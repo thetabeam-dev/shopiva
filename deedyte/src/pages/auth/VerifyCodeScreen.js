@@ -14,6 +14,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { resendVerificationEmail, verifyEmailCodeWithFallback } from '../../api/auth';
 import { completeAuthAndGoHome } from '../../auth/completeAuth';
+import AuthRoleLabel from './AuthRoleLabel';
 import { AUTH } from './theme';
 
 const CELL_COUNT = 4;
@@ -96,6 +97,7 @@ export default function VerifyCodeScreen({ navigation, route }) {
         </TouchableOpacity>
       </View>
 
+      <AuthRoleLabel role={route.params?.intentRole} />
       <Text style={styles.title}>Verify Code</Text>
       <Text style={styles.subtitle}>
         Please enter the code we just sent to email{' '}

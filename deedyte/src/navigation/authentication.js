@@ -4,7 +4,11 @@ import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import CustomerTab from './customer';
 import VendorTabs from './vendor';
 import AuthPurposeScreen from '../pages/auth/AuthPurpose';
+import AuthMethodScreen from '../pages/auth/AuthMethodScreen';
 import LoginScreen from '../pages/auth/LoginScreen';
+import EmailLoginScreen from '../pages/auth/EmailLoginScreen';
+import WhatsAppPhoneScreen from '../pages/auth/WhatsAppPhoneScreen';
+import WhatsAppOtpScreen from '../pages/auth/WhatsAppOtpScreen';
 import OnboardingProfileScreen from '../pages/auth/OnboardingProfileScreen';
 import SignUpScreen from '../pages/auth/SignUpScreen';
 import VerifyCodeScreen from '../pages/auth/VerifyCodeScreen';
@@ -41,12 +45,20 @@ export default function RootNavigator() {
       >
         <AuthStack.Screen name="Splash" component={SplashScreen} />
         <AuthStack.Screen name="AuthPurpose" component={AuthPurposeScreen} />
+        <AuthStack.Screen name="AuthMethod" component={AuthMethodScreen} />
         <AuthStack.Screen name='Shop-Onboarding' component={ShopSetupScreen} />
         <AuthStack.Screen
           name="Login"
           component={LoginScreen}
           initialParams={{ allowSkip: loginSkipAllowed }}
         />
+        <AuthStack.Screen
+          name="EmailLogin"
+          component={EmailLoginScreen}
+          initialParams={{ allowSkip: loginSkipAllowed }}
+        />
+        <AuthStack.Screen name="WhatsAppPhone" component={WhatsAppPhoneScreen} />
+        <AuthStack.Screen name="WhatsAppOtp" component={WhatsAppOtpScreen} />
         <AuthStack.Screen
           name="SignUp"
           component={SignUpScreen}

@@ -26,6 +26,7 @@
     "dayjs": "^1.11.20",
     "expo": "~56.0.0",
     "expo-updates": "~56.0.28",
+    "libphonenumber-js": "^1.13.19",
     "react": "19.2.3",
     "react-native": "0.85.2",
     "react-native-device-info": "^15.0.2",

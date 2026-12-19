@@ -2,7 +2,7 @@
 export interface NewUserDocument{
     fname: string,
     lname: string,
-    email: string,
+    email?: string,
     provider: "local" | "google" | "facebook" | "apple"
     phone?: number,
     password: string,
@@ -13,7 +13,8 @@ export interface NewUserDocument{
 
 
 export interface AuthData{
-    email: string,
+    email?: string,
+    phone?: string,
     password: string,
     fcmToken: string
 }

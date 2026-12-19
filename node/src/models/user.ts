@@ -55,6 +55,17 @@ export class model{
 
 
 
+    static findUserByPhoneLogin = withErrorHandling(async (subscriber: string | null, e164: string): Promise<User[]> => {
+        const { rows } = await (await db()).query(
+            `SELECT * FROM users
+             WHERE ($1::text IS NOT NULL AND phone = $1)
+                OR whatsapp_number = $2
+             LIMIT 2`,
+            [subscriber, e164],
+        );
+        return rows;
+    })
+
     static findUserByEmail = withErrorHandling(async (email: string): Promise <User[]> =>{
 
         const {

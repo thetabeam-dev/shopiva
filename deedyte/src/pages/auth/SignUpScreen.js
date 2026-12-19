@@ -18,6 +18,9 @@ import { useAuth } from '../../hooks/useAuth';
 import { registerAccount } from '../../api/auth';
 import { completeAuthAndGoHome } from '../../auth/completeAuth';
 import { runOAuthInPopup } from '../../auth/oauthInApp';
+import { DEFAULT_COUNTRY, nigerianSubscriber, normalizePhone } from '../../auth/phone';
+import CountryCodePicker from './CountryCodePicker';
+import AuthRoleLabel from './AuthRoleLabel';
 import { AUTH } from './theme';
 
 export default function SignUpScreen({ navigation, route }) {
@@ -26,20 +29,31 @@ export default function SignUpScreen({ navigation, route }) {
   const allowSkip = route?.params?.allowSkip !== false;
   const scrollRef = useRef(null);
   const passwordOffsetY = useRef(0);
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
+  const [firstName, setFirstName] = useState(() => String(route?.params?.fname ?? '').trim());
+  const [lastName, setLastName] = useState(() => {
+    const last = String(route?.params?.lname ?? '').trim();
+    if (last) return last;
+    return route?.params?.whatsappRegistrationToken ? String(route?.params?.fname ?? '').trim() : '';
+  });
+  const verifiedPhone = route?.params?.verifiedPhone;
+  const whatsappRegistrationToken = route?.params?.whatsappRegistrationToken;
+  const namesFromWhatsApp = Boolean(
+    whatsappRegistrationToken && String(route?.params?.fname ?? '').trim(),
+  );
+  const [country, setCountry] = useState(DEFAULT_COUNTRY);
+  const [phone, setPhone] = useState(() => nigerianSubscriber(verifiedPhone) || String(verifiedPhone ?? '').replace(/\D/g, ''));
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [oauthBusy, setOauthBusy] = useState(false);
   const firstNameOk = firstName.trim().length >= 2;
   const lastNameOk = lastName.trim().length >= 2;
-  const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const normalizedPhone = verifiedPhone
+    ? normalizePhone(verifiedPhone)
+    : normalizePhone(phone, country);
 
   const goLogin = useCallback(
-    () => navigation.navigate('Login', { allowSkip, intentRole: route?.params?.intentRole }),
+    () => navigation.navigate('AuthMethod', { allowSkip, intentRole: route?.params?.intentRole, intent: 'login' }),
     [navigation, allowSkip, route?.params?.intentRole],
   );
 
@@ -67,25 +81,22 @@ export default function SignUpScreen({ navigation, route }) {
   const onCreateAccount = useCallback(async () => {
     const fname = firstName.trim();
     const lname = lastName.trim();
-    const em = email.trim().toLowerCase();
     const pwd = password;
-    let phoneDigits = phone.replace(/\D/g, '');
-    if (phoneDigits.startsWith('234')) phoneDigits = phoneDigits.slice(3);
-    phoneDigits = phoneDigits.replace(/^0+/, '');
-    if (!fname || !lname || !em || !pwd) {
-      Alert.alert('Missing fields', 'Fill in first name, last name, email, phone, and password.');
+    if (!pwd || (!namesFromWhatsApp && (!fname || !lname))) {
+      Alert.alert(
+        'Missing fields',
+        namesFromWhatsApp
+          ? 'Enter a password to finish creating your account.'
+          : 'Fill in first name, last name, WhatsApp number, and password.',
+      );
       return;
     }
-    if (fname.length < 2 || lname.length < 2) {
+    if (!namesFromWhatsApp && (fname.length < 2 || lname.length < 2)) {
       Alert.alert('Name', 'First and last name must be at least 2 characters.');
       return;
     }
-    if (!/^[789]\d{9}$/.test(phoneDigits)) {
-      Alert.alert('Phone', 'Enter a valid Nigerian mobile number.');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
-      Alert.alert('Email', 'Enter a valid email address.');
+    if (!normalizedPhone || normalizedPhone.country !== 'NG') {
+      Alert.alert('WhatsApp number', 'Enter a valid Nigerian WhatsApp number.');
       return;
     }
     if (pwd.length < 6) {
@@ -97,10 +108,10 @@ export default function SignUpScreen({ navigation, route }) {
     try {
       const result = await registerAccount({
         fname,
-        lname,
-        email: em,
+        lname: lname || fname,
         password: pwd,
-        phone: `+234${phoneDigits}`,
+        phone: verifiedPhone || normalizedPhone.e164,
+        whatsappRegistrationToken,
       });
       if (!result.ok) {
         Alert.alert('Sign up failed', result.message || 'Try again.');
@@ -110,17 +121,13 @@ export default function SignUpScreen({ navigation, route }) {
         await completeAuthAndGoHome(result.token, result.user ?? null, { fromSignup: true });
         return;
       }
-      navigation.navigate('VerifyCode', {
-        email: em,
-        flow: 'signup',
-        name: `${fname} ${lname}`.trim(),
-      });
+      Alert.alert('Sign up failed', result.message || 'Try again.');
     } catch (e) {
       Alert.alert('Network error', e instanceof Error ? e.message : String(e));
     } finally {
       setSubmitting(false);
     }
-  }, [navigation, firstName, lastName, email, phone, password]);
+  }, [navigation, firstName, lastName, password, verifiedPhone, whatsappRegistrationToken, normalizedPhone, namesFromWhatsApp]);
 
   const onSkipAuth = useCallback(async () => {
     try {
@@ -164,6 +171,8 @@ export default function SignUpScreen({ navigation, route }) {
           </View>
           <Text style={styles.brand}>Deedyte</Text>
         </View>
+        <AuthRoleLabel role={route?.params?.intentRole} />
+        <Text style={styles.screenTitle}>Sign up</Text>
 
         {/* <TouchableOpacity
           style={[styles.socialBtn, oauthBusy && styles.socialBtnBusy]}
@@ -193,6 +202,12 @@ export default function SignUpScreen({ navigation, route }) {
           <Text style={styles.socialBtnText}>Continue with Apple</Text>
         </TouchableOpacity> */}
 
+        {namesFromWhatsApp ? (
+          <Text style={styles.whatsappNameHint}>
+            Name from WhatsApp: {firstName} {lastName}
+          </Text>
+        ) : null}
+
         <View style={styles.nameRow}>
           <View style={styles.nameCol}>
             <Text style={[styles.label, styles.nameLabel]}>First name</Text>
@@ -204,7 +219,7 @@ export default function SignUpScreen({ navigation, route }) {
                 value={firstName}
                 onChangeText={setFirstName}
                 autoCapitalize="words"
-                editable={!submitting && !oauthBusy}
+                editable={!submitting && !oauthBusy && !namesFromWhatsApp}
               />
               {firstNameOk ? (
                 <View style={styles.checkCircle}>
@@ -223,7 +238,7 @@ export default function SignUpScreen({ navigation, route }) {
                 value={lastName}
                 onChangeText={setLastName}
                 autoCapitalize="words"
-                editable={!submitting && !oauthBusy}
+                editable={!submitting && !oauthBusy && !namesFromWhatsApp}
               />
               {lastNameOk ? (
                 <View style={styles.checkCircle}>
@@ -234,11 +249,13 @@ export default function SignUpScreen({ navigation, route }) {
           </View>
         </View>
 
-        <Text style={styles.label}>Phone number</Text>
+        <Text style={styles.label}>WhatsApp number</Text>
         <View style={styles.phoneRow}>
-          <View style={styles.dialCode}>
-            <Text style={styles.dialCodeText}>+234</Text>
-          </View>
+          <CountryCodePicker
+            country={country}
+            onChange={setCountry}
+            disabled={submitting || oauthBusy || Boolean(verifiedPhone)}
+          />
           <View style={[styles.inputWrap, styles.phoneInputWrap]}>
             <TextInput
               style={styles.input}
@@ -247,29 +264,9 @@ export default function SignUpScreen({ navigation, route }) {
               keyboardType="phone-pad"
               value={phone}
               onChangeText={setPhone}
-              editable={!submitting && !oauthBusy}
+              editable={!submitting && !oauthBusy && !verifiedPhone}
             />
           </View>
-        </View>
-
-        <Text style={styles.label}>Email</Text>
-        <View style={styles.inputWrap}>
-          <TextInput
-            style={styles.input}
-            placeholder="Email"
-            placeholderTextColor={AUTH.textMuted}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-            value={email}
-            onChangeText={setEmail}
-            editable={!submitting && !oauthBusy}
-          />
-          {emailLooksValid ? (
-            <View style={styles.checkCircle}>
-              <Icon name="checkmark" size={18} color="#000000" />
-            </View>
-          ) : null}
         </View>
 
         <View
@@ -366,6 +363,12 @@ const styles = StyleSheet.create({
     color: AUTH.text,
     letterSpacing: -0.5,
   },
+  screenTitle: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: AUTH.text,
+    marginBottom: 8,
+  },
   socialBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -392,6 +395,12 @@ const styles = StyleSheet.create({
     color: AUTH.text,
     marginBottom: 8,
     marginTop: 18,
+  },
+  whatsappNameHint: {
+    marginTop: 8,
+    fontSize: 14,
+    fontWeight: '600',
+    color: AUTH.text,
   },
   nameRow: {
     flexDirection: 'row',
@@ -477,6 +486,22 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 17,
     fontWeight: '700',
+  },
+  whatsappBtn: {
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingVertical: 14,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: AUTH.socialBorder,
+  },
+  whatsappBtnText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: AUTH.text,
   },
   skipBtn: {
     marginTop: 12,

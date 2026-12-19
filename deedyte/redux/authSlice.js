@@ -8,6 +8,7 @@ import {
   getStoredAccessToken,
   getStoredPreAuthChoice,
   getStoredUser,
+  markAuthenticatedOnDevice,
   saveActiveRole,
   savePreAuthChoice,
   saveSession,
@@ -190,6 +191,9 @@ export const bootstrapAuth = createAsyncThunk('auth/bootstrap', async (_, { disp
   setUnauthorized401Suppressed(true);
   try {
     const token = await getStoredAccessToken();
+    if (token) {
+      await markAuthenticatedOnDevice();
+    }
     if (!token) {
       const preAuthChoice = await getStoredPreAuthChoice();
       dispatch(
@@ -283,6 +287,7 @@ export const signInThunk = createAsyncThunk(
       const preAuthChoice = await getStoredPreAuthChoice();
       // Alert.alert(JSON.stringify(preferredRole))
       await saveSession(token, partialUser ?? null);
+      await markAuthenticatedOnDevice();
       let merged =
         partialUser && typeof partialUser === 'object'
           ? { ...partialUser }

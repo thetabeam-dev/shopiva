@@ -4,6 +4,7 @@ import { findProduct } from "../whatsapp/data.js";
 import { getMessagingConfig } from "../whatsapp/config.js";
 import { shippingCheckoutReply } from "../whatsapp/replies.js";
 import { confirmShippingFee } from "../whatsapp/shipping.js";
+import { authenticatedWhatsAppUrl } from "../services/whatsappMagicLink.js";
 
 /** Vendor confirms the shipping fee for a WhatsApp delivery request they own. */
 export async function ConfirmWhatsAppShippingFeeController(
@@ -43,7 +44,10 @@ export async function ConfirmWhatsAppShippingFeeController(
   );
   try {
     for (const message of messages) {
-      await sendWhatsAppMessage(result.request.phone, message);
+      const outbound = message.kind === "cta"
+        ? { ...message, url: await authenticatedWhatsAppUrl(result.request.phone, message.url) }
+        : message;
+      await sendWhatsAppMessage(result.request.phone, outbound);
     }
   } catch (error) {
     console.error(JSON.stringify({

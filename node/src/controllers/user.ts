@@ -25,9 +25,9 @@ import { paystack } from "../services/paystack.js";
 
 export async function SignupController(req: Request, res: Response) {
     try {
-        const { fname, lname, name, email, phone, provider, password, gender, role, src, deviceId, deviceToken, whatsappMarketingConsent } = req.body;
+        const { fname, lname, name, email, phone, provider, password, gender, role, src, deviceId, deviceToken, whatsappMarketingConsent, whatsappRegistrationToken } = req.body;
         
-        const result = await SignupService({ fname, lname, name, email, phone, provider, password, gender, role, src, deviceId, deviceToken, whatsappMarketingConsent: whatsappMarketingConsent === true });
+        const result = await SignupService({ fname, lname, name, email, phone, provider, password, gender, role, src, deviceId, deviceToken, whatsappMarketingConsent: whatsappMarketingConsent === true, whatsappRegistrationToken });
         
         res.status(201).json({
             message: "User created successfully",
@@ -101,9 +101,9 @@ export async function ResetPasswordController(req: Request, res: Response) {
 
 export async function SigninController(req: Request, res: Response) {
     try {
-        const { email, password, fcmToken } = req.body;
+        const { email, phone, password, fcmToken } = req.body;
         
-        const result = await SigninService({ email, password, fcmToken });
+        const result = await SigninService({ email, phone, password, fcmToken });
         
         res.status(200).json({
             message: "Login successful",

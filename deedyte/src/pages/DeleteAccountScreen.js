@@ -155,7 +155,7 @@ export default function DeleteAccountScreen() {
     } catch {
       // no-op
     }
-    navigate('Login');
+    navigate('AuthMethod', { intent: 'signup' });
   };
 
   const onOAuthReauthenticate = async () => {

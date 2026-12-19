@@ -6,6 +6,7 @@ const KEY_USER = '@deedyte/auth_user';
 const KEY_ACTIVE_ROLE = '@deedyte/active_role';
 const KEY_TOKEN_EXPIRES_AT = '@deedyte/auth_token_expires_at';
 const KEY_PREAUTH_CHOICE = '@deedyte/preauth_choice';
+const KEY_HAS_AUTHENTICATED = '@deedyte/has_authenticated';
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** In-memory fallback when {@link DISABLE_AUTH_STORAGE} is true */
@@ -22,6 +23,9 @@ let memoryTokenExpiresAt = null;
 
 /** @type {'customer' | 'vendor' | null} */
 let memoryPreAuthChoice = null;
+
+/** Survives sign-out so returning users see login instead of signup. */
+let memoryHasAuthenticated = false;
 
 /**
  * @param {string | null | undefined} token
@@ -163,6 +167,48 @@ export async function savePreAuthChoice(choice) {
   await AsyncStorage.setItem(KEY_PREAUTH_CHOICE, normalized);
 }
 
+/**
+ * Records that this phone has completed signup or login at least once.
+ * This survives sign-out so the next signed-out visit opens login.
+ */
+export async function markAuthenticatedOnDevice() {
+  memoryHasAuthenticated = true;
+  if (DISABLE_AUTH_STORAGE) return;
+  await AsyncStorage.setItem(KEY_HAS_AUTHENTICATED, '1');
+}
+
+/** @returns {Promise<boolean>} */
+export async function hasAuthenticatedOnDevice() {
+  if (DISABLE_AUTH_STORAGE) return memoryHasAuthenticated;
+  try {
+    if (memoryHasAuthenticated) return true;
+    const stored = await AsyncStorage.getItem(KEY_HAS_AUTHENTICATED);
+    if (stored === '1') {
+      memoryHasAuthenticated = true;
+      return true;
+    }
+    const token = await AsyncStorage.getItem(KEY_TOKEN);
+    const user = await AsyncStorage.getItem(KEY_USER);
+    if (token || user) {
+      await markAuthenticatedOnDevice();
+      return true;
+    }
+    return false;
+  } catch {
+    return memoryHasAuthenticated;
+  }
+}
+
+/** @returns {'signup' | 'login'} */
+export async function signedOutAuthIntent() {
+  return (await hasAuthenticatedOnDevice()) ? 'login' : 'signup';
+}
+
+/** @returns {'AuthMethod'} */
+export async function signedOutAuthScreen() {
+  return 'AuthMethod';
+}
+
 /** @returns {Promise<'customer' | 'vendor' | null>} */
 export async function getStoredPreAuthChoice() {
   if (DISABLE_AUTH_STORAGE) {
@@ -194,6 +240,7 @@ export async function clearAllDeedyteStorage() {
   memoryActiveRole = null;
   memoryTokenExpiresAt = null;
   memoryPreAuthChoice = null;
+  memoryHasAuthenticated = false;
   try {
     const keys = await AsyncStorage.getAllKeys();
     const ours = keys.filter((k) => typeof k === 'string' && k.startsWith('@deedyte'));

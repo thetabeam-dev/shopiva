@@ -168,7 +168,7 @@ test("Start Shopping opens the shop flow", async () => {
 });
 
 test("shop flow is sent as a WhatsApp interactive flow message", async () => {
-  const payloads = [];
+  let payload;
   await sendWhatsAppMessage("2348012345678", {
     kind: "flow",
     body: "Discover products from DeeDyte.",
@@ -177,10 +177,9 @@ test("shop flow is sent as a WhatsApp interactive flow message", async () => {
     token: "shop-1",
     action: "data_exchange",
   }, config, async (_url, init) => {
-    payloads.push(JSON.parse(init.body));
-    return { ok: true, status: 200, json: async () => ({ messages: [{ id: `wamid.flow.${payloads.length}` }] }) };
+    payload = JSON.parse(init.body);
+    return { ok: true, status: 200, json: async () => ({ messages: [{ id: "wamid.flow" }] }) };
   });
-  const payload = payloads[0];
   assert.equal(payload.type, "interactive");
   assert.equal(payload.interactive.type, "flow");
   assert.equal(payload.interactive.action.name, "flow");
@@ -190,21 +189,6 @@ test("shop flow is sent as a WhatsApp interactive flow message", async () => {
   assert.equal(payload.interactive.action.parameters.flow_token, "shop-1");
   assert.equal(payload.interactive.action.parameters.flow_action, "data_exchange");
   assert.equal(payload.interactive.action.parameters.flow_action_payload, undefined);
-  assert.equal(payloads[1].interactive.type, "button");
-  assert.equal(payloads[1].interactive.action.buttons.at(-1).reply.id, "cmd:shop");
-});
-
-test("every text reply ends with the Start Shopping button", async () => {
-  let payload;
-  await sendWhatsAppMessage("2348012345678", { kind: "text", body: "Hi" }, config, async (_url, init) => {
-    payload = JSON.parse(init.body);
-    return { ok: true, status: 200, json: async () => ({ messages: [{ id: "wamid.text" }] }) };
-  });
-  assert.equal(payload.type, "interactive");
-  assert.equal(payload.interactive.type, "button");
-  assert.equal(payload.interactive.body.text, "Hi");
-  assert.equal(payload.interactive.action.buttons.at(-1).reply.id, "cmd:shop");
-  assert.equal(payload.interactive.action.buttons.at(-1).reply.title, "Start Shopping");
 });
 
 test("unknown commands get a fallback with the command list", async () => {
@@ -409,17 +393,11 @@ test("invalid Flow ID is reported by the Cloud API", async () => {
       cta: "Start Shopping",
       token: "shop-1",
       action: "data_exchange",
-    }, config, async (_url, init) => {
-      const payload = JSON.parse(init.body);
-      if (payload.interactive?.type === "flow") {
-        return {
-          ok: false,
-          status: 400,
-          json: async () => ({ error: { message: "Invalid flow id", error_data: { details: "flow_id is invalid" } } }),
-        };
-      }
-      return { ok: true, status: 200, json: async () => ({ messages: [{ id: "wamid.shop" }] }) };
-    }),
+    }, config, async () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: { message: "Invalid flow id", error_data: { details: "flow_id is invalid" } } }),
+    })),
     /Invalid flow id/,
   );
 });

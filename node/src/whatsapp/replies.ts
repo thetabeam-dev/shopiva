@@ -322,7 +322,7 @@ export type OrderHit = {
   currency: string;
 };
 
-export function orderReplies(orders: OrderHit[], origin: string): OutboundMessage[] {
+export function orderReplies(orders: OrderHit[], origin: string, detailsUrl?: string): OutboundMessage[] {
   if (orders.length === 0) {
     return [{
       kind: "text",
@@ -340,7 +340,7 @@ export function orderReplies(orders: OrderHit[], origin: string): OutboundMessag
   });
   return [{
     kind: "text",
-    body: `Your recent orders:\n${lines.join("\n")}\nDetails: ${origin}/activities/orders`,
+    body: `Your recent orders:\n${lines.join("\n")}\nDetails: ${detailsUrl || `${origin}/activities/orders`}`,
   }];
 }
 

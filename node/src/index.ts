@@ -22,6 +22,8 @@ import passport from "passport";
 import { configurePassport } from "./config/passport.js";
 import { OAuthRouter } from "./routes/oauth.js";
 import { WhatsAppConnectRouter } from "./routes/whatsapp.js";
+import { WhatsAppMagicLinkRouter } from "./routes/whatsappMagicLink.js";
+import { cleanupExpiredWhatsAppOtps } from "./services/whatsappOtp.js";
 import { ContactRouter } from "./routes/contact.js";
 import jwt from "jsonwebtoken";
 import { getJwtSecret } from "./middleware/auth.js";
@@ -459,6 +461,7 @@ app.use(BusinessRouter);
 app.use(BuyerRouter);
 app.use(StorefrontRouter);
 app.use(WhatsAppConnectRouter);
+app.use(WhatsAppMagicLinkRouter);
 app.use(ContactRouter);
 
 
@@ -478,6 +481,10 @@ const server = app.listen(process.env.PORT, async () => {
     } catch (error) {
       console.log(error);
     }
+  });
+
+  nodeCron.schedule("0 15 * * * *", async () => {
+    await cleanupExpiredWhatsAppOtps();
   });
 
   nodeCron.schedule("0 * * * * *", async () => {

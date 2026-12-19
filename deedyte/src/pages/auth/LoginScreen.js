@@ -17,7 +17,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../hooks/useAuth';
 import { loginWithPassword } from '../../api/auth';
 import { completeAuthAndGoHome } from '../../auth/completeAuth';
-import { runOAuthInPopup } from '../../auth/oauthInApp';
+import { DEFAULT_COUNTRY, normalizePhone } from '../../auth/phone';
+import CountryCodePicker from './CountryCodePicker';
+import AuthRoleLabel from './AuthRoleLabel';
 import { AUTH } from './theme';
 
 export default function LoginScreen({ navigation, route }) {
@@ -25,49 +27,44 @@ export default function LoginScreen({ navigation, route }) {
   const { enterGuestMode } = useAuth();
   const allowSkip = route?.params?.allowSkip !== false;
   const role = route?.params?.intentRole;
+  const [method, setMethod] = useState('phone');
   const [email, setEmail] = useState('');
+  const [country, setCountry] = useState(DEFAULT_COUNTRY);
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [oauthBusy, setOauthBusy] = useState(false);
   const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const normalizedPhone = normalizePhone(phone, country);
 
   const goSignUp = useCallback(
-    () => navigation.navigate('SignUp', { allowSkip, intentRole: role }),
+    () => navigation.navigate('AuthMethod', { allowSkip, intentRole: role, intent: 'signup' }),
     [navigation, allowSkip, role],
   );
 
-  const onSocial = useCallback(
-    async (provider) => {
-      setOauthBusy(true);
-      try {
-        const out = await runOAuthInPopup(provider);
-        if (!out.ok) {
-          if (out.external) return;
-          if (out.cancelled) return;
-          if (out.message) Alert.alert('Sign-in', out.message);
-          return;
-        }
-        await completeAuthAndGoHome(out.token, out.user ?? null);
-      } catch (e) {
-        Alert.alert('Sign-in', e instanceof Error ? e.message : String(e));
-      } finally {
-        setOauthBusy(false);
-      }
-    },
-    [],
-  );
-
   const onLogin = useCallback(async () => {
-    const login = email.trim();
     const pwd = password;
-    if (!login || !pwd) {
+    if (!pwd) {
+      Alert.alert('Missing fields', 'Enter your password.');
+      return;
+    }
+    let identifier = email.trim();
+    if (method === 'phone') {
+      if (!normalizedPhone) {
+        Alert.alert('Phone', 'Enter a valid phone or WhatsApp number.');
+        return;
+      }
+      identifier = normalizedPhone.e164;
+    } else if (!identifier) {
       Alert.alert('Missing fields', 'Enter email and password.');
+      return;
+    } else if (!emailLooksValid) {
+      Alert.alert('Email', 'Enter a valid email address.');
       return;
     }
     setSubmitting(true);
     try {
-      const result = await loginWithPassword(login, pwd);
+      const result = await loginWithPassword(identifier, pwd);
       if (result.ok && result.token) {
         await completeAuthAndGoHome(result.token, result.user ?? null);
         return;
@@ -81,13 +78,11 @@ export default function LoginScreen({ navigation, route }) {
       }
       Alert.alert('Could not log in', result.message || 'Check your credentials and try again.');
     } catch (e) {
-      Alert.alert('Network error', e instanceof Error ? (e.message) : (String(e)));
-      console.log("error: ", e)
-      // Alert.alert('Network error', JSON.stringify((e)));
+      Alert.alert('Network error', e instanceof Error ? e.message : String(e));
     } finally {
       setSubmitting(false);
     }
-  }, [navigation, email, password]);
+  }, [email, emailLooksValid, method, navigation, normalizedPhone, password]);
 
   const onSkipAuth = useCallback(async () => {
     try {
@@ -108,62 +103,51 @@ export default function LoginScreen({ navigation, route }) {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.logoBlock}>
-          <View style={styles.logoMark}>
-            <Image
-              source={require('../../assets/Deedyte.png')}
-              style={{ height: 50, width: 50 }}
-            />
-          </View>
+          <Image source={require('../../assets/Deedyte.png')} style={{ height: 50, width: 50 }} />
           <Text style={styles.brand}>Deedyte</Text>
         </View>
+        <AuthRoleLabel role={role} />
+        <Text style={styles.screenTitle}>Log in</Text>
 
-        {/* <TouchableOpacity
-          style={[styles.socialBtn, oauthBusy && styles.socialBtnBusy]}
-          onPress={() => onSocial('google')}
-          activeOpacity={0.85}
-          disabled={oauthBusy}
-        >
-          <Icon name="logo-google" size={22} color="#000000" />
-          <Text style={styles.socialBtnText}>Continue with Google</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.socialBtn, oauthBusy && styles.socialBtnBusy]}
-          onPress={() => onSocial('facebook')}
-          activeOpacity={0.85}
-          disabled={oauthBusy}
-        >
-          <Icon name="logo-facebook" size={22} color="#000000" />
-          <Text style={styles.socialBtnText}>Continue with Facebook</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.socialBtn, oauthBusy && styles.socialBtnBusy]}
-          onPress={() => onSocial('apple')}
-          activeOpacity={0.85}
-          disabled={oauthBusy}
-        >
-          <Icon name="logo-apple" size={24} color="#000000" />
-          <Text style={styles.socialBtnText}>Continue with Apple</Text>
-        </TouchableOpacity> */}
-
-        <Text style={styles.label}>Email</Text>
-        <View style={styles.inputWrap}>
-          <TextInput
-            style={styles.input}
-            placeholder="Email"
-            placeholderTextColor={AUTH.textMuted}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-            value={email}
-            onChangeText={setEmail}
-            editable={!submitting && !oauthBusy}
-          />
-          {emailLooksValid ? (
-            <View style={styles.checkCircle}>
-              <Icon name="checkmark" size={18} color="#000000" />
+        {method === 'email' ? (
+          <>
+            <Text style={styles.label}>Email</Text>
+            <View style={styles.inputWrap}>
+              <TextInput
+                style={styles.input}
+                placeholder="Email"
+                placeholderTextColor={AUTH.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                value={email}
+                onChangeText={setEmail}
+                editable={!submitting}
+              />
+              {emailLooksValid ? (
+                <View style={styles.checkCircle}>
+                  <Icon name="checkmark" size={18} color="#000000" />
+                </View>
+              ) : null}
             </View>
-          ) : null}
-        </View>
+          </>
+        ) : (
+          <>
+            <Text style={styles.label}>WhatsApp number</Text>
+            <View style={styles.phoneRow}>
+              <CountryCodePicker country={country} onChange={setCountry} disabled={submitting} />
+              <TextInput
+                style={[styles.input, styles.phoneInput]}
+                placeholder="8012345678"
+                placeholderTextColor={AUTH.textMuted}
+                keyboardType="phone-pad"
+                value={phone}
+                onChangeText={setPhone}
+                editable={!submitting}
+              />
+            </View>
+          </>
+        )}
 
         <Text style={styles.label}>Password</Text>
         <View style={styles.inputWrap}>
@@ -174,7 +158,7 @@ export default function LoginScreen({ navigation, route }) {
             secureTextEntry={!showPassword}
             value={password}
             onChangeText={setPassword}
-            editable={!submitting && !oauthBusy}
+            editable={!submitting}
             autoCapitalize="none"
             autoCorrect={false}
             textContentType="password"
@@ -184,37 +168,31 @@ export default function LoginScreen({ navigation, route }) {
             onPress={() => setShowPassword((prev) => !prev)}
             accessibilityRole="button"
             accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            disabled={submitting || oauthBusy}
           >
-            <Icon
-              name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-              size={22}
-              color={AUTH.textMuted}
-            />
+            <Icon name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={22} color={AUTH.textMuted} />
           </TouchableOpacity>
         </View>
 
         <TouchableOpacity
-          style={[styles.primaryBtn, (submitting || oauthBusy) && styles.primaryBtnDisabled]}
+          style={[styles.primaryBtn, submitting && styles.primaryBtnDisabled]}
           onPress={onLogin}
-          activeOpacity={0.9}
-          disabled={submitting || oauthBusy}
+          disabled={submitting}
         >
-          {submitting ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={styles.primaryBtnText}>Log in</Text>
-          )}
+          {submitting ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryBtnText}>Log in</Text>}
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.switchBtn}
+          onPress={() => setMethod((prev) => (prev === 'email' ? 'phone' : 'email'))}
+          disabled={submitting}
+        >
+          <Text style={styles.switchBtnText}>
+            {method === 'email' ? 'Use WhatsApp number' : 'Use email instead'}
+          </Text>
         </TouchableOpacity>
 
         {allowSkip ? (
-          <TouchableOpacity
-            style={[styles.skipBtn, (submitting || oauthBusy) && styles.skipBtnDisabled]}
-            onPress={onSkipAuth}
-            activeOpacity={0.9}
-            disabled={submitting || oauthBusy}
-          >
+          <TouchableOpacity style={styles.skipBtn} onPress={onSkipAuth} disabled={submitting}>
             <Text style={styles.skipBtnText}>Skip for now</Text>
           </TouchableOpacity>
         ) : null}
@@ -225,7 +203,6 @@ export default function LoginScreen({ navigation, route }) {
             Please Sign up.
           </Text>
         </Text>
-
         <Text style={styles.footer}>
           Forgot My Password?{' '}
           <Text style={styles.footerLink} onPress={() => navigation.navigate('PasswordRecovery')}>
@@ -238,58 +215,15 @@ export default function LoginScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-    backgroundColor: AUTH.bg,
-  },
-  scroll: {
-    paddingHorizontal: 24,
-    paddingTop: 8,
-  },
-  logoBlock: {
-    alignItems: 'center',
-    marginBottom: 28,
-  },
-  logoMark: {
-    marginBottom: 8,
-  },
-  brand: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: AUTH.text,
-    letterSpacing: -0.5,
-  },
-  socialBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 7,
-    borderWidth: 1,
-    borderColor: AUTH.socialBorder,
-    marginBottom: 12,
-    gap: 10,
-  },
-  socialBtnBusy: {
-    opacity: 0.55,
-  },
-  socialBtnText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: AUTH.text,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: AUTH.text,
-    marginBottom: 8,
-    marginTop: 18,
-  },
-  inputWrap: {
-    position: 'relative',
-    justifyContent: 'center',
-  },
+  flex: { flex: 1, backgroundColor: AUTH.bg },
+  scroll: { paddingHorizontal: 24, paddingTop: 8 },
+  logoBlock: { alignItems: 'center', marginBottom: 20 },
+  brand: { fontSize: 28, fontWeight: '800', color: AUTH.text, letterSpacing: -0.5, marginTop: 8 },
+  screenTitle: { fontSize: 26, fontWeight: '800', color: AUTH.text, marginBottom: 8 },
+  label: { fontSize: 14, fontWeight: '600', color: AUTH.text, marginBottom: 8, marginTop: 18 },
+  inputWrap: { position: 'relative', justifyContent: 'center' },
+  phoneRow: { flexDirection: 'row', gap: 10 },
+  phoneInput: { flex: 1, paddingRight: 18 },
   input: {
     height: 52,
     borderRadius: 7,
@@ -311,14 +245,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  eyeBtn: {
-    position: 'absolute',
-    right: 12,
-    height: 44,
-    width: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  eyeBtn: { position: 'absolute', right: 12, height: 44, width: 36, alignItems: 'center', justifyContent: 'center' },
   primaryBtn: {
     marginTop: 28,
     backgroundColor: AUTH.primary,
@@ -328,41 +255,31 @@ const styles = StyleSheet.create({
     minHeight: 54,
     justifyContent: 'center',
   },
-  primaryBtnDisabled: {
-    opacity: 0.85,
+  primaryBtnDisabled: { opacity: 0.85 },
+  primaryBtnText: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
+  switchBtn: { marginTop: 14, alignItems: 'center', paddingVertical: 8 },
+  switchBtnText: { color: AUTH.link, fontSize: 15, fontWeight: '700' },
+  whatsappBtn: {
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingVertical: 14,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: AUTH.socialBorder,
   },
-  primaryBtnText: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontWeight: '700',
-  },
+  whatsappBtnText: { fontSize: 16, fontWeight: '700', color: AUTH.text },
   skipBtn: {
     marginTop: 12,
     borderWidth: 1,
     borderColor: AUTH.border,
-    backgroundColor: '#FFFFFF',
     paddingVertical: 14,
     borderRadius: 7,
     alignItems: 'center',
-    justifyContent: 'center',
   },
-  skipBtnDisabled: {
-    opacity: 0.65,
-  },
-  skipBtnText: {
-    color: AUTH.text,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  footer: {
-    marginTop: 28,
-    textAlign: 'center',
-    fontSize: 15,
-    color: AUTH.text,
-    lineHeight: 22,
-  },
-  footerLink: {
-    color: AUTH.link,
-    fontWeight: '700',
-  },
+  skipBtnText: { color: AUTH.text, fontSize: 15, fontWeight: '600' },
+  footer: { marginTop: 24, textAlign: 'center', fontSize: 15, color: AUTH.text, lineHeight: 22 },
+  footerLink: { color: AUTH.link, fontWeight: '700' },
 });
