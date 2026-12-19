@@ -37,18 +37,20 @@ const pickupDetails = {
   deliveryMethod: "Pickup from vendor location",
 };
 
-test("paid order notices use names and full WhatsApp numbers", () => {
+test("paid order notices keep both parties anonymous", () => {
   const vendor = paidOrderNoticeBody(shippingDetails, "vendor");
   assert.match(vendor, /An order was paid for and here are the details/);
   assert.match(vendor, /Customer: Akpulu Fabian/);
-  assert.match(vendor, /WhatsApp: \+2348058704246/);
   assert.match(vendor, /Delivery-method: Shipping/);
   assert.match(vendor, /Shipping address: 12 Market Road, Awka, Anambra/);
   assert.match(vendor, /Amount paid: ₦15,500.00/);
   assert.match(vendor, /Payment made at: 19 Dec 2026, 4:15 pm/);
+  assert.match(vendor, /To protect users and prevent fraudulent activities, all personal contact details are kept confidential\. Please continue all communications through the DeeDyte app to ensure a secure and trusted transaction experience\./);
   assert.match(vendor, /Contact the Customer From The DeeDyte App:/);
   assert.match(vendor, /App Store: https:\/\/apps\.apple\.com\/app\/id6792328397/);
   assert.match(vendor, /Play Store: https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.thetabeam\.shopiva/);
+  assert.doesNotMatch(vendor, /WhatsApp:/);
+  assert.doesNotMatch(vendor, /\+234/);
   assert.doesNotMatch(vendor, /@/);
   assert.doesNotMatch(vendor, /^user:/m);
   assert.ok(vendor.length <= 1024);
@@ -57,9 +59,13 @@ test("paid order notices use names and full WhatsApp numbers", () => {
   assert.match(buyer, /You paid for an order and here are the details/);
   assert.match(buyer, /Shop name: Ada Stores/);
   assert.match(buyer, /Shop location: Awka, Anambra/);
-  assert.match(buyer, /WhatsApp: \+2348012345678/);
   assert.match(buyer, /Shipping address: 12 Market Road, Awka, Anambra/);
+  assert.match(buyer, /To protect users and prevent fraudulent activities, all personal contact details are kept confidential\. Please continue all communications through the DeeDyte app to ensure a secure and trusted transaction experience\./);
   assert.match(buyer, /Contact the Vendor From The DeeDyte App:/);
+  assert.match(buyer, /App Store: https:\/\/apps\.apple\.com\/app\/id6792328397/);
+  assert.match(buyer, /Play Store: https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.thetabeam\.shopiva/);
+  assert.doesNotMatch(buyer, /WhatsApp:/);
+  assert.doesNotMatch(buyer, /\+234/);
   assert.ok(buyer.length <= 1024);
 });
 

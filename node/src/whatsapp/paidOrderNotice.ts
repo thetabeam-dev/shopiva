@@ -159,27 +159,16 @@ export function paidOrderNoticeImageUrl(thumbnailUrl: unknown, images?: unknown)
   return fallback?.startsWith("https://") ? fallback : "";
 }
 
-function contactAppLines(role: NoticeRole): string[] {
-  const who = role === "vendor" ? "Customer" : "Vendor";
-  return [
-    `Contact the ${who} From The DeeDyte App:`,
-    `App Store: ${appStoreUrl()}`,
-    `Play Store: ${playStoreUrl()}`,
-  ];
-}
-
 function detailLines(details: PaidOrderNoticeDetails, role: NoticeRole): string[] {
   const lines = role === "vendor"
     ? [
         "An order was paid for and here are the details.",
         `Customer: ${details.buyerName}`,
-        `WhatsApp: ${details.buyerPhone}`,
       ]
     : [
         "You paid for an order and here are the details.",
         `Shop name: ${details.shopName}`,
         `Shop location: ${details.shopLocation}`,
-        `WhatsApp: ${details.shopPhone}`,
       ];
   lines.push(`Delivery-method: ${details.deliveryMethod}`);
   if (details.deliveryMethod === "Shipping") {
@@ -187,7 +176,11 @@ function detailLines(details: PaidOrderNoticeDetails, role: NoticeRole): string[
   }
   lines.push(`Amount paid: ${formatPaidAmount(details.amountPaid, details.currency)}`);
   lines.push(`Payment made at: ${details.paidAt}`);
-  lines.push(...contactAppLines(role));
+  lines.push("To protect users and prevent fraudulent activities, all personal contact details are kept confidential. Please continue all communications through the DeeDyte app to ensure a secure and trusted transaction experience.");
+  const who = role === "vendor" ? "Customer" : "Vendor";
+  lines.push(`Contact the ${who} From The DeeDyte App:`);
+  lines.push(`App Store: ${appStoreUrl()}`);
+  lines.push(`Play Store: ${playStoreUrl()}`);
   return lines;
 }
 
