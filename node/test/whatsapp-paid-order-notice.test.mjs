@@ -8,6 +8,7 @@ import {
   isPaidOrderPickup,
   paidOrderDeliveryMethod,
   paidOrderNoticeBody,
+  paidOrderNoticeImageUrl,
   paidOrderNoticeMessage,
   publicNoticeName,
   shopLocationLabel,
@@ -39,42 +40,52 @@ const pickupDetails = {
 test("paid order notices use names and full WhatsApp numbers", () => {
   const vendor = paidOrderNoticeBody(shippingDetails, "vendor");
   assert.match(vendor, /An order was paid for and here are the details/);
-  assert.match(vendor, /customer: Akpulu Fabian/);
-  assert.match(vendor, /phone: \+2348058704246/);
-  assert.match(vendor, /delivery-method: Shipping/);
-  assert.match(vendor, /shipping address: 12 Market Road, Awka, Anambra/);
-  assert.match(vendor, /amount paid: ₦15,500.00/);
-  assert.match(vendor, /payment made at: 19 Dec 2026, 4:15 pm/);
+  assert.match(vendor, /Customer: Akpulu Fabian/);
+  assert.match(vendor, /WhatsApp: \+2348058704246/);
+  assert.match(vendor, /Delivery-method: Shipping/);
+  assert.match(vendor, /Shipping address: 12 Market Road, Awka, Anambra/);
+  assert.match(vendor, /Amount paid: ₦15,500.00/);
+  assert.match(vendor, /Payment made at: 19 Dec 2026, 4:15 pm/);
+  assert.match(vendor, /Contact the Customer From The DeeDyte App:/);
+  assert.match(vendor, /App Store: https:\/\/apps\.apple\.com\/app\/id6792328397/);
+  assert.match(vendor, /Play Store: https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.thetabeam\.shopiva/);
   assert.doesNotMatch(vendor, /@/);
   assert.doesNotMatch(vendor, /^user:/m);
+  assert.ok(vendor.length <= 1024);
 
   const buyer = paidOrderNoticeBody(shippingDetails, "buyer");
   assert.match(buyer, /You paid for an order and here are the details/);
-  assert.match(buyer, /shop name: Ada Stores/);
-  assert.match(buyer, /shop location: Awka, Anambra/);
-  assert.match(buyer, /phone: \+2348012345678/);
-  assert.match(buyer, /shipping address: 12 Market Road, Awka, Anambra/);
+  assert.match(buyer, /Shop name: Ada Stores/);
+  assert.match(buyer, /Shop location: Awka, Anambra/);
+  assert.match(buyer, /WhatsApp: \+2348012345678/);
+  assert.match(buyer, /Shipping address: 12 Market Road, Awka, Anambra/);
+  assert.match(buyer, /Contact the Vendor From The DeeDyte App:/);
+  assert.ok(buyer.length <= 1024);
 });
 
 test("pickup notices omit the shipping address", () => {
   const vendor = paidOrderNoticeBody(pickupDetails, "vendor");
   const buyer = paidOrderNoticeBody(pickupDetails, "buyer");
-  assert.match(vendor, /delivery-method: Pickup from vendor location/);
-  assert.match(buyer, /delivery-method: Pickup from vendor location/);
-  assert.doesNotMatch(vendor, /shipping address:/);
-  assert.doesNotMatch(buyer, /shipping address:/);
+  assert.match(vendor, /Delivery-method: Pickup from vendor location/);
+  assert.match(buyer, /Delivery-method: Pickup from vendor location/);
+  assert.doesNotMatch(vendor, /Shipping address:/);
+  assert.doesNotMatch(buyer, /Shipping address:/);
 });
 
 test("paid order notice attaches the first item thumbnail and a view link", () => {
   const message = paidOrderNoticeMessage(
     shippingDetails,
     "buyer",
-    "https://www.deedyte.com/activities/orders?t=abc",
+    "https://www.deedyte.com/auth/whatsapp/order?t=abc",
   );
   assert.equal(message.kind, "cta");
-  assert.equal(message.title, "View order");
-  assert.equal(message.url, "https://www.deedyte.com/activities/orders?t=abc");
+  assert.equal(message.title, "View Full Order");
+  assert.equal(message.url, "https://www.deedyte.com/auth/whatsapp/order?t=abc");
   assert.equal(message.imageUrl, "https://cdn.example.com/item.jpg");
+  assert.equal(
+    paidOrderNoticeImageUrl("", ["https://cdn.example.com/fallback.jpg"]),
+    "https://cdn.example.com/fallback.jpg",
+  );
 });
 
 test("vendor paid-order view links open the vendor order page in the browser", () => {
@@ -120,7 +131,7 @@ test("cta messages can carry an image header", async () => {
       kind: "cta",
       body: "You paid for an order.",
       url: "https://www.deedyte.com/activities/orders?t=abc",
-      title: "View order",
+      title: "View Full Order",
       imageUrl: "https://cdn.example.com/item.jpg",
     },
     {
@@ -143,5 +154,5 @@ test("cta messages can carry an image header", async () => {
   );
   assert.equal(payload.interactive.header.type, "image");
   assert.equal(payload.interactive.header.image.link, "https://cdn.example.com/item.jpg");
-  assert.equal(payload.interactive.action.parameters.display_text, "View order");
+  assert.equal(payload.interactive.action.parameters.display_text, "View Full Order");
 });

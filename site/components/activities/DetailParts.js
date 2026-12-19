@@ -106,7 +106,7 @@ export function DetailHero({ referenceLabel, reference, total, createdAt, theme,
       <div className="act-od-hero__top">
         <div>
           <p className="act-od-hero__caption">{referenceLabel}</p>
-          <p className="act-od-hero__value">#{reference}</p>
+          <p className="act-od-hero__value act-od-hero__value--ref">#{reference}</p>
         </div>
         <div className="act-od-hero__end">
           <p className="act-od-hero__caption">Total</p>

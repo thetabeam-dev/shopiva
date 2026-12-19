@@ -683,7 +683,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 12px 0 0;
+  margin: 0 0 12px;
   color: var(--co-muted);
   font-size: 12px;
 }

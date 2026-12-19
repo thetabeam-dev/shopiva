@@ -1053,18 +1053,20 @@ export default function CheckoutPage() {
               <p className="co-summary__legal">
                 By submitting your order, you agree to our Terms of Use and acknowledge that you have read our Privacy Policy.
               </p>
-              <button
-                onClick={handlePayClick}
-                type="button"
-                className="co-cta"
-                disabled={items.length === 0 || totalNaira <= 0 || (!isPickup && vendorShippingFee == null && !selectedDelivery) || walletLoading}
-              >
-                {walletLoading ? "Opening account…" : `Submit order (${totals.units})`}
-              </button>
-              <p className="co-summary__lock">
-                <IoLockClosed size={14} />
-                You will not be charged until you review this order.
-              </p>
+              <div className="co-cta-bar">
+                <p className="co-summary__lock">
+                  <IoLockClosed size={14} />
+                  You will not be charged until you review this order.
+                </p>
+                <button
+                  onClick={handlePayClick}
+                  type="button"
+                  className="co-cta"
+                  disabled={items.length === 0 || totalNaira <= 0 || (!isPickup && vendorShippingFee == null && !selectedDelivery) || walletLoading}
+                >
+                  {walletLoading ? "Opening account…" : "Checkout Now"}
+                </button>
+              </div>
             </aside>
           </div>
         )}

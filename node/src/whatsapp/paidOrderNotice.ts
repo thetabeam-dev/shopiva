@@ -1,9 +1,10 @@
 import { db } from "../config/database.js";
+import { selectProductThumbnail } from "../media/productThumbnail.js";
 import { formatPhoneNumber } from "../utils/phone.js";
 import { isPickupShippingAddress } from "../utils/shippingAddress.js";
 import { sendWhatsAppMessage, type OutboundMessage } from "./client.js";
 import { missingMessagingSettings } from "./config.js";
-import { orderWhatsAppViewUrl, siteOrigin } from "./orderLink.js";
+import { appStoreUrl, orderWhatsAppViewUrl, playStoreUrl, siteOrigin } from "./orderLink.js";
 
 export type PaidOrderNoticeDetails = {
   orderId: number;
@@ -151,25 +152,42 @@ export function formatPaidAmount(amount: number, currency = "NGN"): string {
   return currency === "NGN" ? `₦${formatted}` : `${currency} ${formatted}`;
 }
 
+export function paidOrderNoticeImageUrl(thumbnailUrl: unknown, images?: unknown): string {
+  const thumbnail = clean(thumbnailUrl);
+  if (thumbnail.startsWith("https://")) return thumbnail;
+  const fallback = selectProductThumbnail(images);
+  return fallback?.startsWith("https://") ? fallback : "";
+}
+
+function contactAppLines(role: NoticeRole): string[] {
+  const who = role === "vendor" ? "Customer" : "Vendor";
+  return [
+    `Contact the ${who} From The DeeDyte App:`,
+    `App Store: ${appStoreUrl()}`,
+    `Play Store: ${playStoreUrl()}`,
+  ];
+}
+
 function detailLines(details: PaidOrderNoticeDetails, role: NoticeRole): string[] {
   const lines = role === "vendor"
     ? [
         "An order was paid for and here are the details.",
-        `customer: ${details.buyerName}`,
-        `phone: ${details.buyerPhone}`,
+        `Customer: ${details.buyerName}`,
+        `WhatsApp: ${details.buyerPhone}`,
       ]
     : [
         "You paid for an order and here are the details.",
-        `shop name: ${details.shopName}`,
-        `shop location: ${details.shopLocation}`,
-        `phone: ${details.shopPhone}`,
+        `Shop name: ${details.shopName}`,
+        `Shop location: ${details.shopLocation}`,
+        `WhatsApp: ${details.shopPhone}`,
       ];
-  lines.push(`delivery-method: ${details.deliveryMethod}`);
+  lines.push(`Delivery-method: ${details.deliveryMethod}`);
   if (details.deliveryMethod === "Shipping") {
-    lines.push(`shipping address: ${details.shippingAddress}`);
+    lines.push(`Shipping address: ${details.shippingAddress}`);
   }
-  lines.push(`amount paid: ${formatPaidAmount(details.amountPaid, details.currency)}`);
-  lines.push(`payment made at: ${details.paidAt}`);
+  lines.push(`Amount paid: ${formatPaidAmount(details.amountPaid, details.currency)}`);
+  lines.push(`Payment made at: ${details.paidAt}`);
+  lines.push(...contactAppLines(role));
   return lines;
 }
 
@@ -182,12 +200,12 @@ export function paidOrderNoticeMessage(
   role: NoticeRole,
   viewUrl: string,
 ): OutboundMessage {
-  const imageUrl = details.thumbnailUrl.startsWith("https://") ? details.thumbnailUrl : "";
+  const imageUrl = paidOrderNoticeImageUrl(details.thumbnailUrl);
   return {
     kind: "cta",
     body: paidOrderNoticeBody(details, role),
     url: viewUrl,
-    title: "View order",
+    title: "View Full Order",
     ...(imageUrl ? { imageUrl } : {}),
   };
 }
@@ -244,6 +262,7 @@ async function loadPaidOrderNotice(orderId: number): Promise<{
     shop_phone: string | null;
     shop_location: unknown;
     thumbnail_url: string | null;
+    product_images: string[] | null;
   }>(
     `SELECT o.id,
             o.customer_id::text AS customer_id,
@@ -274,7 +293,15 @@ async function loadPaidOrderNotice(orderId: number): Promise<{
               WHERE oi.order_id = o.id
               ORDER BY oi.id
               LIMIT 1
-            ) AS thumbnail_url
+            ) AS thumbnail_url,
+            (
+              SELECT p.images
+              FROM order_items oi
+              JOIN products p ON p.id::text = oi.item_id
+              WHERE oi.order_id = o.id
+              ORDER BY oi.id
+              LIMIT 1
+            ) AS product_images
      FROM orders o
      LEFT JOIN users buyer ON buyer.id::text = o.customer_id
      LEFT JOIN whatsapp_customer_identities identity ON identity.user_id = buyer.id
@@ -321,7 +348,7 @@ async function loadPaidOrderNotice(orderId: number): Promise<{
       amountPaid: Number(row.total_paid || 0),
       currency: clean(row.currency) || "NGN",
       paidAt: formatPaidAt(paidAt),
-      thumbnailUrl: clean(row.thumbnail_url),
+      thumbnailUrl: paidOrderNoticeImageUrl(row.thumbnail_url, row.product_images),
     },
   };
 }
@@ -345,7 +372,15 @@ async function sendRoleNotice(
   }
   if (!(await claimNotice(orderId, role))) return;
   try {
-    await sendWhatsAppMessage(to, paidOrderNoticeMessage(details, role, viewUrl));
+    const message = paidOrderNoticeMessage(details, role, viewUrl);
+    if (message.kind === "cta" && !message.imageUrl) {
+      console.error(JSON.stringify({
+        event: "whatsapp.paid_order_notice_missing_thumbnail",
+        orderId,
+        role,
+      }));
+    }
+    await sendWhatsAppMessage(to, message);
   } catch (error) {
     await releaseNotice(orderId, role).catch(() => undefined);
     console.error(JSON.stringify({
