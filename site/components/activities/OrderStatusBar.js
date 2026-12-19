@@ -6,9 +6,8 @@
  * The buyer's action bar pinned to the bottom of the order detail, like the mobile app:
  * one button, coloured by the fulfilment status, labelled with what happens next
  * ("Order shipped", "Release Funds To Complete Order", "Confirm delivery", ...).
- * Paying, confirming delivery and releasing funds run in the DeeDyte app (wallet and
- * realtime escrow), so on the web those presses open the same status pop-up the app uses
- * for steps with no action, with the instruction. "View dispute" opens the dispute.
+ * Confirming delivery and releasing funds run on the site through the same socket
+ * events the app uses.
  *
  * @module components/activities/OrderStatusBar
  */
@@ -17,13 +16,35 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { IoInformationCircleOutline } from "react-icons/io5";
+import { ACTIVITY_UPDATE_EVENT } from "../../lib/activitySocket";
+import { emitChatSocketAck } from "../../lib/chatSocket";
 import { buyerActionLabel, DEFAULT_STATUS_THEME, releaseCountdownLabel, STATUS_THEME } from "../../lib/orderDetailUi";
+import { getCookie } from "../../reusables/shopBackendAuth";
 import { DETAIL_KINDS, useActivityDetail } from "./ActivityDetailContext";
 import "./assets/status-bar.css";
 
 // ============================================================================
 // HELPERS
 // ============================================================================
+
+function customerIdFromCookie() {
+  const token = getCookie("customer_secret");
+  if (!token) return null;
+  try {
+    const raw = (token.split(".")[1] || "").replace(/-/g, "+").replace(/_/g, "/");
+    const padded = raw + "=".repeat((4 - (raw.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded));
+    const id = Number(payload?.id ?? payload?.userId);
+    return Number.isFinite(id) && id > 0 ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+function refreshOrders() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(ACTIVITY_UPDATE_EVENT, { detail: { kinds: ["order"] } }));
+}
 
 /**
  * Body of the pop-up opened by the button (app wording, adapted where the app does the work)
@@ -39,10 +60,6 @@ function infoBody(detail, label, themeLabel) {
     case "order_accepted":
       if (detail.awaitingPayment) return "Open this order in the DeeDyte app to pay from your wallet.";
       break;
-    case "order_delivered":
-      return "Open this order in the DeeDyte app to confirm that you received it. If something is wrong, raise a dispute instead.";
-    case "order_confirmed":
-      return "Open this order in the DeeDyte app to release the funds to the vendor now. Otherwise they are released automatically when the countdown ends.";
     case "order_cancelled":
       return "This order has been cancelled. No further actions are available.";
     case "order_rejected":
@@ -68,6 +85,9 @@ export default function OrderStatusBar({ detail }) {
   const router = useRouter();
   const { openDetail } = useActivityDetail();
   const [infoOpen, setInfoOpen] = useState(false);
+  const [confirmKind, setConfirmKind] = useState(/** @type {null | "delivery" | "release"} */ (null));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const theme = STATUS_THEME[detail.statusKey] || DEFAULT_STATUS_THEME;
@@ -76,26 +96,94 @@ export default function OrderStatusBar({ detail }) {
     isPickup: detail.isPickup,
   });
   const confirmed = detail.statusKey === "order_confirmed";
+  const delivered = detail.statusKey === "order_delivered";
 
-  // The release countdown ticks every second
   useEffect(() => {
     if (!confirmed) return undefined;
     const timer = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [confirmed]);
 
-  // Esc closes the pop-up (and must not close the detail behind it)
   useEffect(() => {
-    if (!infoOpen) return undefined;
+    if (!infoOpen && !confirmKind) return undefined;
     const onKey = (e) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        setInfoOpen(false);
+        if (!busy) {
+          setInfoOpen(false);
+          setConfirmKind(null);
+          setError("");
+        }
       }
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, [infoOpen]);
+  }, [infoOpen, confirmKind, busy]);
+
+  const closeConfirm = () => {
+    if (busy) return;
+    setConfirmKind(null);
+    setError("");
+  };
+
+  const onConfirmDelivery = async () => {
+    const orderId = Number(detail.orderId ?? detail.id);
+    if (!Number.isFinite(orderId) || orderId <= 0) {
+      setError("This order could not be confirmed.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const actorId = customerIdFromCookie();
+      const response = await emitChatSocketAck("order_confirmed", {
+        order_id: orderId,
+        event_type: "confirmation",
+        stage: "order_confirmed",
+        actor_type: "customer",
+        actor_id: actorId,
+        outcome: "success",
+        recipient: detail.shop?.ownerId ?? null,
+        meta: JSON.stringify({
+          receivedAllItems: true,
+          itemsInGoodCondition: true,
+        }),
+      });
+      if (!response?.success) {
+        setError(response?.message || "Could not confirm delivery. Please try again.");
+        return;
+      }
+      setConfirmKind(null);
+      refreshOrders();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not confirm delivery. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onReleaseFunds = async () => {
+    const orderId = Number(detail.orderId ?? detail.id);
+    if (!Number.isFinite(orderId) || orderId <= 0) {
+      setError("Funds could not be released for this order.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const response = await emitChatSocketAck("order_release_funds", { order_id: orderId });
+      if (!response?.success) {
+        setError(response?.message || "Could not release funds. Please try again.");
+        return;
+      }
+      setConfirmKind(null);
+      refreshOrders();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not release funds. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const onPress = () => {
     if (detail.statusKey === "order_disputed" && detail.dispute?.id) {
@@ -103,8 +191,25 @@ export default function OrderStatusBar({ detail }) {
       router.push("/activities/disputes");
       return;
     }
+    if (delivered) {
+      setError("");
+      setConfirmKind("delivery");
+      return;
+    }
+    if (confirmed) {
+      setError("");
+      setConfirmKind("release");
+      return;
+    }
     setInfoOpen(true);
   };
+
+  const confirmTitle = confirmKind === "release" ? "Release funds?" : "Confirm delivery";
+  const confirmBody =
+    confirmKind === "release"
+      ? "The vendor will receive payment for this order and it will be marked as completed. Only do this if you are happy with your order."
+      : "Confirm that you received this order. After that you can release the funds to the vendor.";
+  const confirmAction = confirmKind === "release" ? "Release funds" : "Confirm delivery";
 
   return (
     <>
@@ -113,9 +218,10 @@ export default function OrderStatusBar({ detail }) {
         className="act-sb-btn"
         style={{ backgroundColor: theme.dot }}
         onClick={onPress}
+        disabled={busy}
       >
-        <span className="act-sb-btn__label">{label}</span>
-        {confirmed ? (
+        <span className="act-sb-btn__label">{busy && (delivered || confirmed) ? (confirmed ? "Releasing funds…" : "Confirming…") : label}</span>
+        {confirmed && !busy ? (
           <span className="act-sb-btn__sub">{releaseCountdownLabel(detail.releaseAtMs, nowMs)}</span>
         ) : null}
       </button>
@@ -143,6 +249,42 @@ export default function OrderStatusBar({ detail }) {
                 >
                   OK
                 </button>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
+
+      {confirmKind && typeof document !== "undefined"
+        ? createPortal(
+            <div className="act-sb-modal" role="presentation" onClick={closeConfirm}>
+              <div
+                className="act-sb-modal__card"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="act-sb-confirm-title"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <IoInformationCircleOutline size={44} color={theme.dot} aria-hidden="true" />
+                <h3 id="act-sb-confirm-title" className="act-sb-modal__title">
+                  {confirmTitle}
+                </h3>
+                <p className="act-sb-modal__body">{confirmBody}</p>
+                {error ? <p className="act-sb-modal__error">{error}</p> : null}
+                <div className="act-sb-modal__actions">
+                  <button type="button" className="act-sb-modal__cancel" onClick={closeConfirm} disabled={busy}>
+                    Not yet
+                  </button>
+                  <button
+                    type="button"
+                    className="act-sb-modal__ok"
+                    style={{ backgroundColor: theme.dot }}
+                    onClick={() => void (confirmKind === "release" ? onReleaseFunds() : onConfirmDelivery())}
+                    disabled={busy}
+                  >
+                    {busy ? "Please wait…" : confirmAction}
+                  </button>
+                </div>
               </div>
             </div>,
             document.body,

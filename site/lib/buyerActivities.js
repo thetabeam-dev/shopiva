@@ -299,6 +299,7 @@ function mapApiRowToOrderDetail(data) {
       name: String(shop.name ?? "Shop"),
       meta: [location.city, location.state, location.country].filter(Boolean).join(", ") || "Shop location unavailable",
       phone,
+      ownerId: shop.owner?.id ?? shop.ownerid ?? shop.owner ?? null,
     },
   };
 }

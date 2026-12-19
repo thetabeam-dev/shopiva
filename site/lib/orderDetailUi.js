@@ -371,7 +371,7 @@ export function buyerTurnHint(statusKey, awaitingBuyerPayment) {
   }
   if (status === "order_disputed") return "A dispute is open on this order.";
   if (awaitingBuyerPayment) return "Your turn. Pay for this order in the DeeDyte app.";
-  if (status === "order_delivered") return "Your turn. Confirm in the DeeDyte app that you received this order.";
+  if (status === "order_delivered") return "Your turn. Confirm that you received this order.";
   if (status === "unpaid") return "Waiting on the shop to set the shipping fee before you can pay.";
   if (status === "order_confirmed") {
     return "Happy with your order? Release the funds to the vendor, or they will be released automatically when the countdown ends.";
