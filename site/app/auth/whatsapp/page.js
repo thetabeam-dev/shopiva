@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import WhatsAppMagicLinkClient from "./WhatsAppMagicLinkClient";
+import WhatsAppSigningIn from "./WhatsAppSigningIn";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,14 @@ export const metadata = {
 
 export default function WhatsAppMagicLinkPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-center text-muted">Signing you in…</div>}>
+    <Suspense
+      fallback={
+        <WhatsAppSigningIn
+          title="Signing you in"
+          message="Opening your DeeDyte page from WhatsApp."
+        />
+      }
+    >
       <WhatsAppMagicLinkClient />
     </Suspense>
   );
