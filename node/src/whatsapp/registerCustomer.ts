@@ -5,6 +5,7 @@ import { sendEmail } from "../services/email.js";
 import { baseTemplate } from "../templates/email/base.js";
 import { findCustomerByIdentity, e164FromWhatsApp, subscriberFromWhatsApp } from "./customerIdentity.js";
 import { identityForFlowToken, rememberRegisteredCustomer } from "./flowSession.js";
+import { sendWhatsAppMessage } from "./client.js";
 
 const ACTIVATION_TTL_MS = 24 * 60 * 60 * 1000;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -29,10 +30,31 @@ function activationEmail(fname: string, link: string): string {
   return baseTemplate(`
     <h2>Activate your DeeDyte account</h2>
     <p>Hi ${fname},</p>
-    <p>Your DeeDyte account was created from WhatsApp. Use this single-use link to confirm your email and choose your password:</p>
+    <p>Your DeeDyte account was created from WhatsApp. Use this single-use link to confirm your email. Sign in with your email and your WhatsApp phone number as the password:</p>
     <p><a href="${link}">Activate your account</a></p>
     <p style="font-size: 14px; color: #6b7280;">This link expires in 24 hours. If you did not create a DeeDyte account, you can ignore this email.</p>
   `, "Activate your DeeDyte account");
+}
+
+async function sendSignupCredentials(to: string, email: string, phone: string): Promise<void> {
+  const recipient = to.trim();
+  if (!recipient) return;
+  const body = [
+    "Your DeeDyte account has been created.",
+    `email: ${email}`,
+    `password: ${phone}`,
+    `phone: ${phone}`,
+    "",
+    "Change your password on the app.",
+  ].join("\n");
+  try {
+    await sendWhatsAppMessage(recipient, { kind: "text", body });
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.signup_credentials_failed",
+      error: error instanceof Error ? error.message : "send failed",
+    }));
+  }
 }
 
 async function issueActivation(userId: number, email: string, fname: string): Promise<void> {
@@ -73,8 +95,8 @@ export async function registerWhatsAppCustomer(
 
   const subscriber = subscriberFromWhatsApp(identity.phone);
   const bsuid = identity.bsuid.trim();
-  if (!subscriber && !bsuid) {
-    return { ok: false, message: "WhatsApp did not provide a phone number or user identity for this chat." };
+  if (!subscriber) {
+    return { ok: false, message: "WhatsApp did not provide a phone number for this chat." };
   }
 
   const existing = await findCustomerByIdentity(identity);
@@ -136,7 +158,7 @@ export async function registerWhatsAppCustomer(
       }
     }
 
-    const password = await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 10);
+    const password = await bcrypt.hash(subscriber, 10);
     const inserted = await client.query<{ id: number }>(
       `INSERT INTO users (
          role, fname, lname, email, phone, provider, password,
@@ -168,6 +190,8 @@ export async function registerWhatsAppCustomer(
     client.release();
   }
 
+  await sendSignupCredentials(identity.phone || identity.bsuid, email, subscriber);
+
   try {
     await issueActivation(userId, email, firstName);
   } catch (error) {
@@ -183,11 +207,9 @@ export async function registerWhatsAppCustomer(
   return { ok: true };
 }
 
-export async function activateWhatsAppAccount(rawToken: unknown, rawPassword: unknown): Promise<void> {
+export async function activateWhatsAppAccount(rawToken: unknown): Promise<void> {
   const token = typeof rawToken === "string" ? rawToken.trim() : "";
-  const password = typeof rawPassword === "string" ? rawPassword : "";
   if (!token) throw new Error("This activation link is invalid or has expired.");
-  if (password.length < 8) throw new Error("Password must be at least 8 characters.");
 
   const pool = await db();
   const client = await pool.connect();
@@ -205,12 +227,11 @@ export async function activateWhatsAppAccount(rawToken: unknown, rawPassword: un
       await client.query("ROLLBACK");
       throw new Error("This activation link is invalid or has expired.");
     }
-    const passwordHash = await bcrypt.hash(password, 10);
     await client.query(
       `UPDATE users
-       SET password = $2, isemailverified = true, isverified = true, updatedat = NOW()
+       SET isemailverified = true, isverified = true, updatedat = NOW()
        WHERE id = $1`,
-      [activation.user_id, passwordHash],
+      [activation.user_id],
     );
     await client.query(
       `UPDATE account_activations SET used_at = NOW() WHERE id = $1`,

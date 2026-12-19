@@ -5,7 +5,7 @@ export type OutboundRow = { id: string; title: string; description?: string };
 
 export type OutboundMessage =
   | { kind: "text"; body: string }
-  | { kind: "buttons"; body: string; buttons: OutboundButton[] }
+  | { kind: "buttons"; body: string; buttons: OutboundButton[]; image?: string }
   | { kind: "list"; body: string; button: string; rows: OutboundRow[] }
   | { kind: "image"; link: string; caption?: string }
   | { kind: "cta"; body: string; url: string; title: string }
@@ -28,6 +28,53 @@ export type OutboundMessage =
     };
 
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
+const INTERACTIVE_BODY_MAX = 1024;
+const SHOP_BUTTON: OutboundButton = { id: "cmd:shop", title: "Start Shopping" };
+
+function shopFollowUp(): OutboundMessage {
+  return {
+    kind: "buttons",
+    body: "Tap Start Shopping to open the shop again.",
+    buttons: [SHOP_BUTTON],
+  };
+}
+
+function buttonsWithShopLast(buttons: OutboundButton[]): OutboundButton[] {
+  const others = buttons.filter((button) => button.id !== SHOP_BUTTON.id);
+  return [...others.slice(0, 2), SHOP_BUTTON];
+}
+
+/** Adds the /shop return button. Message types that cannot carry reply buttons get a follow-up. */
+export function withShopReturn(message: OutboundMessage): { primary: OutboundMessage; followUp: OutboundMessage | null } {
+  if (message.kind === "text") {
+    if (message.body.length <= INTERACTIVE_BODY_MAX) {
+      return {
+        primary: { kind: "buttons", body: message.body, buttons: [SHOP_BUTTON] },
+        followUp: null,
+      };
+    }
+    return { primary: message, followUp: shopFollowUp() };
+  }
+  if (message.kind === "buttons") {
+    return {
+      primary: { ...message, buttons: buttonsWithShopLast(message.buttons) },
+      followUp: null,
+    };
+  }
+  if (message.kind === "image") {
+    const body = (message.caption || "DeeDyte").slice(0, INTERACTIVE_BODY_MAX);
+    return {
+      primary: {
+        kind: "buttons",
+        body,
+        buttons: [SHOP_BUTTON],
+        ...(message.link.startsWith("https://") ? { image: message.link } : {}),
+      },
+      followUp: null,
+    };
+  }
+  return { primary: message, followUp: shopFollowUp() };
+}
 
 function payloadFor(to: string, message: OutboundMessage): Record<string, unknown> {
   const base = /^\d{8,15}$/.test(to)
@@ -51,7 +98,10 @@ function payloadFor(to: string, message: OutboundMessage): Record<string, unknow
       type: "interactive",
       interactive: {
         type: "button",
-        body: { text: message.body },
+        ...(message.image?.startsWith("https://")
+          ? { header: { type: "image", image: { link: message.image } } }
+          : {}),
+        body: { text: message.body.slice(0, INTERACTIVE_BODY_MAX) },
         action: {
           buttons: message.buttons.slice(0, 3).map((button) => ({
             type: "reply",
@@ -171,11 +221,11 @@ function payloadFor(to: string, message: OutboundMessage): Record<string, unknow
   };
 }
 
-export async function sendWhatsAppMessage(
+async function sendOnce(
   to: string,
   message: OutboundMessage,
-  config: WhatsAppMessagingConfig = getMessagingConfig(),
-  fetchImpl: typeof fetch = fetch,
+  config: WhatsAppMessagingConfig,
+  fetchImpl: typeof fetch,
 ): Promise<string> {
   const missing = missingMessagingSettings(config);
   if (missing.length > 0) {
@@ -226,4 +276,25 @@ export async function sendWhatsAppMessage(
     }
   }
   throw new Error(lastError);
+}
+
+export async function sendWhatsAppMessage(
+  to: string,
+  message: OutboundMessage,
+  config: WhatsAppMessagingConfig = getMessagingConfig(),
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const { primary, followUp } = withShopReturn(message);
+  const id = await sendOnce(to, primary, config, fetchImpl);
+  if (followUp) {
+    try {
+      await sendOnce(to, followUp, config, fetchImpl);
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "whatsapp.shop_button_failed",
+        error: error instanceof Error ? error.message : "send failed",
+      }));
+    }
+  }
+  return id;
 }

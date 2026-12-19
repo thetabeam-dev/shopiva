@@ -22,6 +22,7 @@ import { SessionProvider } from "next-auth/react";
 import store from "../redux/store";
 import AuthLayout from "../layouts/Auth";
 import DownloadAppGate, { isWebAllowedPath } from "../components/DownloadAppGate";
+import ActivityLiveListener from "../components/ActivityLiveListener";
 
 // Entrepreneur Layout Imports
 import EntrepreneurRestrictedLayout from "../layouts/Entrepreneur/Restricted";
@@ -152,6 +153,7 @@ export default function App({ session, children }) {
 
   return (
     <>
+      <ActivityLiveListener />
       <AppShell session={session} pathname={pathname}>{children}</AppShell>
       {/* {isWebAllowedPath(pathname) ? null : <DownloadAppGate />} */}
     </>

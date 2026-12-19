@@ -61,19 +61,28 @@ function publish(kinds) {
   window.dispatchEvent(new CustomEvent(ACTIVITY_UPDATE_EVENT, { detail: { kinds } }));
 }
 
+/** @param {string} event */
+function kindsForEvent(event) {
+  if (ORDER_SOCKET_EVENTS.includes(event)) return ["order"];
+  if (RETURN_SOCKET_EVENTS.includes(event)) return ["return"];
+  if (DISPUTE_SOCKET_EVENTS.includes(event)) return ["dispute", "order"];
+  return null;
+}
+
 /** @param {import("socket.io-client").Socket} socket */
 function bindDomainListeners(socket) {
   if (!socket || socket.__siteActivityBound) return;
   socket.__siteActivityBound = true;
-  for (const event of ORDER_SOCKET_EVENTS) {
-    socket.on(event, () => publish(["order"]));
-  }
-  for (const event of RETURN_SOCKET_EVENTS) {
-    socket.on(event, () => publish(["return"]));
-  }
-  for (const event of DISPUTE_SOCKET_EVENTS) {
-    socket.on(event, () => publish(["dispute", "order"]));
-  }
+  socket.onAny((event) => {
+    const kinds = kindsForEvent(String(event || ""));
+    if (kinds) publish(kinds);
+  });
+}
+
+async function connectCustomerSocket() {
+  const socket = await connectChatSocket();
+  if (socket) bindDomainListeners(socket);
+  return socket;
 }
 
 async function connectVendorSocket() {
@@ -95,6 +104,7 @@ async function connectVendorSocket() {
         reconnectionAttempts: 5,
         auth: { token },
       });
+      bindDomainListeners(vendorSocket);
     } else {
       vendorSocket.auth = { token };
     }
@@ -121,15 +131,18 @@ async function connectVendorSocket() {
 }
 
 /**
- * Opens the signed-in socket and starts forwarding order, return, and dispute events.
+ * Opens every signed-in socket and starts forwarding order, return, and dispute events.
+ * A customer cookie and a vendor cookie can both be present, so both rooms are joined.
  * @param {"customer"|"entrepreneur"} [role]
  */
 export async function ensureActivitySocket(role) {
-  const vendor =
-    role === "entrepreneur" ||
-    (typeof window !== "undefined" && window.location.pathname.startsWith("/entrepreneur"));
-  if (vendor) return connectVendorSocket();
-  const socket = await connectChatSocket();
-  if (socket) bindDomainListeners(socket);
-  return socket;
+  if (role === "entrepreneur") return connectVendorSocket();
+  if (role === "customer") return connectCustomerSocket();
+  const [customer, vendor] = await Promise.all([connectCustomerSocket(), connectVendorSocket()]);
+  return customer || vendor;
+}
+
+/** Connect whichever signed-in sockets are available on this page. */
+export async function startActivitySockets() {
+  return ensureActivitySocket();
 }
