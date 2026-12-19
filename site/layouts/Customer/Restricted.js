@@ -197,6 +197,15 @@ function CustomerRestrictedLayout({ children }) {
     };
   }, [handleKeyDown]);
 
+  useEffect(() => {
+    const onSession = () => {
+      setAuthModalOpen(false);
+      recheck();
+    };
+    window.addEventListener("customer-session", onSession);
+    return () => window.removeEventListener("customer-session", onSession);
+  }, [recheck]);
+
   const handleResize = useCallback(() => {
     setScreenWidth(window.innerWidth);
   }, []);

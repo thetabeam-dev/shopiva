@@ -779,7 +779,7 @@ test("order smart-link tokens are signed, short-lived, and platform-aware", () =
   assert.equal(detectStorePlatform("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"), "ios");
   assert.equal(detectStorePlatform("Mozilla/5.0 (Linux; Android 14)"), "android");
   assert.equal(detectStorePlatform("Mozilla/5.0 (Macintosh; Intel Mac OS X)"), "other");
-  assert.match(orderSmartLink("7"), /^https:\/\/www\.deedyte\.com\/activities\/orders\?t=/);
+  assert.match(orderSmartLink("7"), /^https:\/\/www\.deedyte\.com\/auth\/whatsapp\/order\?t=/);
 });
 
 test("WhatsApp checkout prefill tokens carry buyer details", () => {

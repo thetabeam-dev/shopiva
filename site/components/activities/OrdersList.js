@@ -55,15 +55,25 @@ export default function OrdersList() {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
 
-  // WhatsApp "View Full Order" lands here with a signed token. The shell then
-  // shows the same detail as a tap on the order: a side column on a laptop,
-  // and a sheet over the list on a phone.
+  // WhatsApp "View order" can land here with a signed token, including links
+  // already sent before the dedicated login page. Sign the buyer in from that
+  // token, then open the same detail as a tap on the order.
   useEffect(() => {
     const token = new URLSearchParams(window.location.search).get("t")?.trim() || "";
     if (!token) return undefined;
     let cancelled = false;
     (async () => {
       try {
+        const login = await fetch("/api/auth/whatsapp/order-exchange", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ token }),
+        });
+        const loginData = await login.json().catch(() => ({}));
+        if (!cancelled && login.ok && loginData?.ok) {
+          window.dispatchEvent(new Event("customer-session"));
+        }
         const res = await fetch(`${API_BACKEND}/l/order/${encodeURIComponent(token)}/resolve`);
         const data = await res.json().catch(() => ({}));
         if (cancelled || !res.ok || data?.ok !== true || !data.orderId) return;

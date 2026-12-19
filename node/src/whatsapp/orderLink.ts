@@ -89,9 +89,7 @@ export function orderActivitiesUrl(token: string): string {
 }
 
 export function orderSmartLink(orderId: string): string {
-  const token = createOrderLinkToken(orderId);
-  if (!token) return `${siteOrigin()}/activities/orders`;
-  return orderActivitiesUrl(token);
+  return orderWhatsAppViewUrl(orderId, "buyer");
 }
 
 /** WhatsApp View order link. Opening it signs the matching buyer or vendor in. */
@@ -180,7 +178,7 @@ export function WhatsAppOrderLinkController(req: Request, res: Response): void {
     res.status(404).type("html").send("<!doctype html><title>Link expired</title><p>This order link is invalid or has expired. Open the order again from WhatsApp.</p>");
     return;
   }
-  res.redirect(302, orderActivitiesUrl(token));
+  res.redirect(302, `${siteOrigin()}/auth/whatsapp/order?t=${encodeURIComponent(token)}`);
 }
 
 export function WhatsAppOrderLinkResolveController(req: Request, res: Response): void {
