@@ -29,7 +29,26 @@ test("variant choices keep Flow title and metadata limits", () => {
   }]);
   assert.equal(choice.title.length <= 30, true);
   assert.equal(choice.metadata.length <= 20, true);
+  assert.match(choice.description, /Colour: Yellow/);
+  assert.match(choice.description, /Size: xxl/);
+  assert.match(choice.description, /Material: wool/);
+  assert.match(choice.description, /Condition: new/);
   assert.match(choice.description, /NGN 25,000/);
   assert.equal(choice.metadata, "15 available");
   assert.equal(choice.color, "#F9A825");
+});
+
+test("each variant keeps its own features together", () => {
+  const choices = flowVariantChoices([
+    { id: "1", price: 24500, stock: 4, attributes: { colour: "Black", size: "xl", material: "wool" } },
+    { id: "2", price: 25000, stock: 6, attributes: { colour: "Yellow", size: "l", material: "cotton" } },
+  ]);
+  assert.match(choices[0].description, /Colour: Black/);
+  assert.match(choices[0].description, /Size: xl/);
+  assert.match(choices[0].description, /Material: wool/);
+  assert.doesNotMatch(choices[0].description, /Yellow|cotton/);
+  assert.match(choices[1].description, /Colour: Yellow/);
+  assert.match(choices[1].description, /Size: l/);
+  assert.match(choices[1].description, /Material: cotton/);
+  assert.doesNotMatch(choices[1].description, /Black|wool/);
 });

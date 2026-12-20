@@ -35,7 +35,6 @@ export type FlowConfigurationInput = {
 };
 
 const MAX_FLOW_QUANTITY = 20;
-const MAX_ATTRIBUTE_DROPDOWNS = 4;
 
 const COLOR_HEX: Record<string, string> = {
   black: "#111111",
@@ -66,6 +65,16 @@ function variantLabel(variant: StorefrontVariantDto): string {
     .map((value) => String(value ?? "").trim())
     .filter(Boolean);
   return parts.join(" / ") || "Option";
+}
+
+function variantFeatureLabel(variant: StorefrontVariantDto): string {
+  const parts = Object.entries(variant.attributes ?? {})
+    .map(([key, value]) => {
+      const text = String(value ?? "").trim();
+      return text ? `${humanizeAttr(key)}: ${text}` : "";
+    })
+    .filter(Boolean);
+  return parts.join(" · ") || variantLabel(variant);
 }
 
 function humanizeAttr(key: string): string {
@@ -129,11 +138,12 @@ export function flowVariantChoices(
     const price = Number(variant.price);
     const stock = Number(variant.stock) || 0;
     const label = variantLabel(variant);
+    const features = variantFeatureLabel(variant);
     const priceText = Number.isFinite(price) && price > 0 ? money(currency, price) : "";
     const choice: FlowChoice = {
       id,
-      title: clipFlowText(parts.slice(0, 2).join(" / ") || label, 30),
-      description: clipFlowText([label, priceText].filter(Boolean).join(" · "), 300),
+      title: clipFlowText(label, 30),
+      description: clipFlowText([features, priceText].filter(Boolean).join(" · "), 300),
       metadata: stockMetadata(stock),
     };
     const swatch = parts.map(colorHex).find(Boolean);
@@ -142,45 +152,9 @@ export function flowVariantChoices(
   }).slice(0, 20);
 }
 
-function attributeKeys(variants: StorefrontVariantDto[]): string[] {
-  const keys: string[] = [];
-  for (const variant of variants) {
-    for (const key of Object.keys(variant.attributes ?? {})) {
-      if (key && !keys.includes(key)) keys.push(key);
-    }
-  }
-  return keys;
-}
-
 function purchasableVariants(variants: StorefrontVariantDto[], allowBackorder: boolean): StorefrontVariantDto[] {
   if (allowBackorder) return variants;
   return variants.filter((variant) => (Number(variant.stock) || 0) > 0);
-}
-
-function attributeChoices(variants: StorefrontVariantDto[], key: string): FlowChoice[] {
-  const values: string[] = [];
-  for (const variant of variants) {
-    const value = String(variant.attributes?.[key] ?? "").trim();
-    if (value && !values.includes(value)) values.push(value);
-  }
-  const colorKey = /colou?r/.test(key);
-  return values.slice(0, 20).map((value) => {
-    const matches = variants.filter((variant) => String(variant.attributes?.[key] ?? "").trim() === value);
-    const prices = matches.map((variant) => Number(variant.price)).filter((price) => Number.isFinite(price) && price > 0);
-    const stock = matches.reduce((sum, variant) => sum + (Number(variant.stock) || 0), 0);
-    const choice: FlowChoice = {
-      id: value,
-      title: clipFlowText(value, 30),
-      metadata: stockMetadata(stock),
-    };
-    if (prices.length) {
-      const prefix = prices.length > 1 && Math.min(...prices) !== Math.max(...prices) ? "From " : "";
-      choice.description = clipFlowText(`${prefix}${money("NGN", Math.min(...prices))}`, 300);
-    }
-    const swatch = colorKey ? colorHex(value) : undefined;
-    if (swatch) choice.color = swatch;
-    return choice;
-  });
 }
 
 function selectedVariant(
@@ -196,18 +170,6 @@ function selectedVariant(
   return null;
 }
 
-function selectedByAttributes(
-  variants: StorefrontVariantDto[],
-  keys: string[],
-  values: string[],
-): { variant: StorefrontVariantDto; index: number } | null {
-  if (!keys.length) return null;
-  const matches = variants
-    .map((variant, index) => ({ variant, index }))
-    .filter(({ variant }) => keys.every((key, keyIndex) => String(variant.attributes?.[key] ?? "").trim() === values[keyIndex]));
-  return matches.length === 1 ? matches[0]! : null;
-}
-
 export async function loadFlowProductDetail(productId: string): Promise<Record<string, unknown> | null> {
   const id = Number(productId);
   if (!Number.isInteger(id) || id <= 0) return null;
@@ -219,28 +181,6 @@ export async function loadFlowProductDetail(productId: string): Promise<Record<s
   } catch {
     return null;
   }
-}
-
-function emptyAttributeState(): Record<string, unknown> {
-  return {
-    has_attr_1: false,
-    has_attr_2: false,
-    has_attr_3: false,
-    has_attr_4: false,
-    has_combination: false,
-    attr_1_label: "Option",
-    attr_2_label: "Option",
-    attr_3_label: "Option",
-    attr_4_label: "Option",
-    attr_1_options: [{ id: "none", title: "Standard" }],
-    attr_2_options: [{ id: "none", title: "Standard" }],
-    attr_3_options: [{ id: "none", title: "Standard" }],
-    attr_4_options: [{ id: "none", title: "Standard" }],
-    attr_1: "none",
-    attr_2: "none",
-    attr_3: "none",
-    attr_4: "none",
-  };
 }
 
 export async function flowProductConfigurationScreen(
@@ -259,27 +199,12 @@ export async function flowProductConfigurationScreen(
   const allowBackorder = Boolean(detail.allowBackorder);
   const available = purchasableVariants(variants, allowBackorder);
   const hasVariants = Boolean(detail.hasVariants) && variants.length > 0;
-  const keys = hasVariants ? attributeKeys(available.length ? available : variants) : [];
-  const useAttributes = hasVariants && keys.length > 0 && keys.length <= MAX_ATTRIBUTE_DROPDOWNS;
   const stock = hasVariants
     ? Math.max(0, ...((available.length ? available : variants).map((variant) => Number(variant.stock) || 0)))
     : Number(detail.stock) || 0;
   const currency = "NGN";
   const unitPrice = Number(detail.price) || 0;
   const choices = hasVariants ? flowVariantChoices(available.length ? available : variants, currency) : [{ id: "none", title: "Standard" }];
-  const attributeState = emptyAttributeState();
-  if (useAttributes) {
-    keys.forEach((key, index) => {
-      const slot = index + 1;
-      const options = attributeChoices(available.length ? available : variants, key);
-      attributeState[`has_attr_${slot}`] = options.length > 0;
-      attributeState[`attr_${slot}_label`] = humanizeAttr(key);
-      attributeState[`attr_${slot}_options`] = options.length ? options : [{ id: "none", title: "Standard" }];
-      attributeState[`attr_${slot}`] = options[0]?.id ?? "none";
-    });
-  } else if (hasVariants) {
-    attributeState.has_combination = true;
-  }
   return {
     screen: "PRODUCT_CONFIGURATION",
     data: {
@@ -293,9 +218,8 @@ export async function flowProductConfigurationScreen(
       has_variants: hasVariants,
       variants: choices,
       quantities: quantityChoices(stock, allowBackorder),
-      variant_id: hasVariants && !useAttributes ? choices[0]?.id ?? "" : "none",
+      variant_id: hasVariants ? choices[0]?.id ?? "" : "none",
       quantity: "1",
-      ...attributeState,
     },
   };
 }
@@ -323,31 +247,16 @@ export async function validateFlowProductConfiguration(
   const hasVariants = Boolean(detail.hasVariants) && variants.length > 0;
   const allowBackorder = Boolean(detail.allowBackorder);
   const available = purchasableVariants(variants, allowBackorder);
-  const keys = hasVariants ? attributeKeys(variants) : [];
-  const useAttributes = hasVariants && keys.length > 0 && keys.length <= MAX_ATTRIBUTE_DROPDOWNS;
   let chosen: { variant: StorefrontVariantDto; index: number } | null = null;
   if (hasVariants) {
     const pool = available.length ? available : variants;
     const variantId = String(input.variantId ?? "").trim();
     if (variantId && variantId !== "none") {
       chosen = selectedVariant(pool, variantId);
-    }
-    if (!chosen && useAttributes) {
-      const values = [input.attr1, input.attr2, input.attr3, input.attr4]
-        .slice(0, keys.length)
-        .map((value) => String(value ?? "").trim());
-      const missing = values.some((value) => !value || value === "none");
-      const submitted = values.some((value) => value && value !== "none");
-      if (!missing) chosen = selectedByAttributes(pool, keys, values);
-      else if (!submitted && pool.length === 1) chosen = { variant: pool[0]!, index: variants.indexOf(pool[0]!) };
-      else if (submitted) return { ok: false, message: "That combination is not available. Choose another option." };
-      else return { ok: false, message: "Choose every product option before continuing." };
-    } else if (!chosen && pool.length === 1) {
+    } else if (pool.length === 1) {
       chosen = { variant: pool[0]!, index: variants.indexOf(pool[0]!) };
-    } else if (!chosen) {
-      chosen = selectedVariant(pool, variantId);
     }
-    if (!chosen) return { ok: false, message: "That combination is not available. Choose another option." };
+    if (!chosen) return { ok: false, message: "Choose one complete variant before continuing." };
     if (!allowBackorder && (Number(chosen.variant.stock) || 0) < 1) {
       return { ok: false, message: "That option is out of stock. Choose another option." };
     }
@@ -370,7 +279,7 @@ export async function validateFlowProductConfiguration(
     quantity,
     variantId,
     inventoryId: chosen ? String(chosen.variant.id) : String(detail.inventoryId ?? ""),
-    variantLabel: chosen ? variantLabel(chosen.variant) : "",
+    variantLabel: chosen ? variantFeatureLabel(chosen.variant) : "",
     unitPrice,
     stock,
     totalPrice: unitPrice * quantity,
@@ -384,7 +293,7 @@ export async function validateFlowProductConfiguration(
         product_id: input.productId,
         product_name: String(detail.name ?? "Product"),
         variant_id: variantId || "none",
-        variant_label: selection.variantLabel || "Standard",
+        variant_label: chosen ? variantFeatureLabel(chosen.variant) : "Standard",
         quantity: String(quantity),
         unit_price: money("NGN", unitPrice),
         total_price: money("NGN", unitPrice * quantity),

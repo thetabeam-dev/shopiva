@@ -430,11 +430,12 @@ test("viewing a product returns details and does not complete the flow", async (
   assert.equal(options.data.quantities[0].id, "1");
   const optionsScreen = shopping.screens.find((screen) => screen.id === "PRODUCT_CONFIGURATION");
   const optionsForm = optionsScreen.layout.children.find((child) => child.type === "Form");
-  assert.equal(optionsForm.children.some((child) => child.type === "If" && child.condition === "${data.has_attr_1}"), true);
-  assert.equal(optionsForm.children.some((child) => child.type === "If" && child.condition === "${data.has_attr_4}"), true);
+  assert.equal(optionsForm.children.some((child) => child.type === "If" && child.condition === "${data.has_variants}"), true);
+  assert.equal(optionsForm.children.some((child) => child.condition === "${data.has_attr_1}"), false);
   assert.equal(optionsForm.children.some((child) => child.name === "quantity"), true);
-  const attrRadio = optionsForm.children.find((child) => child.condition === "${data.has_attr_1}")?.then?.[0];
-  assert.equal(attrRadio?.type, "RadioButtonsGroup");
+  const variantRadio = optionsForm.children.find((child) => child.condition === "${data.has_variants}")?.then?.[0];
+  assert.equal(variantRadio?.type, "RadioButtonsGroup");
+  assert.equal(variantRadio?.name, "variant_id");
   const confirmScreen = shopping.screens.find((screen) => screen.id === "PRODUCT_CONFIRMATION");
   const confirmTexts = confirmScreen.layout.children.map((child) => child.text).filter(Boolean);
   assert.equal(confirmTexts.includes("${data.quantity_label}"), true);

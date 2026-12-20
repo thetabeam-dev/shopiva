@@ -1489,133 +1489,6 @@
           "type": "boolean",
           "__example__": true
         },
-        "has_attr_1": {
-          "type": "boolean",
-          "__example__": true
-        },
-        "has_attr_2": {
-          "type": "boolean",
-          "__example__": true
-        },
-        "has_attr_3": {
-          "type": "boolean",
-          "__example__": false
-        },
-        "has_combination": {
-          "type": "boolean",
-          "__example__": false
-        },
-        "attr_1_label": {
-          "type": "string",
-          "__example__": "Size"
-        },
-        "attr_2_label": {
-          "type": "string",
-          "__example__": "Colour"
-        },
-        "attr_3_label": {
-          "type": "string",
-          "__example__": "Material"
-        },
-        "attr_1_options": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              },
-              "description": {
-                "type": "string"
-              },
-              "metadata": {
-                "type": "string"
-              },
-              "color": {
-                "type": "string"
-              }
-            }
-          },
-          "__example__": [
-            {
-              "id": "42",
-              "title": "42"
-            }
-          ]
-        },
-        "attr_2_options": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              },
-              "description": {
-                "type": "string"
-              },
-              "metadata": {
-                "type": "string"
-              },
-              "color": {
-                "type": "string"
-              }
-            }
-          },
-          "__example__": [
-            {
-              "id": "Black",
-              "title": "Black"
-            }
-          ]
-        },
-        "attr_3_options": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              },
-              "description": {
-                "type": "string"
-              },
-              "metadata": {
-                "type": "string"
-              },
-              "color": {
-                "type": "string"
-              }
-            }
-          },
-          "__example__": [
-            {
-              "id": "none",
-              "title": "Standard"
-            }
-          ]
-        },
-        "attr_1": {
-          "type": "string",
-          "__example__": "42"
-        },
-        "attr_2": {
-          "type": "string",
-          "__example__": "Black"
-        },
-        "attr_3": {
-          "type": "string",
-          "__example__": "none"
-        },
         "variants": {
           "type": "array",
           "items": {
@@ -1641,7 +1514,10 @@
           "__example__": [
             {
               "id": "11",
-              "title": "Black / M - NGN 9,500"
+              "title": "Black / M",
+              "description": "Colour: Black · Size: M · NGN 9,500",
+              "metadata": "12 available",
+              "color": "#111111"
             }
           ]
         },
@@ -1676,48 +1552,6 @@
         "quantity": {
           "type": "string",
           "__example__": "1"
-        },
-        "has_attr_4": {
-          "type": "boolean",
-          "__example__": true
-        },
-        "attr_4_label": {
-          "type": "string",
-          "__example__": "Condition"
-        },
-        "attr_4_options": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              },
-              "description": {
-                "type": "string"
-              },
-              "metadata": {
-                "type": "string"
-              },
-              "color": {
-                "type": "string"
-              }
-            }
-          },
-          "__example__": [
-            {
-              "id": "new",
-              "title": "new",
-              "metadata": "NGN 25,000 · 15 available"
-            }
-          ]
-        },
-        "attr_4": {
-          "type": "string",
-          "__example__": "new"
         }
       },
       "layout": {
@@ -1727,12 +1561,8 @@
             "type": "Form",
             "name": "configuration_form",
             "init-values": {
-              "attr_1": "${data.attr_1}",
-              "attr_2": "${data.attr_2}",
-              "attr_3": "${data.attr_3}",
               "variant_id": "${data.variant_id}",
-              "quantity": "${data.quantity}",
-              "attr_4": "${data.attr_4}"
+              "quantity": "${data.quantity}"
             },
             "children": [
               {
@@ -1764,68 +1594,15 @@
               },
               {
                 "type": "If",
-                "condition": "${data.has_attr_1}",
-                "then": [
-                  {
-                    "type": "RadioButtonsGroup",
-                    "name": "attr_1",
-                    "label": "${data.attr_1_label}",
-                    "description": "Price and stock are shown on each option.",
-                    "required": true,
-                    "data-source": "${data.attr_1_options}"
-                  }
-                ]
-              },
-              {
-                "type": "If",
-                "condition": "${data.has_attr_2}",
-                "then": [
-                  {
-                    "type": "RadioButtonsGroup",
-                    "name": "attr_2",
-                    "label": "${data.attr_2_label}",
-                    "required": true,
-                    "data-source": "${data.attr_2_options}"
-                  }
-                ]
-              },
-              {
-                "type": "If",
-                "condition": "${data.has_attr_3}",
-                "then": [
-                  {
-                    "type": "RadioButtonsGroup",
-                    "name": "attr_3",
-                    "label": "${data.attr_3_label}",
-                    "required": true,
-                    "data-source": "${data.attr_3_options}"
-                  }
-                ]
-              },
-              {
-                "type": "If",
-                "condition": "${data.has_combination}",
+                "condition": "${data.has_variants}",
                 "then": [
                   {
                     "type": "RadioButtonsGroup",
                     "name": "variant_id",
                     "label": "Choose a variant",
-                    "description": "Each option shows the variant, price, and stock.",
+                    "description": "Each option is one complete variant with its own features.",
                     "required": true,
                     "data-source": "${data.variants}"
-                  }
-                ]
-              },
-              {
-                "type": "If",
-                "condition": "${data.has_attr_4}",
-                "then": [
-                  {
-                    "type": "RadioButtonsGroup",
-                    "name": "attr_4",
-                    "label": "${data.attr_4_label}",
-                    "required": true,
-                    "data-source": "${data.attr_4_options}"
                   }
                 ]
               },
@@ -1845,11 +1622,7 @@
                     "action": "VALIDATE_PRODUCT_CONFIGURATION",
                     "product_id": "${data.product_id}",
                     "variant_id": "${form.variant_id}",
-                    "attr_1": "${form.attr_1}",
-                    "attr_2": "${form.attr_2}",
-                    "attr_3": "${form.attr_3}",
-                    "quantity": "${form.quantity}",
-                    "attr_4": "${form.attr_4}"
+                    "quantity": "${form.quantity}"
                   }
                 }
               }
