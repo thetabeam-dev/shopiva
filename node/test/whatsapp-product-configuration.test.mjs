@@ -27,14 +27,14 @@ test("variant choices keep Flow title and metadata limits", () => {
     stock: 15,
     attributes: { colour: "Yellow", size: "xxl", material: "wool", condition: "new" },
   }]);
+  assert.equal(choice.title, "Variant A");
   assert.equal(choice.title.length <= 30, true);
   assert.equal(choice.metadata.length <= 20, true);
   assert.match(choice.description, /Colour: Yellow/);
   assert.match(choice.description, /Size: xxl/);
   assert.match(choice.description, /Material: wool/);
   assert.match(choice.description, /Condition: new/);
-  assert.match(choice.description, /NGN 25,000/);
-  assert.equal(choice.metadata, "15 available");
+  assert.equal(choice.metadata, "NGN 25,000");
   assert.equal(choice.color, "#F9A825");
 });
 
@@ -63,10 +63,12 @@ test("each listed option keeps its own features and price", () => {
   assert.match(choices[0].description, /Colour: Black/);
   assert.match(choices[0].description, /Size: xl/);
   assert.match(choices[0].description, /Material: wool/);
-  assert.match(choices[0].description, /NGN 24,500/);
+  assert.equal(choices[0].title, "Variant A");
+  assert.equal(choices[0].metadata, "NGN 24,500");
   assert.doesNotMatch(choices[0].description, /Yellow|cotton/);
+  assert.equal(choices[1].title, "Variant B");
   assert.match(choices[1].description, /Colour: Yellow/);
-  assert.match(choices[1].description, /NGN 25,000/);
+  assert.equal(choices[1].metadata, "NGN 25,000");
   assert.equal(choices[2].enabled, false);
-  assert.equal(choices[2].metadata, "Out of stock");
+  assert.match(choices[2].description, /Out of stock/);
 });

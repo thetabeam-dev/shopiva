@@ -1625,7 +1625,7 @@
         },
         "options_heading": {
           "type": "string",
-          "__example__": "Available Options"
+          "__example__": "Choose a variant"
         },
         "options_hint": {
           "type": "string",
@@ -1693,8 +1693,8 @@
                   {
                     "type": "RadioButtonsGroup",
                     "name": "variant_id",
-                    "label": "Choose your preferred option",
-                    "description": "Each option shows every feature and its price.",
+                    "label": "Choose a variant",
+                    "description": "Each variant lists its features and price.",
                     "required": true,
                     "data-source": "${data.variants}",
                     "on-select-action": {

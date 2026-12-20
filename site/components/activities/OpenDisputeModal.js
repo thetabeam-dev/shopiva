@@ -65,9 +65,7 @@ const ITEM_CONDITION_OPTIONS = [
 
 const PREFERRED_RESOLUTION_OPTIONS = [
   { value: "", label: "Choose preferred resolution…" },
-  { value: "full_refund", label: "Full refund" },
-  { value: "partial_refund", label: "Partial refund" },
-  { value: "exchange", label: "Exchange for the correct item" },
+  { value: "return_refund", label: "Return and refund" },
 ];
 
 const EVIDENCE_REQUIRED_CONDITIONS = new Set([
@@ -254,10 +252,8 @@ export default function OpenDisputeModal({ orderId, orderNumber, onClose, onSubm
 
     const notReceived = isItemNotReceivedReason(disputeReasonPreset);
     const itemReceivedDispute = Boolean(disputeReasonPreset) && !notReceived;
-    const preferredResolutionEffective = notReceived
-      ? "full_refund"
-      : disputePreferredResolution.trim();
-    if (!notReceived && !preferredResolutionEffective) {
+    const preferredResolutionEffective = disputePreferredResolution.trim();
+    if (!preferredResolutionEffective) {
       setDisputeFormError("Please select your preferred resolution.");
       return;
     }
@@ -300,11 +296,9 @@ export default function OpenDisputeModal({ orderId, orderNumber, onClose, onSubm
       const metadata = {
         order_route_id: String(orderNumber),
         preferred_resolution: preferredResolutionEffective,
+        preferred_resolution_label: labelForResolution(preferredResolutionEffective),
         customer_note_on_product: customerNote,
       };
-      if (notReceived) {
-        metadata.resolution_locked = "full_refund_not_received";
-      }
       if (showMismatchFields) {
         metadata.expected = expected;
         metadata.received = received;
@@ -397,16 +391,12 @@ export default function OpenDisputeModal({ orderId, orderNumber, onClose, onSubm
             value={disputeReasonPreset}
             onChange={(e) => {
               const v = e.target.value;
-              const wasNotReceived = isItemNotReceivedReason(disputeReasonPreset);
               setDisputeReasonPreset(v);
               if (isItemNotReceivedReason(v)) {
                 setDisputeExpected("");
                 setDisputeReceived("");
                 setDisputeItemCondition("");
-                setDisputePreferredResolution("full_refund");
                 setDisputeEvidenceAttachments([]);
-              } else if (wasNotReceived) {
-                setDisputePreferredResolution("");
               }
             }}
             required
@@ -477,38 +467,26 @@ export default function OpenDisputeModal({ orderId, orderNumber, onClose, onSubm
             </>
           ) : isItemNotReceivedReason(disputeReasonPreset) ? (
             <p className="act-dm-dispute-help act-dm-dispute-help--standalone">
-              For &ldquo;Item not received&rdquo;, resolution is <strong>full refund</strong> only.
               Add your customer note below. Photo evidence does not apply (you did not receive the
               item).
             </p>
           ) : null}
 
-          {isItemNotReceivedReason(disputeReasonPreset) ? (
-            <div className="act-dm-dispute-resolution-fixed" role="status">
-              <span className="act-dm-dispute-label">Preferred resolution</span>
-              <p className="act-dm-dispute-resolution-fixed__value">
-                Full refund <span className="act-dm-dispute-resolution-fixed__note">(only option)</span>
-              </p>
-            </div>
-          ) : (
-            <>
-              <label className="act-dm-dispute-label" htmlFor="act-dm-dispute-resolution">
-                Preferred resolution
-              </label>
-              <select
-                id="act-dm-dispute-resolution"
-                className="act-dm-dispute-input"
-                value={disputePreferredResolution}
-                onChange={(e) => setDisputePreferredResolution(e.target.value)}
-              >
-                {PREFERRED_RESOLUTION_OPTIONS.map((opt) => (
-                  <option key={opt.label} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </>
-          )}
+          <label className="act-dm-dispute-label" htmlFor="act-dm-dispute-resolution">
+            Preferred resolution
+          </label>
+          <select
+            id="act-dm-dispute-resolution"
+            className="act-dm-dispute-input"
+            value={disputePreferredResolution}
+            onChange={(e) => setDisputePreferredResolution(e.target.value)}
+          >
+            {PREFERRED_RESOLUTION_OPTIONS.map((opt) => (
+              <option key={opt.label} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
 
           <label className="act-dm-dispute-label" htmlFor="act-dm-dispute-desc">
             Customer note on the product <span className="act-dm-dispute-required">(required)</span>

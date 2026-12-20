@@ -436,10 +436,10 @@ test("viewing a product returns details and does not complete the flow", async (
   const optionRadio = optionsForm.children.find((child) => child.condition === "${data.has_options}")?.then?.find((child) => child.type === "RadioButtonsGroup");
   assert.equal(optionRadio?.type, "RadioButtonsGroup");
   assert.equal(optionRadio?.name, "variant_id");
-  assert.equal(optionRadio?.label, "Choose your preferred option");
+  assert.equal(optionRadio?.label, "Choose a variant");
   assert.equal(optionRadio?.["on-select-action"]?.payload?.action, "REFRESH_PRODUCT_OPTIONS");
-  assert.equal(JSON.stringify(shopping).includes("Choose a variant"), false);
-  assert.equal(JSON.stringify(shopping).includes("complete variant"), false);
+  assert.equal(optionsScreen.data.variants.items.properties.description.type, "string");
+  assert.equal(optionsScreen.data.variants.items.properties.metadata.type, "string");
   const confirmScreen = shopping.screens.find((screen) => screen.id === "PRODUCT_CONFIRMATION");
   const confirmTexts = confirmScreen.layout.children.map((child) => child.text).filter(Boolean);
   assert.equal(confirmTexts.includes("${data.quantity_label}"), true);
