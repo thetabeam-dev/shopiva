@@ -158,6 +158,10 @@ test("pickup sends a checkout link without an address", async () => {
   await processWhatsAppWebhook(completion("pickup-1"), deliveryDeps(sent));
   assert.match(sent[0].body, /Pick up Nike Black Sneakers/);
   assert.match(sent[0].body, /Ada Shoes, Ikeja, Lagos/);
+  assert.match(sent[0].body, /Pick up Nike Black Sneakers\n\n/);
+  assert.match(sent[0].body, /\n\nQuantity: /);
+  assert.match(sent[0].body, /\n\nWe do not take payment on WhatsApp\./);
+  assert.doesNotMatch(sent[0].body, / · /);
   assert.match(sent[0].url, /choice=pickup&product=16/);
   assert.equal(sent[0].title, "Continue to Checkout");
   assert.doesNotMatch(sent[0].body, /missing a name/);

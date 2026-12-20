@@ -211,16 +211,14 @@ export function paidOrderNoticeMessage(
   imageId = "",
 ): OutboundMessage {
   const imageUrl = paidOrderNoticeImageUrl(details.thumbnailUrl);
-  if (!imageUrl && !imageId.trim()) {
-    throw new Error("Paid order notices require the first order item thumbnail.");
-  }
+  const uploadedId = imageId.trim();
   return {
     kind: "cta",
     body: paidOrderNoticeBody(details, role),
     url: viewUrl,
     title: "View Full Order",
-    imageUrl,
-    ...(imageId.trim() ? { imageId: imageId.trim() } : {}),
+    ...(imageUrl ? { imageUrl } : {}),
+    ...(uploadedId ? { imageId: uploadedId } : {}),
   };
 }
 
@@ -380,26 +378,42 @@ async function sendRoleNotice(
   if (!(await claimNotice(orderId, role))) return;
   try {
     const imageUrl = paidOrderNoticeImageUrl(details.thumbnailUrl);
-    if (!imageUrl) {
-      throw new Error("Paid order notices require the first order item thumbnail.");
-    }
     let imageId = "";
-    try {
-      imageId = await uploadWhatsAppImage(imageUrl);
-    } catch (error) {
-      console.error(JSON.stringify({
-        event: "whatsapp.paid_order_notice_image_upload_failed",
-        orderId,
-        role,
-        error: error instanceof Error ? error.message : "upload failed",
-      }));
+    if (imageUrl) {
+      try {
+        imageId = await uploadWhatsAppImage(imageUrl);
+      } catch (error) {
+        console.error(JSON.stringify({
+          event: "whatsapp.paid_order_notice_image_upload_failed",
+          orderId,
+          role,
+          error: error instanceof Error ? error.message : "upload failed",
+        }));
+      }
     }
     const message = paidOrderNoticeMessage(details, role, viewUrl, imageId);
     try {
       await sendWhatsAppMessage(to, message);
     } catch (error) {
       if (message.kind !== "cta" || (!message.imageId && !message.imageUrl)) throw error;
-      await sendWhatsAppMessage(to, { kind: "image", link: imageUrl });
+      console.error(JSON.stringify({
+        event: "whatsapp.paid_order_notice_media_skipped",
+        orderId,
+        role,
+        error: error instanceof Error ? error.message : "media send failed",
+      }));
+      if (imageUrl) {
+        try {
+          await sendWhatsAppMessage(to, { kind: "image", link: imageUrl });
+        } catch (imageError) {
+          console.error(JSON.stringify({
+            event: "whatsapp.paid_order_notice_image_send_failed",
+            orderId,
+            role,
+            error: imageError instanceof Error ? imageError.message : "image send failed",
+          }));
+        }
+      }
       await sendWhatsAppMessage(to, {
         kind: "cta",
         body: message.body,
@@ -424,7 +438,11 @@ export async function notifyPaidOrderOnWhatsApp(orderId: unknown): Promise<void>
   if (!Number.isInteger(id) || id <= 0) return;
   if (missingMessagingSettings().length > 0) return;
   try {
-    const loaded = await loadPaidOrderNotice(id);
+    let loaded = await loadPaidOrderNotice(id);
+    for (let attempt = 0; loaded && !loaded.details.thumbnailUrl && attempt < 5; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      loaded = await loadPaidOrderNotice(id);
+    }
     if (!loaded) return;
     const buyerView = orderWhatsAppViewUrl(String(id), "buyer");
     const vendorView = orderWhatsAppViewUrl(String(id), "vendor");

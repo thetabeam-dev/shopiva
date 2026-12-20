@@ -663,6 +663,22 @@ export async function confirmCartCheckoutAndCreateChatRoom(
             const qty = Number(item.unit ?? item.quantity ?? 0);
             return sum + (Number.isFinite(qty) && qty > 0 ? qty : 0);
           }, 0);
+          for (const item of order.items) {
+            const qty = Number(item.unit ?? item.quantity ?? 0);
+            const unitPrice = Number(item.unit_price ?? 0);
+            const total = Number(item.total ?? (qty * unitPrice));
+            await OrderHandler.orderedTtem({
+              order_id: String(orderId),
+              item_id: String(item.item_id ?? item.product_id ?? ""),
+              units: qty,
+              unit_price: unitPrice,
+              total_price: Number.isFinite(total) ? total : 0,
+            });
+            const cartId = item.cart_id;
+            if (cartId != null && String(cartId).trim() !== "") {
+              await OrderHandler.removeItemFromCart(cartId as string | number);
+            }
+          }
           await notifyVendorOfPurchase(order.shop_id, orderId, {
             itemCount: itemCount || order.items.length,
             total: Number(order.subtotal ?? 0),
@@ -690,22 +706,6 @@ export async function confirmCartCheckoutAndCreateChatRoom(
               customerId: buyerUserId,
               shippingFeeFixed: true,
             });
-          }
-          for (const item of order.items) {
-            const qty = Number(item.unit ?? item.quantity ?? 0);
-            const unitPrice = Number(item.unit_price ?? 0);
-            const total = Number(item.total ?? (qty * unitPrice));
-            await OrderHandler.orderedTtem({
-              order_id: String(orderId),
-              item_id: String(item.item_id ?? item.product_id ?? ""),
-              units: qty,
-              unit_price: unitPrice,
-              total_price: Number.isFinite(total) ? total : 0,
-            });
-            const cartId = item.cart_id;
-            if (cartId != null && String(cartId).trim() !== "") {
-              await OrderHandler.removeItemFromCart(cartId as string | number);
-            }
           }
         }
 

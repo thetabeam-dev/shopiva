@@ -106,10 +106,15 @@ test("paid order notice attaches the first item thumbnail and a view link", () =
     ]),
     "https://cdn.example.com/first.jpg",
   );
-  assert.throws(
-    () => paidOrderNoticeMessage({ ...shippingDetails, thumbnailUrl: "" }, "buyer", "https://www.deedyte.com/x"),
-    /thumbnail/,
+  const withoutMedia = paidOrderNoticeMessage(
+    { ...shippingDetails, thumbnailUrl: "" },
+    "buyer",
+    "https://www.deedyte.com/x",
   );
+  assert.equal(withoutMedia.kind, "cta");
+  assert.equal(withoutMedia.imageUrl, undefined);
+  assert.equal(withoutMedia.title, "View Full Order");
+  assert.match(withoutMedia.body, /You paid for an order/);
 });
 
 test("vendor paid-order view links open the vendor order page in the browser", () => {

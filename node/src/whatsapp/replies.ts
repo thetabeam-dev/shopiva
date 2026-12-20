@@ -247,14 +247,24 @@ export function pickupCheckoutReply(
 ): OutboundMessage[] {
   const price = product.price == null ? "the price on the product page" : formatMoney(product.currency, product.price);
   const quantity = Math.max(1, Math.trunc(Number(selection.quantity) || 1));
-  const variant = selection.variantLabel ? ` · ${selection.variantLabel}` : "";
+  const features = String(selection.variantLabel ?? "")
+    .split(" · ")
+    .map((part) => part.trim())
+    .filter(Boolean);
   const extra = [
     quantity > 0 ? `qty=${encodeURIComponent(String(quantity))}` : "",
     selection.inventoryId ? `inventory=${encodeURIComponent(selection.inventoryId)}` : "",
     selection.variantId ? `variant=${encodeURIComponent(selection.variantId)}` : "",
   ].filter(Boolean).join("&");
   return [checkoutButton(
-    `Pick up ${product.name}${variant} (${price}) at ${location}. Quantity: ${quantity}. We do not take payment on WhatsApp.`,
+    [
+      `Pick up ${product.name}`,
+      ...features,
+      price,
+      location ? `Pickup: ${location}` : "",
+      `Quantity: ${quantity}`,
+      "We do not take payment on WhatsApp.",
+    ].filter(Boolean).join("\n\n"),
     `${origin}/checkouts?choice=pickup&product=${product.id}${extra ? `&${extra}` : ""}`,
     "Continue to Checkout",
   )];
@@ -288,7 +298,10 @@ export function shippingCheckoutReply(
   const price = unit == null ? "Price on site" : formatMoney(product.currency, unit * quantity);
   const fee = formatMoney(product.currency, shippingFee);
   const payable = total == null ? "the total on the checkout page" : formatMoney(product.currency, total);
-  const variant = selection.variantLabel ? `\nOptions: ${selection.variantLabel}` : "";
+  const features = String(selection.variantLabel ?? "")
+    .split(" · ")
+    .map((part) => part.trim())
+    .filter(Boolean);
   const addressParam = address
     ? `&address=${encodeURIComponent(JSON.stringify({
         name: address.name || "",
@@ -305,7 +318,7 @@ export function shippingCheckoutReply(
     selection.variantId ? `variant=${encodeURIComponent(selection.variantId)}` : "",
   ].filter(Boolean).join("&");
   return [checkoutButton(
-    `${product.name}${variant}\nQuantity: ${quantity}\nProduct: ${price}\nShipping: ${fee}\nTotal: ${payable}`,
+    [product.name, ...features, `Quantity: ${quantity}`, `Product: ${price}`, `Shipping: ${fee}`, `Total: ${payable}`].join("\n\n"),
     `${origin}/checkouts?choice=shipping&product=${product.id}&fee=${encodeURIComponent(String(shippingFee))}${addressParam}&${extra}`,
   )];
 }

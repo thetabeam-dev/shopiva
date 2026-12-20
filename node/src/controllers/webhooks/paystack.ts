@@ -327,6 +327,22 @@ export async function CompleteCheckoutController(req: AuthRequest, res: Response
           const qty = Number(item?.unit ?? item?.quantity ?? 0);
           return sum + (Number.isFinite(qty) && qty > 0 ? qty : 0);
         }, 0);
+        for (const item of items as Array<Record<string, unknown>>) {
+          await OrderHandler.orderedTtem({
+            order_id: String(orderId),
+            item_id: String(item.item_id ?? ""),
+            units: Number(item.unit) || 0,
+            unit_price: Number(item.unit_price) || 0,
+            total_price: Number(item.total) || 0,
+          });
+          if (item.cart_id != null) {
+            try {
+              await OrderHandler.removeItemFromCart(item.cart_id as string | number);
+            } catch (err) {
+              console.error("remove cart item failed", err);
+            }
+          }
+        }
         await notifyVendorOfPurchase(shop_id, orderId, {
           itemCount: itemCount || items.length,
           total: subtotal,
@@ -360,24 +376,6 @@ export async function CompleteCheckoutController(req: AuthRequest, res: Response
             shippingFeeFixed: true,
           });
         }
-
-        for (const item of items as Array<Record<string, unknown>>) {
-          await OrderHandler.orderedTtem({
-            order_id: String(orderId),
-            item_id: String(item.item_id ?? ""),
-            units: Number(item.unit) || 0,
-            unit_price: Number(item.unit_price) || 0,
-            total_price: Number(item.total) || 0,
-          });
-          if (item.cart_id != null) {
-            try {
-              await OrderHandler.removeItemFromCart(item.cart_id as string | number);
-            } catch (err) {
-              console.error("remove cart item failed", err);
-            }
-          }
-        }
-
 
         // const { scheduleOrderJobs } = require("./order-queue");
 
