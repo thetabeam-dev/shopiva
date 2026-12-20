@@ -443,11 +443,11 @@ export async function flowProductConfigurationScreen(
       error_message: errorMessage,
       has_variants: hasVariants,
       has_options: hasVariants,
-      has_quantity: showQuantity,
+      has_quantity: false,
       options_heading: hasVariants ? "Choose a variant" : "",
       options_hint: hasVariants ? "Pick color, material, and other options. The price updates for your selection." : "",
       price_hint: selectedVariantRow ? `Selected price: ${money(currency, selectedPrice)}` : "",
-      total_label: showQuantity ? `Total: ${money(currency, selectedPrice * safeQuantity)}` : "",
+      total_label: "",
       variants: choices,
       quantities: quantityChoices(stock, allowBackorder),
       variant_id: selectedChoice?.id ?? "",
@@ -465,6 +465,43 @@ export async function flowProductOptionsScreen(
     product_name: productName,
     product_price: productPrice,
   });
+}
+
+export async function flowProductQuantityScreen(
+  productId: string,
+  variantId: unknown,
+  quantityValue: unknown = "1",
+  errorMessage = "",
+): Promise<Record<string, unknown> | null> {
+  const detail = await loadFlowProductDetail(productId);
+  if (!detail) return null;
+  const variants = Array.isArray(detail.variants) ? detail.variants as StorefrontVariantDto[] : [];
+  const hasVariants = variants.length > 1 || (variants.length > 0 && Boolean(detail.hasVariants));
+  const allowBackorder = Boolean(detail.allowBackorder);
+  const requestedId = String(variantId ?? "").trim();
+  const chosen = hasVariants ? selectedVariant(variants, requestedId) : null;
+  if (hasVariants && !chosen) return null;
+  const stock = chosen
+    ? Math.max(0, Number(chosen.variant.stock) || 0)
+    : Math.max(0, Number(detail.stock) || 0);
+  const unitPrice = chosen ? Number(chosen.variant.price) || 0 : Number(detail.price) || 0;
+  const quantity = parseStrictFlowQuantity(quantityValue ?? "1") ?? 1;
+  const safeQuantity = Math.min(quantity, Math.max(1, allowBackorder ? MAX_FLOW_QUANTITY : stock || 1));
+  return {
+    screen: "SELECT_QUANTITY",
+    data: {
+      product_id: productId,
+      product_name: String(detail.name ?? "Product"),
+      variant_id: chosen ? variantChoiceId(variants, chosen.variant, chosen.index) : "none",
+      variant_label: chosen ? variantFeatureLabel(chosen.variant) : "Standard",
+      unit_price: money("NGN", unitPrice),
+      stock_label: stock > 0 ? `${stock} available` : "Out of stock",
+      error_message: errorMessage,
+      quantities: quantityChoices(stock, allowBackorder),
+      quantity: String(safeQuantity),
+      total_label: `Total: ${money("NGN", unitPrice * safeQuantity)}`,
+    },
+  };
 }
 
 export async function validateFlowProductConfiguration(

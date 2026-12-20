@@ -16,6 +16,7 @@ import { decryptFlowRequest, encryptFlowResponse, type EncryptedFlowRequest } fr
 import { matchNigeriaState, nigeriaCityOptions, nigeriaStateOptions } from "../data/ngLocations.js";
 import {
   flowProductConfigurationScreen,
+  flowProductQuantityScreen,
   validateFlowProductConfiguration,
 } from "./flowProductOptions.js";
 const BLANK_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
@@ -524,6 +525,10 @@ export async function handleFlowDataExchange(
       return refreshProductOptions(data, catalog);
     case "VALIDATE_PRODUCT_CONFIGURATION":
       return validateProductConfiguration(data, catalog);
+    case "REFRESH_PRODUCT_QUANTITY":
+      return refreshProductQuantity(data, catalog);
+    case "VALIDATE_PRODUCT_QUANTITY":
+      return validateProductQuantity(data, catalog);
     case "GET_DELIVERY_ADDRESS":
       return deliveryAddressScreen(data);
     case "GET_DELIVERY_CITIES":
@@ -598,6 +603,7 @@ function flowAction(body: FlowExchangeBody): string {
   if (screen === "DELIVERY_ADDRESS") return "GET_DELIVERY_CITIES";
   if (screen === "PRODUCT_DETAILS") return "GET_PRODUCT_CONFIGURATION";
   if (screen === "PRODUCT_CONFIGURATION") return "VALIDATE_PRODUCT_CONFIGURATION";
+  if (screen === "SELECT_QUANTITY") return "VALIDATE_PRODUCT_QUANTITY";
   if (screen === "PRODUCT_RESULTS" || text(data.product_id)) return "GET_PRODUCT_DETAILS";
   if (screen === "SUBCATEGORY_SELECTION" || (text(data.category_id) && text(data.subcategory_id))) {
     return "CATEGORY_PRODUCT_SEARCH";
@@ -1012,7 +1018,7 @@ async function getProductOptions(productId: string, catalog: Catalog): Promise<R
         error_message: "",
         has_variants: false,
         has_options: false,
-        has_quantity: true,
+        has_quantity: false,
         options_heading: "",
         options_hint: "",
         price_hint: "",
@@ -1059,11 +1065,43 @@ async function validateProductConfiguration(
   if (!product) return productResults("That product is no longer available.", []);
   const validated = await validateFlowProductConfiguration({
     productId,
+    variantId: data.variant_id,
+    quantity: "1",
+    submittedPrice: data.unit_price ?? data.price,
+  });
+  if (!validated.ok) {
+    const retry = await flowProductConfigurationScreen(productId, product, validated.message, optionSelection(data));
+    return retry ?? productResults(validated.message, []);
+  }
+  const quantityScreen = await flowProductQuantityScreen(productId, validated.selection.variantId || "none", "1");
+  return quantityScreen ?? productResults("Those product options could not be opened. Try again.", []);
+}
+
+async function refreshProductQuantity(
+  data: Record<string, unknown>,
+  catalog: Catalog,
+): Promise<Record<string, unknown>> {
+  const productId = text(data.product_id);
+  const product = productId ? await catalog.product(productId) : null;
+  if (!product) return productResults("That product is no longer available.", []);
+  const loaded = await flowProductQuantityScreen(productId, data.variant_id, data.quantity);
+  return loaded ?? productResults("Those product options could not be opened. Try again.", []);
+}
+
+async function validateProductQuantity(
+  data: Record<string, unknown>,
+  catalog: Catalog,
+): Promise<Record<string, unknown>> {
+  const productId = text(data.product_id);
+  const product = productId ? await catalog.product(productId) : null;
+  if (!product) return productResults("That product is no longer available.", []);
+  const validated = await validateFlowProductConfiguration({
+    productId,
     ...optionSelection(data),
     submittedPrice: data.unit_price ?? data.price,
   });
   if (validated.ok) return validated.confirmation;
-  const retry = await flowProductConfigurationScreen(productId, product, validated.message, optionSelection(data));
+  const retry = await flowProductQuantityScreen(productId, data.variant_id, data.quantity, validated.message);
   return retry ?? productResults(validated.message, []);
 }
 

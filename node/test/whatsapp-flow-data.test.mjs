@@ -418,7 +418,8 @@ test("viewing a product returns details and does not complete the flow", async (
   assert.equal(selectFooter["on-click-action"].name, "data_exchange");
   assert.equal(selectFooter["on-click-action"].payload.action, "GET_PRODUCT_CONFIGURATION");
   assert.deepEqual(shopping.routing_model.PRODUCT_DETAILS, ["PRODUCT_CONFIGURATION"]);
-  assert.deepEqual(shopping.routing_model.PRODUCT_CONFIGURATION, ["PRODUCT_CONFIRMATION"]);
+  assert.deepEqual(shopping.routing_model.PRODUCT_CONFIGURATION, ["SELECT_QUANTITY", "PRODUCT_CONFIRMATION"]);
+  assert.deepEqual(shopping.routing_model.SELECT_QUANTITY, ["PRODUCT_CONFIRMATION"]);
   assert.deepEqual(shopping.routing_model.PRODUCT_CONFIRMATION, ["DELIVERY_SELECTION"]);
   const options = await handleFlowDataExchange({
     action: "data_exchange",
@@ -450,8 +451,15 @@ test("viewing a product returns details and does not complete the flow", async (
   const signupOptions = signup.screens.find((screen) => screen.id === "PRODUCT_CONFIGURATION");
   const signupForm = signupOptions.layout.children.find((child) => child.type === "Form");
   assert.equal(signup.routing_model.PRODUCT_DETAILS[0], "PRODUCT_CONFIGURATION");
+  assert.deepEqual(signup.routing_model.PRODUCT_CONFIGURATION, ["SELECT_QUANTITY", "PRODUCT_CONFIRMATION"]);
   assert.equal(signupForm.children.some((child) => child.condition === "${data.has_quantity}"), true);
   assert.equal(signupOptions.title, "Select Your Options");
+  const quantityScreen = shopping.screens.find((screen) => screen.id === "SELECT_QUANTITY");
+  assert.equal(quantityScreen.title, "Select Quantity");
+  const quantityForm = quantityScreen.layout.children.find((child) => child.type === "Form");
+  const quantityDropdown = quantityForm.children.find((child) => child.type === "Dropdown" && child.name === "quantity");
+  assert.equal(quantityDropdown["data-source"], "${data.quantities}");
+  assert.equal(quantityForm.children.find((child) => child.type === "Footer")["on-click-action"].payload.action, "VALIDATE_PRODUCT_QUANTITY");
   const optionsFooter = optionsForm.children.find((child) => child.type === "Footer");
   assert.equal(optionsFooter["on-click-action"].name, "data_exchange");
   assert.equal(optionsFooter["on-click-action"].payload.action, "VALIDATE_PRODUCT_CONFIGURATION");

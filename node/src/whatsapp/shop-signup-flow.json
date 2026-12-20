@@ -63,6 +63,10 @@
     "PICKUP_CONFIRMATION": [],
     "DELIVERY_ADDRESS": [],
     "PRODUCT_CONFIGURATION": [
+      "SELECT_QUANTITY",
+      "PRODUCT_CONFIRMATION"
+    ],
+    "SELECT_QUANTITY": [
       "PRODUCT_CONFIRMATION"
     ],
     "PRODUCT_CONFIRMATION": [
@@ -1748,6 +1752,144 @@
                     "action": "VALIDATE_PRODUCT_CONFIGURATION",
                     "product_id": "${data.product_id}",
                     "variant_id": "${form.variant_id}",
+                    "quantity": "${form.quantity}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "SELECT_QUANTITY",
+      "title": "Select Quantity",
+      "terminal": false,
+      "data": {
+        "product_id": {
+          "type": "string",
+          "__example__": "16"
+        },
+        "product_name": {
+          "type": "string",
+          "__example__": "Ballerina Shoes"
+        },
+        "variant_id": {
+          "type": "string",
+          "__example__": "11"
+        },
+        "variant_label": {
+          "type": "string",
+          "__example__": "Color: Black · Size: 42"
+        },
+        "unit_price": {
+          "type": "string",
+          "__example__": "NGN 9,500"
+        },
+        "stock_label": {
+          "type": "string",
+          "__example__": "12 available"
+        },
+        "error_message": {
+          "type": "string",
+          "__example__": ""
+        },
+        "quantities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "1",
+              "title": "1"
+            },
+            {
+              "id": "2",
+              "title": "2"
+            }
+          ]
+        },
+        "quantity": {
+          "type": "string",
+          "__example__": "1"
+        },
+        "total_label": {
+          "type": "string",
+          "__example__": "Total: NGN 9,500"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "quantity_form",
+            "init-values": {
+              "quantity": "${data.quantity}"
+            },
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "Select quantity"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.product_name}"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.variant_label}"
+              },
+              {
+                "type": "TextSubheading",
+                "text": "${data.unit_price}"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.stock_label}"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.error_message}"
+              },
+              {
+                "type": "Dropdown",
+                "name": "quantity",
+                "label": "Quantity",
+                "required": true,
+                "data-source": "${data.quantities}",
+                "on-select-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "action": "REFRESH_PRODUCT_QUANTITY",
+                    "product_id": "${data.product_id}",
+                    "variant_id": "${data.variant_id}",
+                    "quantity": "${form.quantity}"
+                  }
+                }
+              },
+              {
+                "type": "TextSubheading",
+                "text": "${data.total_label}"
+              },
+              {
+                "type": "Footer",
+                "label": "Continue",
+                "on-click-action": {
+                  "name": "data_exchange",
+                  "payload": {
+                    "action": "VALIDATE_PRODUCT_QUANTITY",
+                    "product_id": "${data.product_id}",
+                    "variant_id": "${data.variant_id}",
                     "quantity": "${form.quantity}"
                   }
                 }
