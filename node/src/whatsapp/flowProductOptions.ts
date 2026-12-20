@@ -134,8 +134,16 @@ function colorHex(value: string): string | undefined {
 export function flowVariantChoices(
   variants: StorefrontVariantDto[],
   currency = "NGN",
+  allowBackorder = false,
 ): FlowChoice[] {
-  return variants.map((variant, index) => {
+  const ranked = variants
+    .map((variant, index) => ({ variant, index }))
+    .sort((left, right) => {
+      const leftOpen = allowBackorder || (Number(left.variant.stock) || 0) > 0 ? 0 : 1;
+      const rightOpen = allowBackorder || (Number(right.variant.stock) || 0) > 0 ? 0 : 1;
+      return leftOpen - rightOpen || left.index - right.index;
+    });
+  return ranked.slice(0, 20).map(({ variant, index }) => {
     const id = variantChoiceId(variants, variant, index);
     const parts = Object.values(variant.attributes ?? {})
       .map((value) => String(value ?? "").trim())
@@ -145,16 +153,18 @@ export function flowVariantChoices(
     const label = variantLabel(variant);
     const features = variantFeatureLabel(variant);
     const priceText = Number.isFinite(price) && price > 0 ? money(currency, price) : "";
+    const open = allowBackorder || stock > 0;
     const choice: FlowChoice = {
       id,
       title: clipFlowText(label, 30),
       description: clipFlowText([features, priceText].filter(Boolean).join(" · "), 300),
-      metadata: stockMetadata(stock),
+      metadata: stockMetadata(open ? stock : 0),
+      enabled: open,
     };
     const swatch = parts.map(colorHex).find(Boolean);
     if (swatch) choice.color = swatch;
     return choice;
-  }).slice(0, 20);
+  });
 }
 
 function optionKeys(variants: StorefrontVariantDto[]): string[] {
@@ -372,12 +382,7 @@ export async function flowProductConfigurationScreen(
   },
   errorMessage = "",
   selection: {
-    attr1?: unknown;
-    attr2?: unknown;
-    attr3?: unknown;
-    attr4?: unknown;
-    attr5?: unknown;
-    attr6?: unknown;
+    variantId?: unknown;
     quantity?: unknown;
   } = {},
 ): Promise<Record<string, unknown> | null> {
@@ -388,36 +393,50 @@ export async function flowProductConfigurationScreen(
   const hasVariants = Boolean(detail.hasVariants) && variants.length > 0;
   const currency = "NGN";
   const unitPrice = Number(detail.price) || 0;
-  const optionState = hasVariants
-    ? buildFlowOptionState(
-      variants,
-      allowBackorder,
-      [selection.attr1, selection.attr2, selection.attr3, selection.attr4, selection.attr5, selection.attr6],
-      selection.quantity ?? "1",
-      unitPrice,
-      currency,
-    )
-    : buildFlowOptionState([], allowBackorder, [], selection.quantity ?? "1", unitPrice, currency);
-  const stock = hasVariants
-    ? Math.max(0, ...variants.map((variant) => Number(variant.stock) || 0))
-    : Number(detail.stock) || 0;
-  if (!hasVariants) {
-    optionState.quantities = quantityChoices(stock, allowBackorder);
-    optionState.stock_label = stock > 0 ? `${stock} available` : "Out of stock";
-    optionState.total_label = `Total: ${money(currency, unitPrice * (parseStrictFlowQuantity(selection.quantity ?? "1") ?? 1))}`;
-  }
+  const choices = hasVariants
+    ? flowVariantChoices(variants, currency, allowBackorder)
+    : [{ id: "none", title: "Standard", enabled: true }];
+  const enabledChoices = choices.filter((choice) => choice.enabled !== false);
+  const requestedId = String(selection.variantId ?? "").trim();
+  const selectedChoice = enabledChoices.find((choice) => choice.id === requestedId)
+    ?? (enabledChoices.length === 1 ? enabledChoices[0] : undefined);
+  const selectedVariantRow = selectedChoice
+    ? variants.find((variant, index) => variantChoiceId(variants, variant, index) === selectedChoice.id)
+    : undefined;
+  const stock = selectedVariantRow
+    ? Math.max(0, Number(selectedVariantRow.stock) || 0)
+    : hasVariants
+      ? Math.max(0, ...variants.map((variant) => Number(variant.stock) || 0))
+      : Number(detail.stock) || 0;
+  const selectedPrice = selectedVariantRow ? Number(selectedVariantRow.price) || unitPrice : unitPrice;
+  const quantity = parseStrictFlowQuantity(selection.quantity ?? "1") ?? 1;
+  const safeQuantity = Math.min(quantity, Math.max(1, allowBackorder ? MAX_FLOW_QUANTITY : stock || 1));
+  const showQuantity = !hasVariants || Boolean(selectedVariantRow);
   return {
     screen: "PRODUCT_CONFIGURATION",
     data: {
       product_id: productId,
       product_name: product.product_name,
+      product_price: selectedVariantRow
+        ? money(currency, selectedPrice)
+        : product.product_price || money(currency, unitPrice),
       product_description: String(product.product_description ?? detail.description ?? "").trim() || "Choose quantity to continue.",
       product_image_base64: String(product.product_image_base64 ?? ""),
+      stock_label: selectedVariantRow || !hasVariants
+        ? (stock > 0 ? `${stock} available` : "Out of stock")
+        : "Choose an option to see its price and availability.",
       error_message: errorMessage,
       has_variants: hasVariants,
-      variants: [{ id: "none", title: "Standard" }],
-      ...optionState,
-      product_price: String(optionState.product_price || product.product_price || money(currency, unitPrice)),
+      has_options: hasVariants,
+      has_quantity: showQuantity,
+      options_heading: hasVariants ? "Available Options" : "",
+      options_hint: hasVariants ? "Each option lists all of its features and its price. Choose one option." : "",
+      price_hint: selectedVariantRow ? `Selected price: ${money(currency, selectedPrice)}` : "",
+      total_label: showQuantity ? `Total: ${money(currency, selectedPrice * safeQuantity)}` : "",
+      variants: choices,
+      quantities: quantityChoices(showQuantity ? stock : 1, allowBackorder),
+      variant_id: selectedChoice?.id ?? "",
+      quantity: String(showQuantity ? safeQuantity : 1),
     },
   };
 }
@@ -448,28 +467,13 @@ export async function validateFlowProductConfiguration(
   let chosen: { variant: StorefrontVariantDto; index: number } | null = null;
   if (hasVariants) {
     const pool = available.length ? available : variants;
-    const keys = optionKeys(variants);
-    const values = [input.attr1, input.attr2, input.attr3, input.attr4, input.attr5, input.attr6]
-      .slice(0, keys.length)
-      .map((value) => String(value ?? "").trim());
-    const submittedOptions = values.some((value) => value && value !== "none");
-    if (keys.length && submittedOptions) {
-      if (values.some((value) => !value || value === "none")) {
-        return { ok: false, message: "Choose every option before continuing." };
-      }
-      chosen = selectedByAttributes(variants, keys, values);
-      if (!chosen || (!allowBackorder && (Number(chosen.variant.stock) || 0) < 1)) {
-        return { ok: false, message: "That combination is not available. Choose another option." };
-      }
-      if (!pool.includes(chosen.variant) && !allowBackorder) {
-        return { ok: false, message: "That option is out of stock. Choose another option." };
-      }
-    } else {
-      const variantId = String(input.variantId ?? "").trim();
-      if (variantId && variantId !== "none") chosen = selectedVariant(pool, variantId);
-      else if (pool.length === 1) chosen = { variant: pool[0]!, index: variants.indexOf(pool[0]!) };
+    const variantId = String(input.variantId ?? "").trim();
+    if (variantId && variantId !== "none") {
+      chosen = selectedVariant(variants, variantId);
+    } else if (pool.length === 1) {
+      chosen = { variant: pool[0]!, index: variants.indexOf(pool[0]!) };
     }
-    if (!chosen) return { ok: false, message: "Choose every option before continuing." };
+    if (!chosen) return { ok: false, message: "Choose your preferred option before continuing." };
     if (!allowBackorder && (Number(chosen.variant.stock) || 0) < 1) {
       return { ok: false, message: "That option is out of stock. Choose another option." };
     }

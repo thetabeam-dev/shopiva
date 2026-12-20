@@ -431,11 +431,12 @@ test("viewing a product returns details and does not complete the flow", async (
   const optionsScreen = shopping.screens.find((screen) => screen.id === "PRODUCT_CONFIGURATION");
   const optionsForm = optionsScreen.layout.children.find((child) => child.type === "Form");
   assert.equal(optionsForm.children.some((child) => child.type === "If" && child.condition === "${data.has_options}"), true);
-  assert.equal(optionsForm.children.some((child) => child.condition === "${data.has_attr_1}"), true);
+  assert.equal(optionsForm.children.some((child) => child.condition === "${data.has_attr_1}"), false);
   assert.equal(optionsForm.children.some((child) => child.condition === "${data.has_quantity}"), true);
-  const optionRadio = optionsForm.children.find((child) => child.condition === "${data.has_attr_1}")?.then?.[0];
+  const optionRadio = optionsForm.children.find((child) => child.condition === "${data.has_options}")?.then?.find((child) => child.type === "RadioButtonsGroup");
   assert.equal(optionRadio?.type, "RadioButtonsGroup");
-  assert.equal(optionRadio?.name, "attr_1");
+  assert.equal(optionRadio?.name, "variant_id");
+  assert.equal(optionRadio?.label, "Choose your preferred option");
   assert.equal(optionRadio?.["on-select-action"]?.payload?.action, "REFRESH_PRODUCT_OPTIONS");
   assert.equal(JSON.stringify(shopping).includes("Choose a variant"), false);
   assert.equal(JSON.stringify(shopping).includes("complete variant"), false);
