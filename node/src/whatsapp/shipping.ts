@@ -30,6 +30,9 @@ export type ShippingRequest = {
   productName?: string;
   productImage?: string;
   quantityLabel?: string;
+  variantId?: string;
+  inventoryId?: string;
+  variantLabel?: string;
   shippingFee: number | null;
   status: "awaiting_fee" | "fee_set";
 };
@@ -160,6 +163,7 @@ export function confirmShippingFee(
   if (!Number.isFinite(fee) || fee < 0) return { ok: false, reason: "Enter a shipping fee of zero or more." };
   request.shippingFee = fee;
   request.status = "fee_set";
-  const total = request.productPrice == null ? null : request.productPrice + fee;
+  const quantity = Math.max(1, Math.trunc(Number(request.quantityLabel) || 1));
+  const total = request.productPrice == null ? null : request.productPrice * quantity + fee;
   return { ok: true, request, total };
 }

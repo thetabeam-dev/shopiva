@@ -9,6 +9,7 @@ import LoginScreen from '../pages/auth/LoginScreen';
 import EmailLoginScreen from '../pages/auth/EmailLoginScreen';
 import WhatsAppPhoneScreen from '../pages/auth/WhatsAppPhoneScreen';
 import WhatsAppOtpScreen from '../pages/auth/WhatsAppOtpScreen';
+import WhatsAppRegisterScreen from '../pages/auth/WhatsAppRegisterScreen';
 import OnboardingProfileScreen from '../pages/auth/OnboardingProfileScreen';
 import SignUpScreen from '../pages/auth/SignUpScreen';
 import VerifyCodeScreen from '../pages/auth/VerifyCodeScreen';
@@ -59,6 +60,7 @@ export default function RootNavigator() {
         />
         <AuthStack.Screen name="WhatsAppPhone" component={WhatsAppPhoneScreen} />
         <AuthStack.Screen name="WhatsAppOtp" component={WhatsAppOtpScreen} />
+        <AuthStack.Screen name="WhatsAppRegister" component={WhatsAppRegisterScreen} />
         <AuthStack.Screen
           name="SignUp"
           component={SignUpScreen}

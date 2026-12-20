@@ -162,6 +162,20 @@ export async function getOrdersByShop(shopId, id) {
 }
 
 /**
+ * Get one shop order with items, events, and fulfilment fields.
+ * GET /shop/:shopId/orders/:orderId/:id
+ * @param {number} shopId
+ * @param {number|string} orderId
+ * @param {string|number} id - Owner/entrepreneur id
+ */
+export async function getShopOrderDetail(shopId, orderId, id) {
+  const res = await backendFetch(`shop/${shopId}/orders/${orderId}/${id}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error || "Failed to fetch order");
+  return data;
+}
+
+/**
  * Update order status for a shop (owner must own the shop).
  * PATCH /shop/:shopId/orders/:orderId/status/:id
  * @param {number} shopId

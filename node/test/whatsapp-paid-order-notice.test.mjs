@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sendWhatsAppMessage } from "../dist/whatsapp/client.js";
+import { sendWhatsAppMessage, uploadWhatsAppImage } from "../dist/whatsapp/client.js";
 import {
   displayWhatsAppNumber,
+  firstOrderItemImageUrl,
   formatPaidAmount,
   formatPaidOrderAddress,
   isPaidOrderPickup,
@@ -79,18 +80,35 @@ test("pickup notices omit the shipping address", () => {
 });
 
 test("paid order notice attaches the first item thumbnail and a view link", () => {
-  const message = paidOrderNoticeMessage(
+  const buyer = paidOrderNoticeMessage(
     shippingDetails,
     "buyer",
     "https://www.deedyte.com/auth/whatsapp/order?t=abc",
   );
-  assert.equal(message.kind, "cta");
-  assert.equal(message.title, "View Full Order");
-  assert.equal(message.url, "https://www.deedyte.com/auth/whatsapp/order?t=abc");
-  assert.equal(message.imageUrl, "https://cdn.example.com/item.jpg");
+  const vendor = paidOrderNoticeMessage(
+    shippingDetails,
+    "vendor",
+    "https://www.deedyte.com/auth/whatsapp/order?t=vendor",
+  );
+  assert.equal(buyer.kind, "cta");
+  assert.equal(buyer.title, "View Full Order");
+  assert.equal(buyer.url, "https://www.deedyte.com/auth/whatsapp/order?t=abc");
+  assert.equal(buyer.imageUrl, "https://cdn.example.com/item.jpg");
+  assert.equal(vendor.imageUrl, "https://cdn.example.com/item.jpg");
   assert.equal(
     paidOrderNoticeImageUrl("", ["https://cdn.example.com/fallback.jpg"]),
     "https://cdn.example.com/fallback.jpg",
+  );
+  assert.equal(
+    firstOrderItemImageUrl([
+      { thumbnail_url: "", images: ["https://cdn.example.com/first.jpg"] },
+      { thumbnail_url: "https://cdn.example.com/second.jpg", images: [] },
+    ]),
+    "https://cdn.example.com/first.jpg",
+  );
+  assert.throws(
+    () => paidOrderNoticeMessage({ ...shippingDetails, thumbnailUrl: "" }, "buyer", "https://www.deedyte.com/x"),
+    /thumbnail/,
   );
 });
 
@@ -161,4 +179,68 @@ test("cta messages can carry an image header", async () => {
   assert.equal(payload.interactive.header.type, "image");
   assert.equal(payload.interactive.header.image.link, "https://cdn.example.com/item.jpg");
   assert.equal(payload.interactive.action.parameters.display_text, "View Full Order");
+});
+
+test("cta messages can carry an uploaded image header", async () => {
+  let payload;
+  await sendWhatsAppMessage(
+    "2348058704246",
+    {
+      kind: "cta",
+      body: "You paid for an order.",
+      url: "https://www.deedyte.com/activities/orders?t=abc",
+      title: "View Full Order",
+      imageUrl: "https://cdn.example.com/item.jpg",
+      imageId: "media-123",
+    },
+    {
+      accessToken: "test-token",
+      phoneNumberId: "123",
+      wabaId: "",
+      appSecret: "secret",
+      verifyToken: "verify-me",
+      apiVersion: "v23.0",
+      siteOrigin: "https://www.deedyte.com",
+    },
+    async (_url, init) => {
+      payload = JSON.parse(String(init.body));
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ messages: [{ id: "wamid.notice" }] }),
+      };
+    },
+  );
+  assert.equal(payload.interactive.header.image.id, "media-123");
+});
+
+test("product thumbnails upload to WhatsApp as jpeg media", async () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xdb, 0x00]);
+  const id = await uploadWhatsAppImage(
+    "https://cdn.example.com/item.jpg",
+    {
+      accessToken: "test-token",
+      phoneNumberId: "123",
+      wabaId: "",
+      appSecret: "secret",
+      verifyToken: "verify-me",
+      apiVersion: "v23.0",
+      siteOrigin: "https://www.deedyte.com",
+    },
+    async (url) => {
+      if (String(url).includes("/media")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ id: "media-123" }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        arrayBuffer: async () => jpeg,
+      };
+    },
+  );
+  assert.equal(id, "media-123");
 });

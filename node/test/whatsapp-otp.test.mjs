@@ -345,8 +345,56 @@ test("verified numbers without an account can start registration", async () => {
   assert.equal(verified.ok, false);
   assert.equal(verified.code, "account_not_found");
   assert.ok(verified.registration_token);
-  const consumed = await consumeWhatsAppRegistration(verified.registration_token, "+2348012345678", store);
+  assert.equal(verified.fname, undefined);
+  assert.equal(verified.lname, undefined);
+  const consumed = await consumeWhatsAppRegistration(verified.registration_token, undefined, store);
   assert.equal(consumed.e164, "+2348012345678");
+});
+
+test("registration uses the verified WhatsApp number from the token", async () => {
+  const store = memoryStore();
+  let sentOtp = "";
+  const sent = await sendWhatsAppOtp({
+    phone: "+2348012345678",
+    store,
+    send: async (_to, otp) => {
+      sentOtp = otp;
+      return "wamid.otp";
+    },
+  });
+  const verified = await verifyWhatsAppOtp({
+    verificationId: sent.verification_id,
+    phone: "+2348012345678",
+    otp: sentOtp,
+    store,
+  });
+  await assert.rejects(
+    () => consumeWhatsAppRegistration(verified.registration_token, "+2348099990000", store),
+    /cannot be changed/,
+  );
+});
+
+test("existing WhatsApp OTP login keeps the stored account name", async () => {
+  const store = memoryStore([{ ...buyer }]);
+  let sentOtp = "";
+  const sent = await sendWhatsAppOtp({
+    phone: "+2348012345678",
+    store,
+    send: async (_to, otp) => {
+      sentOtp = otp;
+      return "wamid.otp";
+    },
+  });
+  const verified = await verifyWhatsAppOtp({
+    verificationId: sent.verification_id,
+    phone: "+2348012345678",
+    otp: sentOtp,
+    store,
+  });
+  assert.equal(verified.ok, true);
+  assert.equal(verified.user.fname, "Ada");
+  assert.equal(verified.user.lname, "Okeke");
+  assert.equal(verified.user.role, "customer");
 });
 
 test("email login service remains the existing password flow", () => {

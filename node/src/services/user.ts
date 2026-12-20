@@ -184,22 +184,30 @@ export async function SignupService(payload: NewUserDocument & { src: string; de
     if (registrationToken) {
         const { consumeWhatsAppRegistration } = await import("./whatsappOtp.js");
         verifiedWhatsApp = await consumeWhatsAppRegistration(registrationToken, payload.phone);
-        const { resolveWhatsAppSignupNames } = await import("../whatsapp/profileName.js");
-        const whatsappNames = await resolveWhatsAppSignupNames({
-            e164: verifiedWhatsApp.e164,
-            country: "NG",
-            national: verifiedWhatsApp.subscriber ?? "",
-            subscriber: verifiedWhatsApp.subscriber,
-        });
-        if (whatsappNames) {
-            payload = { ...payload, fname: whatsappNames.fname, lname: whatsappNames.lname };
-        }
     }
-    const { fname, lname } = requireTwoNameParts(payload);
+    const fname = String(payload.fname ?? "").replace(/\s+/g, " ").trim();
+    const lname = String(payload.lname ?? "").replace(/\s+/g, " ").trim();
+    if (registrationToken) {
+        if (!fname || !lname) throw new Error("Enter your first name and last name.");
+        if (fname.length > 100 || lname.length > 100) throw new Error("Enter a shorter first name and last name.");
+    }
+    const names = registrationToken ? { fname, lname } : requireTwoNameParts(payload);
     const phoneVal = requireNigerianMobile(verifiedWhatsApp?.subscriber ?? payload.phone);
     const providedEmail = String(payload.email ?? "").trim().toLowerCase();
     const email = providedEmail || `phone.${phoneVal}@deedyte.com`;
-    payload = { ...payload, fname, lname, email, phone: phoneVal as unknown as number };
+    const signupPassword = registrationToken && !String(payload.password ?? "").trim()
+        ? phoneVal
+        : payload.password;
+    payload = {
+        ...payload,
+        fname: names.fname,
+        lname: names.lname,
+        email,
+        phone: phoneVal as unknown as number,
+        password: String(signupPassword ?? ""),
+        provider: registrationToken ? "local" : payload.provider,
+        role: payload.role || "customer",
+    };
 
     const userDoc = await model.findUserByEmail(payload.email);
 

@@ -50,9 +50,11 @@ function deps(overrides = {}) {
   const sent = [];
   const claimed = new Set();
   const statuses = [];
+  const registrations = new Map();
   return {
     sent,
     statuses,
+    registrations,
     claim: async ({ id }) => {
       if (claimed.has(id)) return false;
       claimed.add(id);
@@ -74,6 +76,14 @@ function deps(overrides = {}) {
     }].filter((product) => product.name.toLowerCase().includes(query.split(" ")[0].toLowerCase()) || query === "phone"),
     product: async () => null,
     customer: async () => ({ id: "42" }),
+    findIdentity: async () => ({ id: "42" }),
+    readRegistration: async (phone) => registrations.get(phone) ?? null,
+    saveRegistration: async (record) => { registrations.set(record.phone, record); },
+    clearRegistration: async (phone) => { registrations.delete(phone); },
+    registerCustomer: async (_identity, input) => {
+      if (!input.firstName || !input.lastName) return { ok: false, message: "Enter your name." };
+      return { ok: true, userId: "77" };
+    },
     orders: async (customerId, orderId) => {
       assert.equal(customerId, "42");
       return [{
@@ -132,20 +142,48 @@ test("incoming shop command opens the shop flow", async () => {
   assert.equal(gateway.sent[0].message.action, "data_exchange");
 });
 
-test("Start Shopping opens signup when the WhatsApp identity is new", async () => {
-  const gateway = deps({ customer: async () => ({ reason: "missing" }) });
+test("Start Shopping asks a new WhatsApp identity for a first name", async () => {
+  const gateway = deps({
+    customer: async () => ({ reason: "missing" }),
+    findIdentity: async () => ({ reason: "missing" }),
+  });
   await processWhatsAppWebhook({
-    entry: [{ changes: [{ value: { messages: [{
-      id: "m1c",
-      from: "2348099990000",
-      type: "interactive",
-      interactive: { type: "button_reply", button_reply: { id: "cmd:shop", title: "Start Shopping" } },
-    }] } }] }],
+    entry: [{ changes: [{ value: {
+      contacts: [{ wa_id: "2348099990000", profile: { name: "WhatsApp Nick" } }],
+      messages: [{
+        id: "m1c",
+        from: "2348099990000",
+        type: "interactive",
+        interactive: { type: "button_reply", button_reply: { id: "cmd:shop", title: "Start Shopping" } },
+      }],
+    } }] }],
   }, gateway);
+  assert.equal(gateway.sent[0].message.kind, "text");
+  assert.match(gateway.sent[0].message.body, /What's your first name/);
+  assert.equal(gateway.registrations.get("2348099990000")?.step, "first_name");
+});
+
+test("chat registration collects first and last name from the webhook identity", async () => {
+  const gateway = deps({
+    customer: async () => ({ reason: "missing" }),
+    findIdentity: async () => ({ reason: "missing" }),
+  });
+  await processWhatsAppWebhook(textPayload("reg1", "/shop", "2348099990000"), gateway);
+  await processWhatsAppWebhook(textPayload("reg2", "Ada", "2348099990000"), gateway);
+  await processWhatsAppWebhook(textPayload("reg3", "Okeke", "2348099990000"), gateway);
+  assert.match(gateway.sent[0].message.body, /What's your first name/);
+  assert.match(gateway.sent[1].message.body, /What's your last name/);
+  assert.equal(gateway.sent[2].message.body, "Your DeeDyte account is ready.");
+  assert.equal(gateway.sent[3].message.kind, "flow");
+  assert.equal(gateway.registrations.has("2348099990000"), false);
+});
+
+test("an existing WhatsApp identity is not registered again", async () => {
+  const gateway = deps();
+  await processWhatsAppWebhook(textPayload("exist1", "/shop"), gateway);
   assert.equal(gateway.sent[0].message.kind, "flow");
-  assert.equal(gateway.sent[0].message.flowId, "1542270517949931");
-  assert.equal(gateway.sent[0].message.action, "data_exchange");
-  assert.equal(gateway.sent[0].message.cta, "Create Account");
+  assert.equal(gateway.sent[0].message.cta, "Start Shopping");
+  assert.equal(gateway.registrations.size, 0);
 });
 
 test("Start Shopping opens the shop flow", async () => {
@@ -324,7 +362,7 @@ test("flow submission with two products sends a list without images", async () =
   assert.equal(gateway.sent[0].message.rows.length, 2);
 });
 
-test("BSUID-only Start Shopping still opens the shop flow", async () => {
+test("BSUID-only Start Shopping asks a new identity for a first name", async () => {
   const gateway = deps({
     customer: async () => ({ reason: "missing" }),
     findIdentity: async (identity) => {
@@ -345,8 +383,8 @@ test("BSUID-only Start Shopping still opens the shop flow", async () => {
     } }] }],
   }, gateway);
   assert.equal(gateway.sent[0].to, "bsuid-only-user");
-  assert.equal(gateway.sent[0].message.action, "data_exchange");
-  assert.equal(gateway.sent[0].message.cta, "Create Account");
+  assert.equal(gateway.sent[0].message.kind, "text");
+  assert.match(gateway.sent[0].message.body, /What's your first name/);
 });
 
 test("Explore DeeDyte Now opens the FAQ flow", async () => {

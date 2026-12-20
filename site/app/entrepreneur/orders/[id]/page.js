@@ -5,31 +5,47 @@ import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useDispatch, useSelector } from "react-redux"
-import { getOrdersByShop, getShopsByOwner, patchShopOrderStatus } from "../../../../lib/productApi"
+import { getOrdersByShop, getShopOrderDetail, getShopsByOwner } from "../../../../lib/productApi"
 import { useActivityLiveTick } from "../../../../lib/useActivityLiveTick"
+import { emitVendorSocketAck } from "../../../../lib/activitySocket"
+import { describeOrderProgress } from "../../../../lib/orderDetailUi"
+import {
+  FINAL_DELIVERY_HANDLER_OPTIONS,
+  FULFILLMENT_TIMEFRAME_OPTIONS,
+  SHIPPING_METHOD_OPTIONS,
+  isValidTrackingPhone,
+  isVendorOrderStopped,
+  isVendorPickupOrder,
+  mapShippingMethodToFinalHandler,
+  optionLabel,
+  phoneDigits,
+  shippingUsesTrackingId,
+  vendorActionKind,
+  vendorActionLabel,
+  vendorStatusKey,
+  vendorStatusTheme,
+  vendorTurnHint,
+} from "../../../../lib/vendorOrderFlow"
+import { getCookie } from "../../../../reusables/shopBackendAuth"
 import { set_entrepreneur_shop_details } from "../../../../redux/entrepreneur/entrepreneur_shop"
+import OrderProgress from "../../../../components/activities/OrderProgress"
 import "./styles/s.css"
 import "./styles/xxl.css"
 
 const VendorOrderLocationMap = dynamic(() => import("./VendorOrderLocationMap"), { ssr: false })
 
-const VENDOR_PROGRESS_STEPS = [
-  { key: "received", label: "Order accepted", actionLabel: "Start " },
-  { key: "processing", label: "Getting order ready", actionLabel: "Get order ready" },
-  { key: "quality_check", label: "Checking item", actionLabel: "Check item" },
-  { key: "shipped", label: "On the way", actionLabel: "Ship order" },
-  { key: "ready_for_pickup", label: "Ready for pickup", actionLabel: "Mark ready for pickup" },
-]
-
-/** Last step in the row — not advanced by the vendor; set when the customer confirms delivery. */
-const CUSTOMER_SATISFACTION_STEP = { key: "fulfilled", label: "Fulfilled" }
-
-const VENDOR_ORDER_STEPPER_STEPS = [...VENDOR_PROGRESS_STEPS, CUSTOMER_SATISFACTION_STEP]
-
-/** Saved browser progress must not override server for these statuses (e.g. order reset to pending in DB). */
-function shouldResetSavedVendorProgress(status) {
-  const n = String(status ?? "").trim().toLowerCase()
-  return n === "pending" || n === "cancelled" || n === "refunded"
+function vendorActorId() {
+  const token = getCookie("entrepreneur_secret")
+  if (!token) return null
+  try {
+    const raw = (token.split(".")[1] || "").replace(/-/g, "+").replace(/_/g, "/")
+    const padded = raw + "=".repeat((4 - (raw.length % 4)) % 4)
+    const payload = JSON.parse(atob(padded))
+    const id = Number(payload?.id ?? payload?.userId)
+    return Number.isFinite(id) && id > 0 ? id : null
+  } catch {
+    return null
+  }
 }
 
 function shopRowId(s) {
@@ -66,49 +82,13 @@ function jsAgo(value) {
   return d.toLocaleString()
 }
 
-function isLockedOrderStatus(status) {
-  const normalized = String(status ?? "").trim().toLowerCase()
-  return (
-    normalized === "completed" ||
-    normalized === "confirmed" ||
-    normalized === "accepted"
-  )
-}
-
-/** Accept / decline bar only while the order is still awaiting that decision. */
-function shouldShowVendorAcceptDeclineBar(status) {
-  if (isCancelledOrderStatus(status)) return false
-  if (isLockedOrderStatus(status)) return false
-  const n = String(status ?? "").trim().toLowerCase()
-  const afterAccept = new Set([
-    "processing",
-    "approved",
-    "in_progress",
-    "in progress",
-    "fulfilled",
-    "shipped",
-    "delivered",
-    "awaiting_shipment",
-    "preparing",
-  ])
-  return !afterAccept.has(n)
-}
-
-/** Once the order is past accept/decline, step 0 "Order accepted" is implied — floor progress at 1. */
-function minVendorProgressStepForStatus(status) {
-  if (isCancelledOrderStatus(status)) return 0
-  if (shouldShowVendorAcceptDeclineBar(status)) return 0
-  return 1
-}
-
 function isCancelledOrderStatus(status) {
-  const normalized = String(status ?? "").trim().toLowerCase()
-  return normalized === "cancelled" || normalized === "canceled"
+  return isVendorOrderStopped(status)
 }
 
 function customerConfirmedDelivery(status) {
-  const n = String(status ?? "").trim().toLowerCase()
-  return n === "delivered" || n === "completed"
+  const n = vendorStatusKey(status)
+  return n === "order_delivered" || n === "order_confirmed" || n === "order_completed"
 }
 
 function orderRowCustomerId(row) {
@@ -311,19 +291,31 @@ export default function VendorOrderDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
-  const [progressStep, setProgressStep] = useState(0)
   const [tags, setTags] = useState("")
   const [timeline, setTimeline] = useState([])
   const [commentDraft, setCommentDraft] = useState("")
+  const [orderDetail, setOrderDetail] = useState(null)
 
   const [moreOpen, setMoreOpen] = useState(false)
   const moreWrapRef = useRef(null)
 
   const [statusAction, setStatusAction] = useState(null)
   const [statusActionError, setStatusActionError] = useState("")
-  const [cancelModalOpen, setCancelModalOpen] = useState(false)
-  const [acceptDeclineGuardOpen, setAcceptDeclineGuardOpen] = useState(false)
-  const [declinedOrderModalOpen, setDeclinedOrderModalOpen] = useState(false)
+  const [actionModal, setActionModal] = useState(null)
+  const [infoOpen, setInfoOpen] = useState(false)
+  const [startedProcessing, setStartedProcessing] = useState(false)
+  const [shipWithinCommitment, setShipWithinCommitment] = useState(false)
+  const [handedOffForShipping, setHandedOffForShipping] = useState(false)
+  const [withinCommittedTimeframe, setWithinCommittedTimeframe] = useState(false)
+  const [shippingMethod, setShippingMethod] = useState("")
+  const [estimatedDelivery, setEstimatedDelivery] = useState("")
+  const [logisticProvider, setLogisticProvider] = useState("")
+  const [trackingId, setTrackingId] = useState("")
+  const [confirmOutForDelivery, setConfirmOutForDelivery] = useState(false)
+  const [finalDeliveryHandler, setFinalDeliveryHandler] = useState("")
+  const [riderContact, setRiderContact] = useState("")
+  const [pickupStationAddress, setPickupStationAddress] = useState("")
+  const [deliveredConfirmed, setDeliveredConfirmed] = useState(false)
 
   const [mapPoint, setMapPoint] = useState(null)
   const [mapStatus, setMapStatus] = useState("")
@@ -430,32 +422,23 @@ export default function VendorOrderDetailPage() {
   }, [moreOpen])
 
   useEffect(() => {
-    if (!cancelModalOpen && !acceptDeclineGuardOpen && !declinedOrderModalOpen) return
+    if (!actionModal && !infoOpen) return
     const onKey = (e) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && statusAction == null) {
         setStatusActionError("")
-        setCancelModalOpen(false)
-        setAcceptDeclineGuardOpen(false)
-        setDeclinedOrderModalOpen(false)
+        setActionModal(null)
+        setInfoOpen(false)
       }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [cancelModalOpen, acceptDeclineGuardOpen, declinedOrderModalOpen])
+  }, [actionModal, infoOpen, statusAction])
 
   useEffect(() => {
-    setCancelModalOpen(false)
-    setAcceptDeclineGuardOpen(false)
-    setDeclinedOrderModalOpen(false)
+    setActionModal(null)
+    setInfoOpen(false)
+    setStatusActionError("")
   }, [order?.order_id])
-
-  useEffect(() => {
-    if (order && !shouldShowVendorAcceptDeclineBar(order.status)) {
-      setCancelModalOpen(false)
-      setAcceptDeclineGuardOpen(false)
-      setStatusActionError("")
-    }
-  }, [order?.status, order?.order_id])
 
   const liveTick = useActivityLiveTick("order")
   const loadedOrderId = useRef("")
@@ -500,30 +483,44 @@ export default function VendorOrderDetailPage() {
         const found = rows.find((r) => String(r?.order_id ?? "") === orderIdParam) || null
         if (!found) {
           setOrder(null)
+          setOrderDetail(null)
           setError("Order not found for this shop.")
           return
         }
-        setOrder(found)
+        let detail = null
+        try {
+          detail = await getShopOrderDetail(shopId, found.order_id, entrepreneurId)
+        } catch {
+          detail = null
+        }
+        if (cancelled) return
+        const detailOrder = detail?.order && typeof detail.order === "object" ? detail.order : null
+        setOrderDetail(detail)
+        setOrder({
+          ...found,
+          ...(detailOrder
+            ? {
+                status: detailOrder.fulfillment_status ?? found.status,
+                payment: detailOrder.payment_status ?? found.payment,
+                delivery: detailOrder.shipping_method ?? found.delivery,
+                shipping_address: detailOrder.shipping_address ?? found.shipping_address,
+                shipping_method: detailOrder.shipping_method ?? found.delivery,
+                shipping_fee: detailOrder.shipping_fee,
+                tracking_number: detailOrder.tracking_number,
+                logistic_provider: detailOrder.logistic_provider,
+                estimated_delivery_date: detailOrder.estimated_delivery_date,
+                is_pickup: detailOrder.is_pickup,
+                buyer_fulfillment: detailOrder.buyer_fulfillment,
+                customer_id: detailOrder.customer_id ?? found.customer_id,
+              }
+            : {}),
+        })
         loadedOrderId.current = orderIdParam
         if (silent) return
 
         const ws = loadWorkspace(String(shopId), found.order_id)
-        const floor = minVendorProgressStepForStatus(found?.status)
-        if (shouldResetSavedVendorProgress(found?.status)) {
-          setProgressStep(0)
-          setTags(ws && typeof ws === "object" && typeof ws.tags === "string" ? ws.tags : "")
-          setTimeline([])
-        } else if (ws && typeof ws === "object") {
-          const ps = Number(ws.progressStep)
-          const base = Number.isFinite(ps) && ps >= 0 ? Math.min(ps, VENDOR_PROGRESS_STEPS.length) : 0
-          setProgressStep(Math.max(base, floor))
-          setTags(typeof ws.tags === "string" ? ws.tags : "")
-          setTimeline(Array.isArray(ws.timeline) ? ws.timeline : [])
-        } else {
-          setProgressStep(floor)
-          setTags("")
-          setTimeline([])
-        }
+        setTags(ws && typeof ws === "object" && typeof ws.tags === "string" ? ws.tags : "")
+        setTimeline(ws && typeof ws === "object" && Array.isArray(ws.timeline) ? ws.timeline : [])
       } catch (e) {
         if (!cancelled) {
           setOrder(null)
@@ -540,8 +537,8 @@ export default function VendorOrderDetailPage() {
 
   useEffect(() => {
     if (!order?.order_id || !selectedShopId) return
-    persistWorkspace({ progressStep, tags, timeline })
-  }, [order?.order_id, persistWorkspace, progressStep, tags, timeline])
+    persistWorkspace({ tags, timeline })
+  }, [order?.order_id, persistWorkspace, tags, timeline])
 
   const onShopSelect = (e) => {
     const id = e.target.value
@@ -550,33 +547,18 @@ export default function VendorOrderDetailPage() {
   }
 
   const paymentSettled = paymentLooksSettled(order?.payment)
-  const vendorStagesComplete = progressStep >= VENDOR_PROGRESS_STEPS.length
+  const statusKey = vendorStatusKey(order?.status)
+  const statusTheme = vendorStatusTheme(order?.status)
+  const orderEvents = Array.isArray(orderDetail?.order_events) ? orderDetail.order_events : []
+  const isPickup = isVendorPickupOrder(order, orderEvents)
   const customerFulfillmentComplete = customerConfirmedDelivery(order?.status)
   const fulfillmentBadgeOk = customerFulfillmentComplete
-  const fulfillmentBadgeText = customerFulfillmentComplete
-    ? "Fulfilled"
-    : vendorStagesComplete
-      ? "Awaiting customer"
-      : "Unfulfilled"
+  const fulfillmentBadgeText = statusTheme.label
   const isCancelled = isCancelledOrderStatus(order?.status)
+  const actionKind = vendorActionKind(statusKey, isPickup)
+  const nextActionLabel = vendorActionLabel(statusKey, isPickup)
   const canCollectPayment =
     customerFulfillmentComplete && !paymentSettled && !isCancelled && statusAction == null
-
-  /** If order still needs accept/decline, open guard modal and return true (caller should abort). */
-  const requireAcceptOrDeclineResolved = useCallback(() => {
-    if (order && isCancelledOrderStatus(order.status)) {
-      setCancelModalOpen(false)
-      setAcceptDeclineGuardOpen(false)
-      setDeclinedOrderModalOpen(true)
-      return true
-    }
-    if (order && shouldShowVendorAcceptDeclineBar(order.status)) {
-      setCancelModalOpen(false)
-      setAcceptDeclineGuardOpen(true)
-      return true
-    }
-    return false
-  }, [order])
 
   const chatHref = useMemo(() => {
     const cid = orderRowCustomerId(order)
@@ -588,30 +570,39 @@ export default function VendorOrderDetailPage() {
     })
   }, [order, selectedShopId])
 
-  const advanceProgress = () => {
-    if (!order || progressStep >= VENDOR_PROGRESS_STEPS.length) return
-    if (requireAcceptOrDeclineResolved()) return
-    const label = VENDOR_PROGRESS_STEPS[progressStep]?.label
-    const next = progressStep + 1
-    setProgressStep(next)
-    setTimeline((prev) => [
-      {
-        id: newId(),
-        at: new Date().toISOString(),
-        kind: "system",
-        text:
-          next >= VENDOR_PROGRESS_STEPS.length
-            ? `Your stages are complete (last: ${label}). Fulfillment will show when the customer confirms delivery.`
-            : `Stage completed: ${label}. Now working on: ${VENDOR_PROGRESS_STEPS[next]?.label ?? ""}.`,
-      },
-      ...prev,
-    ])
+  const resetActionForm = () => {
+    setStartedProcessing(false)
+    setShipWithinCommitment(false)
+    setHandedOffForShipping(false)
+    setWithinCommittedTimeframe(false)
+    setShippingMethod(isPickup ? "customer_pickup" : String(order?.shipping_method ?? order?.delivery ?? ""))
+    setEstimatedDelivery(String(order?.estimated_delivery_date ?? ""))
+    setLogisticProvider(String(order?.logistic_provider ?? ""))
+    setTrackingId(phoneDigits(order?.tracking_number).slice(0, 11))
+    setConfirmOutForDelivery(false)
+    setFinalDeliveryHandler(isPickup ? "customer_pickup_hub" : mapShippingMethodToFinalHandler(order?.shipping_method ?? order?.delivery))
+    setRiderContact(phoneDigits(order?.tracking_number).slice(0, 11))
+    setPickupStationAddress("")
+    setDeliveredConfirmed(false)
+    setStatusActionError("")
+  }
+
+  const openVendorAction = () => {
+    if (!order || isCancelled) {
+      setInfoOpen(true)
+      return
+    }
+    if (actionKind === "info") {
+      setInfoOpen(true)
+      return
+    }
+    resetActionForm()
+    setActionModal(actionKind)
   }
 
   const postComment = () => {
     const t = commentDraft.trim()
-    if (!t || !order) return
-    if (requireAcceptOrDeclineResolved()) return
+    if (!t || !order || isCancelled) return
     setTimeline((prev) => [
       {
         id: newId(),
@@ -624,54 +615,192 @@ export default function VendorOrderDetailPage() {
     setCommentDraft("")
   }
 
-  const submitOrderStatus = async (nextStatus, actionKey) => {
-    if (!order || entrepreneurId == null) return false
-    if (isCancelledOrderStatus(order?.status)) return false
-    if (isLockedOrderStatus(order?.status)) return false
-    const shopId = Number(selectedShopId)
-    const orderId = Number(order?.order_id)
-    if (!Number.isFinite(shopId) || shopId <= 0 || !Number.isFinite(orderId) || orderId <= 0) return false
+  const applyOrderUpdate = (result) => {
+    const nextStatus = result?.order?.fulfillment_status
+    if (nextStatus) {
+      setOrder((prev) => (prev ? { ...prev, status: nextStatus } : prev))
+    }
+    if (result) setOrderDetail(result)
+  }
+
+  const submitVendorAction = async () => {
+    if (!order || entrepreneurId == null || !actionModal) return
+    const orderId = Number(order.order_id)
+    const actorId = vendorActorId() || Number(entrepreneurId)
+    const recipient = orderRowCustomerId(order)
+    if (!Number.isFinite(orderId) || orderId <= 0 || !actorId) {
+      setStatusActionError("This order could not be updated.")
+      return
+    }
+
+    const base = {
+      order_id: orderId,
+      actor_type: "vendor",
+      actor_id: actorId,
+      outcome: "success",
+      notes: "",
+      recipient,
+      app_role: "vendor",
+    }
+
+    let event = ""
+    let payload = base
+    if (actionModal === "processing") {
+      if (!startedProcessing || !shipWithinCommitment) {
+        setStatusActionError("Check both boxes to confirm you are processing this order on schedule.")
+        return
+      }
+      event = "order_processing"
+      payload = {
+        ...base,
+        event_type: "processing",
+        stage: "order_processing",
+        meta: {
+          started_processing: true,
+          ship_within_commitment: true,
+          fulfillment: isPickup ? "pickup" : "delivery",
+        },
+      }
+    } else if (actionModal === "shipping") {
+      if (!handedOffForShipping || !withinCommittedTimeframe) {
+        setStatusActionError(
+          isPickup
+            ? "Confirm both statements before you mark this order ready for pickup."
+            : "Confirm both statements before you mark this order as shipping.",
+        )
+        return
+      }
+      const method = isPickup ? "customer_pickup" : shippingMethod
+      if (!isPickup && !method) {
+        setStatusActionError("Select how this order is being sent.")
+        return
+      }
+      if (!estimatedDelivery) {
+        setStatusActionError(isPickup ? "Select when the order will be ready for pickup." : "Select when the customer should expect delivery.")
+        return
+      }
+      if (!isPickup && shippingUsesTrackingId(method)) {
+        if (!logisticProvider.trim()) {
+          setStatusActionError("Enter the logistics provider.")
+          return
+        }
+        if (!isValidTrackingPhone(trackingId)) {
+          setStatusActionError("Enter an 11-digit logistics phone number starting with 0.")
+          return
+        }
+      }
+      event = "order_shipping"
+      payload = {
+        ...base,
+        event_type: isPickup ? "delivery" : "shipping",
+        stage: isPickup ? "order_out_for_delivery" : "order_shipping",
+        meta: {
+          handed_off_for_shipping: true,
+          within_committed_timeframe: true,
+          shipping_method: method,
+          shipping_method_label: optionLabel(
+            isPickup ? [{ label: "Customer pickup", value: "customer_pickup" }] : SHIPPING_METHOD_OPTIONS,
+            method,
+          ),
+          estimated_delivery: estimatedDelivery,
+          estimated_delivery_label: optionLabel(FULFILLMENT_TIMEFRAME_OPTIONS, estimatedDelivery),
+          logistic_provider: !isPickup && shippingUsesTrackingId(method) ? logisticProvider.trim() : null,
+          tracking_id: !isPickup && shippingUsesTrackingId(method) ? trackingId.trim() : null,
+          fulfillment: isPickup ? "pickup" : "delivery",
+        },
+      }
+    } else if (actionModal === "out_for_delivery") {
+      if (!confirmOutForDelivery) {
+        setStatusActionError("Confirm that this order is out for final delivery before continuing.")
+        return
+      }
+      if (!finalDeliveryHandler) {
+        setStatusActionError("Select who is handling the final delivery.")
+        return
+      }
+      const needsStation = shippingUsesTrackingId(order?.shipping_method ?? order?.delivery)
+      if (needsStation && pickupStationAddress.trim().length < 8) {
+        setStatusActionError("Enter the pickup station address.")
+        return
+      }
+      if (needsStation && !isValidTrackingPhone(riderContact)) {
+        setStatusActionError("Enter an 11-digit rider phone number starting with 0.")
+        return
+      }
+      event = "order_out_for_delivery"
+      payload = {
+        ...base,
+        event_type: "delivery",
+        stage: "order_out_for_delivery",
+        meta: {
+          out_for_delivery_confirmed: true,
+          final_delivery_handler: finalDeliveryHandler,
+          final_delivery_handler_label: optionLabel(FINAL_DELIVERY_HANDLER_OPTIONS, finalDeliveryHandler),
+          rider_contact: riderContact.trim() || null,
+          pickup_station_address: needsStation ? pickupStationAddress.trim() : null,
+          fulfillment: "delivery",
+        },
+      }
+    } else if (actionModal === "delivered") {
+      if (!deliveredConfirmed) {
+        setStatusActionError(
+          isPickup
+            ? "Confirm that the customer has collected this order from your shop."
+            : "Confirm that the order was delivered to the customer.",
+        )
+        return
+      }
+      event = "order_delivered"
+      payload = {
+        ...base,
+        event_type: "delivered",
+        stage: "order_delivered",
+        meta: {
+          delivered_confirmed: true,
+          fulfillment: isPickup ? "pickup" : "delivery",
+        },
+      }
+    } else {
+      return
+    }
 
     setStatusActionError("")
-    setStatusAction(actionKey)
+    setStatusAction(actionModal)
     try {
-      await patchShopOrderStatus(shopId, orderId, entrepreneurId, nextStatus)
-      setOrder((prev) => (prev ? { ...prev, status: nextStatus } : prev))
-      setProgressStep((p) => {
-        if (nextStatus !== "confirmed") return p
-        return Math.max(p, 1)
-      })
-      setTimeline((prev) => {
-        const statusLine = {
+      if (statusKey === "payment_received") {
+        const accepted = await emitVendorSocketAck("order_acceptance", {
+          ...base,
+          event_type: "acceptance",
+          stage: "order_accepted",
+          meta: { auto_accepted: true, reason: "priced_order_paid" },
+        })
+        if (!accepted?.success) {
+          setStatusActionError(accepted?.message || "Could not start this order.")
+          return
+        }
+      }
+      const response = await emitVendorSocketAck(event, payload)
+      if (!response?.success) {
+        setStatusActionError(response?.message || "Could not update this order.")
+        return
+      }
+      applyOrderUpdate(response.result)
+      setTimeline((prev) => [
+        {
           id: newId(),
           at: new Date().toISOString(),
           kind: "system",
-          text: `Order status updated to “${nextStatus === "confirmed" ? "Confirmed" : nextStatus === "cancelled" ? "Cancelled" : nextStatus}”.`,
-        }
-        if (nextStatus !== "confirmed" || progressStep >= 1) return [statusLine, ...prev]
-        const acceptedLabel = VENDOR_PROGRESS_STEPS[0]?.label ?? "Order accepted"
-        const nextLabel = VENDOR_PROGRESS_STEPS[1]?.label ?? ""
-        const progressLine = {
-          id: newId(),
-          at: new Date().toISOString(),
-          kind: "system",
-          text: `Stage completed: ${acceptedLabel}. Now working on: ${nextLabel}.`,
-        }
-        return [statusLine, progressLine, ...prev]
-      })
-      return true
+          text: `Order moved to ${vendorStatusTheme(response.result?.order?.fulfillment_status || payload.stage).label}.`,
+        },
+        ...prev,
+      ])
+      setActionModal(null)
     } catch (e) {
-      setStatusActionError(e?.message || "Could not update status.")
-      return false
+      setStatusActionError(e?.message || "Could not update this order.")
     } finally {
       setStatusAction(null)
     }
   }
-
-  const nextProgressLabel =
-    progressStep < VENDOR_PROGRESS_STEPS.length
-      ? VENDOR_PROGRESS_STEPS[progressStep]?.actionLabel ?? VENDOR_PROGRESS_STEPS[progressStep]?.label
-      : null
 
   const amountNum = Number(order?.amount)
   const subtotal = Number.isFinite(amountNum) ? amountNum : 0
@@ -688,9 +817,7 @@ export default function VendorOrderDetailPage() {
       </div>
 
       <div
-        className={`vendor-order-page${
-          !loading && order && shouldShowVendorAcceptDeclineBar(order?.status) ? " vendor-order-page--order-actions" : ""
-        }${!loading && order && isCancelled ? " vendor-order-page--declined" : ""}`}
+        className={`vendor-order-page${!loading && order && isCancelled ? " vendor-order-page--declined" : ""}`}
       >
         {loading ? <p className="vendor-order-loading">Loading order…</p> : null}
         {!loading && error ? <p className="vendor-order-status-err">{error}</p> : null}
@@ -702,14 +829,7 @@ export default function VendorOrderDetailPage() {
             </Link>
 
             <div className="vendor-order-interactive-root">
-              {isCancelled ? (
-                <div
-                  className="vendor-order-decline-shield"
-                  role="presentation"
-                  onClick={() => setDeclinedOrderModalOpen(true)}
-                />
-              ) : null}
-              <div className={isCancelled ? "vendor-order-interactive-under-shield" : undefined}>
+              <div>
             <div className="vendor-order-top">
               <div>
                 <div className="vendor-order-title-row">
@@ -733,7 +853,7 @@ export default function VendorOrderDetailPage() {
                       {fulfillmentBadgeText}
                     </span>
                     <span className="vendor-order-badge vendor-order-badge--payment-ok" style={{ opacity: 0.9 }}>
-                      {order.status ?? "—"}
+                      {statusTheme.label}
                     </span>
                   </div>
                 </div>
@@ -842,79 +962,28 @@ export default function VendorOrderDetailPage() {
                     </div>
                   </div>
 
-                  <div className="vendor-order-stepper">
-                    <p className="vendor-order-stepper-label">Your production progress</p>
-                    <div className="vendor-order-steps-row">
-                      {VENDOR_ORDER_STEPPER_STEPS.map((step, i) => {
-                        const vendorLen = VENDOR_PROGRESS_STEPS.length
-                        const isCustomerStep = i === vendorLen
-                        const done = isCustomerStep
-                          ? customerFulfillmentComplete
-                          : i < progressStep
-                        const current = isCustomerStep
-                          ? vendorStagesComplete && !customerFulfillmentComplete
-                          : i === progressStep && progressStep < vendorLen
-                        const isLastVendorBar = i === vendorLen - 1
-                        const barDone = isLastVendorBar
-                          ? customerFulfillmentComplete
-                          : i < progressStep
-                        const cellClass = [
-                          "vendor-order-step-cell",
-                          done ? "vendor-order-step-cell--done" : "",
-                          current ? "vendor-order-step-cell--current" : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")
-                        return (
-                          <div key={step.key} className={cellClass}>
-                            <div className="vendor-order-step-top">
-                              <div className="vendor-order-step-node" aria-current={current ? "step" : undefined}>
-                                {done ? "✓" : i + 1}
-                              </div>
-                              {i < VENDOR_ORDER_STEPPER_STEPS.length - 1 ? (
-                                <div
-                                  className={`vendor-order-step-bar ${barDone ? "vendor-order-step-bar--done" : ""}`}
-                                  aria-hidden
-                                />
-                              ) : null}
-                            </div>
-                            <p
-                              className="vendor-order-step-caption"
-                              title={
-                                isCustomerStep
-                                  ? "Marked complete when the customer confirms they are satisfied with delivery."
-                                  : undefined
-                              }
-                            >
-                              {step.label}
-                            </p>
-                          </div>
-                        )
-                      })}
-                    </div>
+                  <div className="vendor-order-stepper vendor-order-progress">
+                    <OrderProgress
+                      title="Order progress"
+                      subtitle="Track where your order is right now"
+                      progress={describeOrderProgress(statusKey, isPickup)}
+                      stoppedNote={`This order is ${statusTheme.label.toLowerCase()}.`}
+                    />
+                    <p className="vendor-order-progress-hint">{vendorTurnHint(statusKey, isPickup)}</p>
                     <div className="vendor-order-item-actions">
                       <button
                         type="button"
                         className="vendor-order-btn vendor-order-btn--primary"
-                        disabled={
-                          isCancelled ||
-                          progressStep >= VENDOR_PROGRESS_STEPS.length ||
-                          statusAction != null
-                        }
-                        onClick={advanceProgress}
+                        disabled={statusAction != null}
+                        onClick={openVendorAction}
                       >
-                        {progressStep >= VENDOR_PROGRESS_STEPS.length
-                          ? customerFulfillmentComplete
-                            ? "Delivery confirmed"
-                            : "Awaiting customer confirmation"
-                          : `${nextProgressLabel}`}
+                        {nextActionLabel}
                       </button>
                       <button
                         type="button"
                         className="vendor-order-btn vendor-order-btn--ghost"
                         disabled={!chatHref || isCancelled}
                         onClick={() => {
-                          if (requireAcceptOrDeclineResolved()) return
                           if (chatHref) router.push(chatHref)
                         }}
                       >
@@ -1100,109 +1169,28 @@ export default function VendorOrderDetailPage() {
         ) : null}
       </div>
 
-      {!loading && order && shouldShowVendorAcceptDeclineBar(order?.status) ? (
-        <>
-          <div className="vendor-order-foot-actions" role="region" aria-label="Accept or decline order">
-            <button
-              type="button"
-              className="vendor-order-btn floating-btn vendor-order-btn--ghost"
-              disabled={statusAction != null}
-              onClick={() => {
-                setStatusActionError("")
-                setAcceptDeclineGuardOpen(false)
-                setCancelModalOpen(true)
-              }}
-            >
-              Decline order
-            </button>
-            <button
-              type="button"
-              className="vendor-order-btn floating-btn vendor-order-btn--primary"
-              disabled={statusAction != null}
-              onClick={() => submitOrderStatus("confirmed", "accept")}
-            >
-              {statusAction === "accept" ? "Updating…" : "Accept order"}
-            </button>
-          </div>
-
-          {cancelModalOpen ? (
-            <div
-              className="vendor-order-modal-backdrop"
-              role="presentation"
-              onClick={() => {
-                setStatusActionError("")
-                setCancelModalOpen(false)
-              }}
-            >
-              <div
-                className="vendor-order-modal"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="vendor-decline-order-title"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <h2 id="vendor-decline-order-title" className="vendor-order-modal-title">
-                  Decline this order?
-                </h2>
-                <p className="vendor-order-modal-body">
-                  If you continue, this order will be cancelled for your shop. The buyer may be notified according to
-                  your policies. This action is not reversible from this screen.
-                </p>
-                {statusActionError ? <p className="vendor-order-modal-err">{statusActionError}</p> : null}
-                <div className="vendor-order-modal-actions">
-                  <button
-                    type="button"
-                    className="vendor-order-btn vendor-order-btn--ghost"
-                    onClick={() => {
-                      setStatusActionError("")
-                      setCancelModalOpen(false)
-                    }}
-                  >
-                    Keep order
-                  </button>
-                  <button
-                    type="button"
-                    className="vendor-order-btn vendor-order-btn--danger"
-                    disabled={statusAction != null}
-                    onClick={async () => {
-                      const ok = await submitOrderStatus("cancelled", "cancel")
-                      if (ok) setCancelModalOpen(false)
-                    }}
-                  >
-                    {statusAction === "cancel" ? "Cancelling…" : "Yes, decline order"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : null}
-        </>
-      ) : null}
-
-      {!loading && order && acceptDeclineGuardOpen && shouldShowVendorAcceptDeclineBar(order?.status) ? (
+      {!loading && order && infoOpen ? (
         <div
-          className="vendor-order-modal-backdrop vendor-order-modal-backdrop--guard"
+          className="vendor-order-modal-backdrop"
           role="presentation"
-          onClick={() => setAcceptDeclineGuardOpen(false)}
+          onClick={() => setInfoOpen(false)}
         >
           <div
             className="vendor-order-modal"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="vendor-accept-decline-guard-title"
+            aria-labelledby="vendor-order-info-title"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 id="vendor-accept-decline-guard-title" className="vendor-order-modal-title">
-              Accept or decline this order first
+            <h2 id="vendor-order-info-title" className="vendor-order-modal-title">
+              {statusTheme.label}
             </h2>
-            <p className="vendor-order-modal-body">
-              You need to choose <strong>Accept order</strong> or <strong>Decline order</strong> at the bottom of the
-              screen before you can update production progress, timeline notes, or message the customer for this order.
-            </p>
+            <p className="vendor-order-modal-body">{vendorTurnHint(statusKey, isPickup)}</p>
             <div className="vendor-order-modal-actions">
               <button
                 type="button"
                 className="vendor-order-btn vendor-order-btn--primary"
-                onClick={() => setAcceptDeclineGuardOpen(false)}
+                onClick={() => setInfoOpen(false)}
               >
                 OK
               </button>
@@ -1211,33 +1199,210 @@ export default function VendorOrderDetailPage() {
         </div>
       ) : null}
 
-      {!loading && order && declinedOrderModalOpen && isCancelledOrderStatus(order?.status) ? (
+      {!loading && order && actionModal ? (
         <div
-          className="vendor-order-modal-backdrop vendor-order-modal-backdrop--guard"
+          className="vendor-order-modal-backdrop"
           role="presentation"
-          onClick={() => setDeclinedOrderModalOpen(false)}
+          onClick={() => {
+            if (statusAction == null) {
+              setStatusActionError("")
+              setActionModal(null)
+            }
+          }}
         >
           <div
-            className="vendor-order-modal"
+            className="vendor-order-modal vendor-order-modal--action"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="vendor-declined-order-title"
+            aria-labelledby="vendor-order-action-title"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 id="vendor-declined-order-title" className="vendor-order-modal-title">
-              Order declined
+            <h2 id="vendor-order-action-title" className="vendor-order-modal-title">
+              {nextActionLabel}
             </h2>
-            <p className="vendor-order-modal-body">
-              You declined this order, so you cannot update production progress, add timeline notes, message the
-              customer, or change payment from this page. Use <strong>Orders</strong> above to leave this view.
-            </p>
+            {actionModal === "processing" ? (
+              <>
+                <p className="vendor-order-modal-body">
+                  Confirm you are actively preparing this order and will ship on time.
+                </p>
+                <label className="vendor-order-check">
+                  <input
+                    type="checkbox"
+                    checked={startedProcessing}
+                    onChange={(e) => setStartedProcessing(e.target.checked)}
+                  />
+                  I&apos;ve started processing this order
+                </label>
+                <label className="vendor-order-check">
+                  <input
+                    type="checkbox"
+                    checked={shipWithinCommitment}
+                    onChange={(e) => setShipWithinCommitment(e.target.checked)}
+                  />
+                  Order will ship within the required timeframe
+                </label>
+              </>
+            ) : null}
+            {actionModal === "shipping" ? (
+              <>
+                <p className="vendor-order-modal-body">
+                  {isPickup
+                    ? "Confirm the order is ready at your shop and still matches what you promised."
+                    : "Confirm the order is on its way and still matches what you promised."}
+                </p>
+                <label className="vendor-order-check">
+                  <input
+                    type="checkbox"
+                    checked={handedOffForShipping}
+                    onChange={(e) => setHandedOffForShipping(e.target.checked)}
+                  />
+                  {isPickup
+                    ? "This order is ready for the customer to pick up at my shop"
+                    : "This order has been handed off for shipping"}
+                </label>
+                <label className="vendor-order-check">
+                  <input
+                    type="checkbox"
+                    checked={withinCommittedTimeframe}
+                    onChange={(e) => setWithinCommittedTimeframe(e.target.checked)}
+                  />
+                  This is within the committed timeframe
+                </label>
+                {!isPickup ? (
+                  <label className="vendor-order-field">
+                    Shipping method
+                    <select value={shippingMethod} onChange={(e) => setShippingMethod(e.target.value)}>
+                      <option value="">Select a method</option>
+                      {SHIPPING_METHOD_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                <label className="vendor-order-field">
+                  {isPickup ? "Ready for pickup" : "Delivery window"}
+                  <select value={estimatedDelivery} onChange={(e) => setEstimatedDelivery(e.target.value)}>
+                    <option value="">Select a window</option>
+                    {FULFILLMENT_TIMEFRAME_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {!isPickup && shippingUsesTrackingId(shippingMethod) ? (
+                  <>
+                    <label className="vendor-order-field">
+                      Logistics provider
+                      <input
+                        value={logisticProvider}
+                        onChange={(e) => setLogisticProvider(e.target.value)}
+                        placeholder="Company or rider service"
+                      />
+                    </label>
+                    <label className="vendor-order-field">
+                      Logistics phone
+                      <input
+                        value={trackingId}
+                        onChange={(e) => setTrackingId(e.target.value)}
+                        inputMode="numeric"
+                        placeholder="08012345678"
+                      />
+                    </label>
+                  </>
+                ) : null}
+              </>
+            ) : null}
+            {actionModal === "out_for_delivery" ? (
+              <>
+                <p className="vendor-order-modal-body">
+                  Confirm that this order is out for final delivery before continuing.
+                </p>
+                <label className="vendor-order-check">
+                  <input
+                    type="checkbox"
+                    checked={confirmOutForDelivery}
+                    onChange={(e) => setConfirmOutForDelivery(e.target.checked)}
+                  />
+                  This order is out for delivery
+                </label>
+                <label className="vendor-order-field">
+                  Final delivery
+                  <select
+                    value={finalDeliveryHandler}
+                    onChange={(e) => setFinalDeliveryHandler(e.target.value)}
+                  >
+                    <option value="">Select who is delivering</option>
+                    {FINAL_DELIVERY_HANDLER_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {shippingUsesTrackingId(order?.shipping_method ?? order?.delivery) ? (
+                  <>
+                    <label className="vendor-order-field">
+                      Pickup station address
+                      <input
+                        value={pickupStationAddress}
+                        onChange={(e) => setPickupStationAddress(e.target.value)}
+                      />
+                    </label>
+                    <label className="vendor-order-field">
+                      Rider contact
+                      <input
+                        value={riderContact}
+                        onChange={(e) => setRiderContact(e.target.value)}
+                        inputMode="numeric"
+                        placeholder="08012345678"
+                      />
+                    </label>
+                  </>
+                ) : null}
+              </>
+            ) : null}
+            {actionModal === "delivered" ? (
+              <>
+                <p className="vendor-order-modal-body">
+                  {isPickup
+                    ? "Confirm that the customer has collected this order from your shop."
+                    : "Confirm that the order was delivered to the customer."}
+                </p>
+                <label className="vendor-order-check">
+                  <input
+                    type="checkbox"
+                    checked={deliveredConfirmed}
+                    onChange={(e) => setDeliveredConfirmed(e.target.checked)}
+                  />
+                  {isPickup
+                    ? "I confirm that the customer has collected this order from my shop."
+                    : "I confirm that this order was delivered to the customer."}
+                </label>
+              </>
+            ) : null}
+            {statusActionError ? <p className="vendor-order-modal-err">{statusActionError}</p> : null}
             <div className="vendor-order-modal-actions">
               <button
                 type="button"
-                className="vendor-order-btn vendor-order-btn--primary"
-                onClick={() => setDeclinedOrderModalOpen(false)}
+                className="vendor-order-btn vendor-order-btn--ghost"
+                disabled={statusAction != null}
+                onClick={() => {
+                  setStatusActionError("")
+                  setActionModal(null)
+                }}
               >
-                OK
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="vendor-order-btn vendor-order-btn--primary"
+                disabled={statusAction != null}
+                onClick={() => void submitVendorAction()}
+              >
+                {statusAction ? "Updating…" : "Confirm"}
               </button>
             </div>
           </div>

@@ -235,8 +235,6 @@ export async function verifyWhatsAppOtp(input: {
     const registrationToken = crypto.randomBytes(24).toString("hex");
     const expiresAt = new Date(now.getTime() + REGISTRATION_TTL_MS);
     await input.store.saveRegistration(verificationId, hashRegistrationToken(registrationToken), expiresAt);
-    const { resolveWhatsAppSignupNames } = await import("../whatsapp/profileName.js");
-    const split = await resolveWhatsAppSignupNames(phone);
     return {
       ok: false,
       status: 404,
@@ -245,7 +243,6 @@ export async function verifyWhatsAppOtp(input: {
       registration_token: registrationToken,
       phone_number: phone.e164,
       expires_at: expiresAt.toISOString(),
-      ...(split?.fname ? { fname: split.fname, lname: split.lname } : {}),
     };
   }
 
@@ -253,37 +250,30 @@ export async function verifyWhatsAppOtp(input: {
     return { ok: false, status: 409, code: "phone_taken", error: "This WhatsApp number is already linked to another account." };
   }
   await input.store.markWhatsAppVerified(user.id, phone);
-  try {
-    const { applyWhatsAppProfileName } = await import("../whatsapp/profileName.js");
-    const applied = await applyWhatsAppProfileName(user.id, phone);
-    if (applied) {
-      user.fname = applied.fname;
-      if (applied.lname) user.lname = applied.lname;
-    }
-  } catch (error) {
-    console.info(JSON.stringify({
-      event: "whatsapp.profile_apply_failed",
-      error: error instanceof Error ? error.message : "profile apply failed",
-    }));
-  }
   const session = await issueSessionToken(user, input.fcmToken);
   return { ok: true, token: session.token, user: session.user };
 }
 
 export async function consumeWhatsAppRegistration(
   token: unknown,
-  phone: unknown,
+  phone?: unknown,
   store: WhatsAppOtpStore = databaseOtpStore,
   now = new Date(),
 ): Promise<NormalizedPhone> {
   const raw = typeof token === "string" ? token.trim() : "";
   if (!raw) throw Object.assign(new Error("WhatsApp verification is required."), { status: 400 });
-  const normalized = requireInternationalPhone(phone);
   const consumed = await store.consumeRegistration(hashRegistrationToken(raw), now);
-  if (!consumed || consumed.phoneNumber !== normalized.e164) {
+  if (!consumed) {
     throw Object.assign(new Error("WhatsApp verification expired. Verify the number again."), { status: 400 });
   }
-  return normalized;
+  const verified = requireInternationalPhone(consumed.phoneNumber);
+  if (phone != null && String(phone).trim()) {
+    const submitted = requireInternationalPhone(phone);
+    if (submitted.e164 !== verified.e164) {
+      throw Object.assign(new Error("The verified WhatsApp number cannot be changed."), { status: 400 });
+    }
+  }
+  return verified;
 }
 
 function mapRow(row: Record<string, unknown>): OtpRecord {

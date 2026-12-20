@@ -8,7 +8,7 @@ export type OutboundMessage =
   | { kind: "buttons"; body: string; buttons: OutboundButton[] }
   | { kind: "list"; body: string; button: string; rows: OutboundRow[] }
   | { kind: "image"; link: string; caption?: string }
-  | { kind: "cta"; body: string; url: string; title: string; imageUrl?: string }
+  | { kind: "cta"; body: string; url: string; title: string; imageUrl?: string; imageId?: string }
   | { kind: "template"; name: string; language: string; bodyParams?: string[] }
   | {
       kind: "flow";
@@ -108,15 +108,19 @@ function payloadFor(to: string, message: OutboundMessage): Record<string, unknow
     };
   }
   if (message.kind === "cta") {
+    const imageId = message.imageId?.trim() ?? "";
     const imageUrl = message.imageUrl?.trim() ?? "";
+    const header = imageId
+      ? { type: "image", image: { id: imageId } }
+      : imageUrl.startsWith("https://")
+        ? { type: "image", image: { link: imageUrl } }
+        : null;
     return {
       ...base,
       type: "interactive",
       interactive: {
         type: "cta_url",
-        ...(imageUrl.startsWith("https://")
-          ? { header: { type: "image", image: { link: imageUrl } } }
-          : {}),
+        ...(header ? { header } : {}),
         body: { text: message.body.slice(0, 1024) },
         action: {
           name: "cta_url",
@@ -263,6 +267,59 @@ export async function sendWhatsAppAuthOtp(
       : `WhatsApp could not deliver the verification code (HTTP ${response.status}).`),
     { status: 502, code: "whatsapp_delivery_failed" },
   );
+}
+
+function whatsappImageMime(bytes: Buffer): "image/jpeg" | "image/png" | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+    return "image/png";
+  }
+  return null;
+}
+
+/** Download a public product image and upload it to WhatsApp so CTA headers can use a media id. */
+export async function uploadWhatsAppImage(
+  imageUrl: string,
+  config: WhatsAppMessagingConfig = getMessagingConfig(),
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const source = imageUrl.trim();
+  if (!source.startsWith("https://")) {
+    throw new Error("WhatsApp notice images must use HTTPS.");
+  }
+  const missing = missingMessagingSettings(config);
+  if (missing.length > 0) {
+    throw new Error(`WhatsApp Cloud API is not configured. Missing ${missing.join(", ")}.`);
+  }
+  const download = await fetchImpl(source, { signal: AbortSignal.timeout(10_000) });
+  if (!download.ok) {
+    throw new Error(`Could not download the product image (HTTP ${download.status}).`);
+  }
+  const bytes = Buffer.from(await download.arrayBuffer());
+  const mime = whatsappImageMime(bytes);
+  if (!mime) throw new Error("WhatsApp notice images must be JPEG or PNG.");
+  const form = new FormData();
+  form.set("messaging_product", "whatsapp");
+  form.set("type", mime);
+  form.set(
+    "file",
+    new Blob([bytes], { type: mime }),
+    mime === "image/png" ? "product.png" : "product.jpg",
+  );
+  const upload = await fetchImpl(
+    `https://graph.facebook.com/${config.apiVersion}/${config.phoneNumberId}/media`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${config.accessToken}` },
+      body: form,
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  const result = await upload.json().catch(() => ({})) as { id?: string; error?: { message?: string } };
+  if (!upload.ok || !result.id) {
+    throw new Error(result.error?.message || `WhatsApp could not store the product image (HTTP ${upload.status}).`);
+  }
+  return result.id;
 }
 
 export async function sendWhatsAppMessage(

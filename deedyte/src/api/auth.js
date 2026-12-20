@@ -178,6 +178,7 @@ export async function loginWithPassword(emailOrUsername, password) {
  * }} fields
  */
 export async function registerAccount({ fname, lname, name, email, password, phone, whatsappRegistrationToken }) {
+  const otpRegistration = Boolean(whatsappRegistrationToken);
   const em = String(email ?? '').trim().toLowerCase();
   const first = String(fname ?? '').trim();
   const last = String(lname ?? '').trim();
@@ -192,8 +193,7 @@ export async function registerAccount({ fname, lname, name, email, password, pho
       fname: names.fname,
       lname: names.lname,
       ...(em ? { email: em } : {}),
-      phone: String(phone ?? '').trim(),
-      password: String(password),
+      ...(otpRegistration ? {} : { phone: String(phone ?? '').trim(), password: String(password) }),
       provider: 'local',
       role: 'customer',
       src: 'app',

@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useDispatch, useSelector } from "react-redux"
 import { getOrdersByShop, getShopsByOwner } from "../../../lib/productApi"
+import { vendorStatusTheme } from "../../../lib/vendorOrderFlow"
 import { useActivityLiveTick } from "../../../lib/useActivityLiveTick"
 import { set_entrepreneur_shop_details } from "../../../redux/entrepreneur/entrepreneur_shop"
 import "./styles/xxl.css"
@@ -202,7 +203,7 @@ export default function ManageOrders() {
                   <td>{r?.qty ?? 0}</td>
                   <td>{formatAmount(r?.amount)}</td>
                   <td>{r?.payment ?? "—"}</td>
-                  <td>{r?.status ?? "—"}</td>
+                  <td>{r?.status ? vendorStatusTheme(r.status).label : "—"}</td>
                   <td>{r?.delivery ?? "—"}</td>
                   <td>{jsAgo(r?.date)}</td>
                   <td className="orders-actions-cell">

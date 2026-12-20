@@ -122,6 +122,9 @@ export default function CheckoutPage() {
   const quotedFee = Number(searchParams.get("fee"));
   const vendorShippingFee = !isPickup && Number.isFinite(quotedFee) && quotedFee >= 0 ? quotedFee : null;
   const checkoutProductId = Number(searchParams.get("product"));
+  const checkoutQuantity = Math.max(1, Math.trunc(Number(searchParams.get("qty")) || 1));
+  const checkoutInventoryId = String(searchParams.get("inventory") || "").trim();
+  const checkoutVariantId = String(searchParams.get("variant") || "").trim();
   const fromWhatsApp = searchParams.get("src") === "wa";
   const checkoutLinkId = searchParams.get("cid") || "";
   const guestFromWhatsApp = fromWhatsApp || guestCheckout;
@@ -263,16 +266,36 @@ export default function CheckoutPage() {
       }
       const images = Array.isArray(product.images) ? product.images.map(String).filter(Boolean) : [];
       const thumbnail = images[0] || "";
+      const variants = Array.isArray(product.variants) ? product.variants : [];
+      const selectedVariant = variants.find((variant, index) => {
+        const id = String(variant?.id ?? "");
+        return checkoutVariantId === id
+          || checkoutVariantId === `${id}:${index}`
+          || (checkoutInventoryId && checkoutInventoryId === id && variants.length === 1);
+      }) || (checkoutInventoryId
+        ? variants.find((variant) => String(variant?.id ?? "") === checkoutInventoryId)
+        : null);
+      const stock = Number(selectedVariant?.stock ?? product.stock) || 0;
+      const quantity = stock > 0 ? Math.min(checkoutQuantity, stock) : checkoutQuantity;
+      const variantLabel = selectedVariant?.attributes && typeof selectedVariant.attributes === "object"
+        ? Object.values(selectedVariant.attributes).map(String).filter(Boolean).join(" / ")
+        : "";
       setItems([
         {
           id: String(product.id ?? checkoutProductId),
           productId: Number(product.id) || checkoutProductId,
-          inventoryId: product.inventoryId != null ? Number(product.inventoryId) : null,
-          name: String(product.name || "Product"),
-          price: Number(product.price) || 0,
+          inventoryId: selectedVariant?.id != null
+            ? Number(selectedVariant.id)
+            : product.inventoryId != null
+              ? Number(product.inventoryId)
+              : null,
+          name: variantLabel
+            ? `${String(product.name || "Product")} (${variantLabel})`
+            : String(product.name || "Product"),
+          price: Number(selectedVariant?.price ?? product.price) || 0,
           compareAtPrice: 0,
-          quantity: 1,
-          stock: Number(product.stock) || 0,
+          quantity,
+          stock,
           shopId: Number(product.shop_id) || 0,
           shopSlug: typeof product.slug === "string" ? product.slug : "",
           shopName: typeof product.shopName === "string" ? product.shopName : "",
@@ -287,7 +310,7 @@ export default function CheckoutPage() {
     } finally {
       setCartLoading(false);
     }
-  }, [checkoutProductId]);
+  }, [checkoutProductId, checkoutQuantity, checkoutInventoryId, checkoutVariantId]);
 
   const loadCart = useCallback(async () => {
     setCartError("");

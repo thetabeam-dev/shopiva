@@ -107,8 +107,6 @@ export async function VerifyWhatsAppOtpController(req: Request, res: Response): 
         ...(result.registration_token ? { registration_token: result.registration_token } : {}),
         ...(result.phone_number ? { phone_number: result.phone_number } : {}),
         ...(result.expires_at ? { expires_at: result.expires_at } : {}),
-        ...(result.fname ? { fname: result.fname } : {}),
-        ...(result.lname ? { lname: result.lname } : {}),
       });
       return;
     }

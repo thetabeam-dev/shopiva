@@ -14,6 +14,7 @@ import { resolveFlowSession } from "./flowSession.js";
 import { registerWhatsAppCustomer } from "./registerCustomer.js";
 import { decryptFlowRequest, encryptFlowResponse, type EncryptedFlowRequest } from "./flows.js";
 import { matchNigeriaState, nigeriaCityOptions, nigeriaStateOptions } from "../data/ngLocations.js";
+import { flowProductOptionsScreen } from "./flowProductOptions.js";
 const BLANK_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
 const FALLBACK_IMAGE = BLANK_PNG;
 const MAX_IMAGE_BYTES = 300_000;
@@ -51,6 +52,7 @@ type Catalog = {
   search: (query: string, sessionKey: string) => Promise<FlowProduct[]>;
   categoryProducts: (categoryId: string, subcategoryId: string) => Promise<FlowProduct[]>;
   product: (productId: string) => Promise<FlowProductDetail | null>;
+  productOptions?: (productId: string, product: FlowProductDetail) => Promise<Record<string, unknown> | null>;
 };
 
 function money(currency: string | null, price: number | null): string {
@@ -512,6 +514,8 @@ export async function handleFlowDataExchange(
       return searchByCategory(text(data.category_id), text(data.subcategory_id), catalog);
     case "GET_PRODUCT_DETAILS":
       return getProductDetails(text(data.product_id), catalog);
+    case "GET_PRODUCT_OPTIONS":
+      return getProductOptions(text(data.product_id), catalog);
     case "GET_DELIVERY_ADDRESS":
       return deliveryAddressScreen(data);
     case "GET_DELIVERY_CITIES":
@@ -584,6 +588,7 @@ function flowAction(body: FlowExchangeBody): string {
   if (screen === "DISPUTES" || text(data.dispute_id) || text(data.selected_dispute_id)) return "GET_DISPUTE_DETAILS";
   if (screen === "DELIVERY_SELECTION") return "GET_DELIVERY_ADDRESS";
   if (screen === "DELIVERY_ADDRESS") return "GET_DELIVERY_CITIES";
+  if (screen === "PRODUCT_DETAILS") return "GET_PRODUCT_OPTIONS";
   if (screen === "PRODUCT_RESULTS" || text(data.product_id)) return "GET_PRODUCT_DETAILS";
   if (screen === "SUBCATEGORY_SELECTION" || (text(data.category_id) && text(data.subcategory_id))) {
     return "CATEGORY_PRODUCT_SEARCH";
@@ -670,7 +675,6 @@ async function registerCustomer(token: string, data: Record<string, unknown>): P
   const result = await registerWhatsAppCustomer(token, {
     firstName: data.first_name,
     lastName: data.last_name,
-    email: data.email,
   });
   if (!result.ok) return signupError(result.message);
   return { screen: "WELCOME", data: {} };
@@ -936,6 +940,8 @@ function deliveryAddressScreen(data: Record<string, unknown>): Record<string, un
     screen: "DELIVERY_ADDRESS",
     data: {
       product_id: productId,
+      variant_id: text(data.variant_id),
+      quantity: text(data.quantity) || "1",
       states: nigeriaStateOptions(),
       cities: nigeriaCityOptions(state),
       address_line_1: text(data.address_line_1),
@@ -969,6 +975,41 @@ async function getProductDetails(productId: string, catalog: Catalog): Promise<R
       error: error instanceof Error ? error.message : "product lookup failed",
     }));
     return productResults("That product could not be opened. Try another one.", []);
+  }
+}
+
+async function getProductOptions(productId: string, catalog: Catalog): Promise<Record<string, unknown>> {
+  if (!productId || productId === "0") {
+    return productResults("Select a product from the list.", []);
+  }
+  try {
+    const product = await catalog.product(productId);
+    if (!product) return productResults("That product is no longer available.", []);
+    if (catalog.productOptions) {
+      const options = await catalog.productOptions(productId, product);
+      if (options) return options;
+    }
+    const loaded = await flowProductOptionsScreen(productId, product.product_name, product.product_price);
+    if (loaded) return loaded;
+    return {
+      screen: "PRODUCT_OPTIONS",
+      data: {
+        product_id: productId,
+        product_name: product.product_name,
+        product_price: product.product_price,
+        has_variants: false,
+        variants: [{ id: "none", title: "Standard" }],
+        quantities: [{ id: "1", title: "1" }, { id: "2", title: "2" }, { id: "3", title: "3" }],
+        variant_id: "none",
+        quantity: "1",
+      },
+    };
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.flow_product_options_failed",
+      error: error instanceof Error ? error.message : "product options failed",
+    }));
+    return productResults("Those product options could not be opened. Try again.", []);
   }
 }
 

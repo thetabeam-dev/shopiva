@@ -2,7 +2,7 @@ import { db } from "../config/database.js";
 import { selectProductThumbnail } from "../media/productThumbnail.js";
 import { formatPhoneNumber } from "../utils/phone.js";
 import { isPickupShippingAddress } from "../utils/shippingAddress.js";
-import { sendWhatsAppMessage, type OutboundMessage } from "./client.js";
+import { sendWhatsAppMessage, uploadWhatsAppImage, type OutboundMessage } from "./client.js";
 import { missingMessagingSettings } from "./config.js";
 import { appStoreUrl, orderWhatsAppViewUrl, playStoreUrl, siteOrigin } from "./orderLink.js";
 
@@ -152,11 +152,27 @@ export function formatPaidAmount(amount: number, currency = "NGN"): string {
   return currency === "NGN" ? `₦${formatted}` : `${currency} ${formatted}`;
 }
 
+function httpsMediaUrl(value: unknown): string {
+  const text = clean(value);
+  if (text.startsWith("https://")) return text;
+  if (text.startsWith("http://")) return `https://${text.slice("http://".length)}`;
+  return "";
+}
+
 export function paidOrderNoticeImageUrl(thumbnailUrl: unknown, images?: unknown): string {
-  const thumbnail = clean(thumbnailUrl);
-  if (thumbnail.startsWith("https://")) return thumbnail;
-  const fallback = selectProductThumbnail(images);
-  return fallback?.startsWith("https://") ? fallback : "";
+  const thumbnail = httpsMediaUrl(thumbnailUrl);
+  if (thumbnail) return thumbnail;
+  return httpsMediaUrl(selectProductThumbnail(images));
+}
+
+export function firstOrderItemImageUrl(
+  items: Array<{ thumbnail_url?: unknown; images?: unknown }>,
+): string {
+  for (const item of items) {
+    const imageUrl = paidOrderNoticeImageUrl(item.thumbnail_url, item.images);
+    if (imageUrl) return imageUrl;
+  }
+  return "";
 }
 
 function detailLines(details: PaidOrderNoticeDetails, role: NoticeRole): string[] {
@@ -192,14 +208,19 @@ export function paidOrderNoticeMessage(
   details: PaidOrderNoticeDetails,
   role: NoticeRole,
   viewUrl: string,
+  imageId = "",
 ): OutboundMessage {
   const imageUrl = paidOrderNoticeImageUrl(details.thumbnailUrl);
+  if (!imageUrl && !imageId.trim()) {
+    throw new Error("Paid order notices require the first order item thumbnail.");
+  }
   return {
     kind: "cta",
     body: paidOrderNoticeBody(details, role),
     url: viewUrl,
     title: "View Full Order",
-    ...(imageUrl ? { imageUrl } : {}),
+    imageUrl,
+    ...(imageId.trim() ? { imageId: imageId.trim() } : {}),
   };
 }
 
@@ -254,8 +275,6 @@ async function loadPaidOrderNotice(orderId: number): Promise<{
     shop_name: string | null;
     shop_phone: string | null;
     shop_location: unknown;
-    thumbnail_url: string | null;
-    product_images: string[] | null;
   }>(
     `SELECT o.id,
             o.customer_id::text AS customer_id,
@@ -278,23 +297,7 @@ async function loadPaidOrderNotice(orderId: number): Promise<{
             vendor.whatsapp_number AS vendor_whatsapp_number,
             shop.name AS shop_name,
             shop.contactphone AS shop_phone,
-            shop.location AS shop_location,
-            (
-              SELECT p.thumbnail_url
-              FROM order_items oi
-              JOIN products p ON p.id::text = oi.item_id
-              WHERE oi.order_id = o.id
-              ORDER BY oi.id
-              LIMIT 1
-            ) AS thumbnail_url,
-            (
-              SELECT p.images
-              FROM order_items oi
-              JOIN products p ON p.id::text = oi.item_id
-              WHERE oi.order_id = o.id
-              ORDER BY oi.id
-              LIMIT 1
-            ) AS product_images
+            shop.location AS shop_location
      FROM orders o
      LEFT JOIN users buyer ON buyer.id::text = o.customer_id
      LEFT JOIN whatsapp_customer_identities identity ON identity.user_id = buyer.id
@@ -324,6 +327,17 @@ async function loadPaidOrderNotice(orderId: number): Promise<{
   const buyerPhoneSource = row.buyer_wa_phone || row.buyer_whatsapp_number || row.buyer_phone;
   const shopPhoneSource = row.vendor_whatsapp_number || row.vendor_phone || row.shop_phone;
   const paidAt = row.updated_at || row.created_at;
+  const { rows: itemRows } = await pool.query<{
+    thumbnail_url: string | null;
+    images: unknown;
+  }>(
+    `SELECT p.thumbnail_url, p.images
+     FROM order_items oi
+     LEFT JOIN products p ON p.id::text = oi.item_id
+     WHERE oi.order_id = $1
+     ORDER BY oi.id`,
+    [orderId],
+  );
   return {
     buyerId: Number(row.customer_id),
     vendorId: Number(row.vendor_id),
@@ -341,7 +355,7 @@ async function loadPaidOrderNotice(orderId: number): Promise<{
       amountPaid: Number(row.total_paid || 0),
       currency: clean(row.currency) || "NGN",
       paidAt: formatPaidAt(paidAt),
-      thumbnailUrl: paidOrderNoticeImageUrl(row.thumbnail_url, row.product_images),
+      thumbnailUrl: firstOrderItemImageUrl(itemRows),
     },
   };
 }
@@ -365,15 +379,34 @@ async function sendRoleNotice(
   }
   if (!(await claimNotice(orderId, role))) return;
   try {
-    const message = paidOrderNoticeMessage(details, role, viewUrl);
-    if (message.kind === "cta" && !message.imageUrl) {
+    const imageUrl = paidOrderNoticeImageUrl(details.thumbnailUrl);
+    if (!imageUrl) {
+      throw new Error("Paid order notices require the first order item thumbnail.");
+    }
+    let imageId = "";
+    try {
+      imageId = await uploadWhatsAppImage(imageUrl);
+    } catch (error) {
       console.error(JSON.stringify({
-        event: "whatsapp.paid_order_notice_missing_thumbnail",
+        event: "whatsapp.paid_order_notice_image_upload_failed",
         orderId,
         role,
+        error: error instanceof Error ? error.message : "upload failed",
       }));
     }
-    await sendWhatsAppMessage(to, message);
+    const message = paidOrderNoticeMessage(details, role, viewUrl, imageId);
+    try {
+      await sendWhatsAppMessage(to, message);
+    } catch (error) {
+      if (message.kind !== "cta" || (!message.imageId && !message.imageUrl)) throw error;
+      await sendWhatsAppMessage(to, { kind: "image", link: imageUrl });
+      await sendWhatsAppMessage(to, {
+        kind: "cta",
+        body: message.body,
+        url: message.url,
+        title: message.title,
+      });
+    }
   } catch (error) {
     await releaseNotice(orderId, role).catch(() => undefined);
     console.error(JSON.stringify({

@@ -146,3 +146,33 @@ export async function ensureActivitySocket(role) {
 export async function startActivitySockets() {
   return ensureActivitySocket();
 }
+
+/**
+ * Emit a vendor order event on the entrepreneur socket and wait for the ack.
+ * @param {string} event
+ * @param {Record<string, unknown>} [payload]
+ */
+export async function emitVendorSocketAck(event, payload = {}) {
+  const socket = await connectVendorSocket();
+  if (!socket?.connected) {
+    return {
+      success: false,
+      message: "Order updates are unavailable. Sign in again and try once more.",
+      result: null,
+    };
+  }
+
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      resolve({ success: false, message: "Order update timed out. Try again.", result: null });
+    }, 20000);
+    socket.emit(event, payload, (ack) => {
+      clearTimeout(timer);
+      resolve(
+        ack && typeof ack === "object"
+          ? ack
+          : { success: false, message: "Unexpected order response.", result: null },
+      );
+    });
+  });
+}

@@ -138,7 +138,7 @@ export function parseWebhook(payload: WebhookPayload): {
       if (change.field && change.field !== "messages") continue;
       const contacts = change.value?.contacts ?? [];
       for (const message of change.value?.messages ?? []) {
-        const contact = contacts.find((item) => item.wa_id === message.from);
+        const contact = contacts.find((item) => item.wa_id === message.from) ?? contacts[0];
         const bsuid = (message.from_user_id || message.user_id || contact?.user_id || "").trim();
         const profileName = String(contact?.profile?.name ?? "").trim();
         if (!message.id || (!message.from && !bsuid)) continue;
@@ -152,7 +152,7 @@ export function parseWebhook(payload: WebhookPayload): {
         }));
         messages.push({
           id: message.id,
-          from: message.from ?? "",
+          from: (contact?.wa_id || message.from || "").trim(),
           bsuid,
           profileName,
           timestamp: message.timestamp ?? "",

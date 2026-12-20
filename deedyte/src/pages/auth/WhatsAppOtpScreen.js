@@ -93,13 +93,10 @@ export default function WhatsAppOtpScreen({ navigation, route }) {
         if (!result.registration_token) {
           Alert.alert('No account', result.message || 'Create an account with this WhatsApp number.');
         }
-        navigation.navigate('SignUp', {
+        navigation.navigate('WhatsAppRegister', {
           allowSkip: route?.params?.allowSkip,
           intentRole: route?.params?.intentRole,
-          verifiedPhone: result.phone_number || phone,
           whatsappRegistrationToken: result.registration_token,
-          fname: result.fname,
-          lname: result.lname,
         });
         return;
       }

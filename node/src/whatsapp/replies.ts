@@ -239,11 +239,23 @@ function checkoutButton(body: string, url: string, title = "Checkout Now"): Outb
   return { kind: "cta", body, url, title };
 }
 
-export function pickupCheckoutReply(product: ProductHit, location: string, origin: string): OutboundMessage[] {
+export function pickupCheckoutReply(
+  product: ProductHit,
+  location: string,
+  origin: string,
+  selection: { quantity?: number; variantId?: string; inventoryId?: string; variantLabel?: string } = {},
+): OutboundMessage[] {
   const price = product.price == null ? "the price on the product page" : formatMoney(product.currency, product.price);
+  const quantity = Math.max(1, Math.trunc(Number(selection.quantity) || 1));
+  const variant = selection.variantLabel ? ` · ${selection.variantLabel}` : "";
+  const extra = [
+    quantity > 0 ? `qty=${encodeURIComponent(String(quantity))}` : "",
+    selection.inventoryId ? `inventory=${encodeURIComponent(selection.inventoryId)}` : "",
+    selection.variantId ? `variant=${encodeURIComponent(selection.variantId)}` : "",
+  ].filter(Boolean).join("&");
   return [checkoutButton(
-    `Pick up ${product.name} (${price}) at ${location}. We do not take payment on WhatsApp.`,
-    `${origin}/checkouts?choice=pickup&product=${product.id}`,
+    `Pick up ${product.name}${variant} (${price}) at ${location}. Quantity: ${quantity}. We do not take payment on WhatsApp.`,
+    `${origin}/checkouts?choice=pickup&product=${product.id}${extra ? `&${extra}` : ""}`,
     "Continue to Checkout",
   )];
 }
@@ -269,10 +281,14 @@ export function shippingCheckoutReply(
     city?: string;
     state?: string;
   },
+  selection: { quantity?: number; variantId?: string; inventoryId?: string; variantLabel?: string } = {},
 ): OutboundMessage[] {
-  const price = product.price == null ? "Price on site" : formatMoney(product.currency, product.price);
+  const quantity = Math.max(1, Math.trunc(Number(selection.quantity) || 1));
+  const unit = product.price == null ? null : product.price;
+  const price = unit == null ? "Price on site" : formatMoney(product.currency, unit * quantity);
   const fee = formatMoney(product.currency, shippingFee);
   const payable = total == null ? "the total on the checkout page" : formatMoney(product.currency, total);
+  const variant = selection.variantLabel ? `\nVariant: ${selection.variantLabel}` : "";
   const addressParam = address
     ? `&address=${encodeURIComponent(JSON.stringify({
         name: address.name || "",
@@ -283,9 +299,14 @@ export function shippingCheckoutReply(
         state: address.state || "",
       }))}`
     : "";
+  const extra = [
+    `qty=${encodeURIComponent(String(quantity))}`,
+    selection.inventoryId ? `inventory=${encodeURIComponent(selection.inventoryId)}` : "",
+    selection.variantId ? `variant=${encodeURIComponent(selection.variantId)}` : "",
+  ].filter(Boolean).join("&");
   return [checkoutButton(
-    `${product.name}\nProduct: ${price}\nShipping: ${fee}\nTotal: ${payable}`,
-    `${origin}/checkouts?choice=shipping&product=${product.id}&fee=${encodeURIComponent(String(shippingFee))}${addressParam}`,
+    `${product.name}${variant}\nQuantity: ${quantity}\nProduct: ${price}\nShipping: ${fee}\nTotal: ${payable}`,
+    `${origin}/checkouts?choice=shipping&product=${product.id}&fee=${encodeURIComponent(String(shippingFee))}${addressParam}&${extra}`,
   )];
 }
 

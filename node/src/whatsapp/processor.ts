@@ -22,7 +22,19 @@ import { cityBelongsToState } from "../data/ngLocations.js";
 import { buyerFromWhatsApp, checkoutUrlWithBuyer } from "./checkoutPrefill.js";
 import { authenticatedWhatsAppUrl } from "../services/whatsappMagicLink.js";
 import { rememberWhatsAppProfile } from "./profileName.js";
+import {
+  FIRST_NAME_PROMPT,
+  LAST_NAME_PROMPT,
+  cleanRegistrationName,
+  clearChatRegistration,
+  readChatRegistration,
+  registrationNameError,
+  saveChatRegistration,
+  type ChatRegistration,
+} from "./chatRegistration.js";
+import { registerWhatsAppCustomerFromIdentity } from "./registerCustomer.js";
 import { issueCheckoutLink } from "./checkoutLink.js";
+import { resolveFlowCheckoutSelection } from "./flowProductOptions.js";
 import { interpretReplyId, interpretText, type Intent } from "./intent.js";
 import { sendSupportEmail } from "./supportEmail.js";
 import {
@@ -67,6 +79,10 @@ export type MessagingDeps = {
   product: (id: string) => Promise<ProductHit | null>;
   customer: typeof linkCustomer;
   findIdentity?: (identity: { phone: string; bsuid: string }) => Promise<LinkedCustomer>;
+  readRegistration?: (phone: string, bsuid: string) => Promise<ChatRegistration | null>;
+  saveRegistration?: (record: ChatRegistration) => Promise<void>;
+  clearRegistration?: (phone: string, bsuid: string) => Promise<void>;
+  registerCustomer?: (identity: { phone: string; bsuid: string }, input: { firstName: string; lastName: string }) => Promise<{ ok: true; userId?: string } | { ok: false; message: string }>;
   orders: (customerId: string, orderId?: string) => Promise<OrderHit[]>;
   categorySearch?: (categoryId: string, subcategoryId: string) => Promise<ProductHit[]>;
   shop?: (productId: string) => Promise<ProductShop | null>;
@@ -88,6 +104,10 @@ function defaultDeps(): MessagingDeps {
     notifyVendor: notifyVendorOfShipping,
     customer: linkCustomer,
     findIdentity: findCustomerByIdentity,
+    readRegistration: readChatRegistration,
+    saveRegistration: saveChatRegistration,
+    clearRegistration: clearChatRegistration,
+    registerCustomer: registerWhatsAppCustomerFromIdentity,
     orders: listCustomerOrders,
     optOut: optOutMarketing,
     recordSent: recordOutbound,
@@ -128,13 +148,13 @@ async function openShop(message: InboundMessage, deps: MessagingDeps): Promise<O
       ? await deps.findIdentity(identity)
       : await deps.customer(identity.phone || identity.bsuid);
     const existing = "id" in linked;
-    const screen = existing ? "WELCOME" : "SIGNUP";
     console.info(JSON.stringify({
       event: "whatsapp.customer_lookup_completed",
       result: existing ? "existing" : linked.reason,
-      screen,
+      screen: existing ? "WELCOME" : "SIGNUP",
     }));
-    return openShopFlow(identity, screen, existing ? linked.id : null);
+    if (!existing) return beginChatRegistration(message, deps);
+    return openShopFlow(identity, "WELCOME", linked.id);
   } catch (error) {
     console.error(JSON.stringify({
       event: "whatsapp.customer_lookup_failed",
@@ -144,11 +164,67 @@ async function openShop(message: InboundMessage, deps: MessagingDeps): Promise<O
   }
 }
 
+async function beginChatRegistration(message: InboundMessage, deps: MessagingDeps): Promise<OutboundMessage[]> {
+  const save = deps.saveRegistration;
+  if (!save) return [{ kind: "text", body: FIRST_NAME_PROMPT }];
+  await save({
+    phone: message.from,
+    bsuid: message.bsuid || "",
+    firstName: "",
+    step: "first_name",
+  });
+  return [{ kind: "text", body: FIRST_NAME_PROMPT }];
+}
+
+async function continueChatRegistration(
+  message: InboundMessage,
+  text: string,
+  pending: ChatRegistration,
+  deps: MessagingDeps,
+): Promise<OutboundMessage[]> {
+  const save = deps.saveRegistration ?? saveChatRegistration;
+  const clear = deps.clearRegistration ?? clearChatRegistration;
+  const register = deps.registerCustomer ?? registerWhatsAppCustomerFromIdentity;
+  if (pending.step === "first_name") {
+    const error = registrationNameError(text, "first");
+    if (error) return [{ kind: "text", body: error }];
+    await save({
+      phone: message.from || pending.phone,
+      bsuid: message.bsuid || pending.bsuid,
+      firstName: cleanRegistrationName(text),
+      step: "last_name",
+    });
+    return [{ kind: "text", body: LAST_NAME_PROMPT }];
+  }
+  const error = registrationNameError(text, "last");
+  if (error) return [{ kind: "text", body: error }];
+  const created = await register(
+    { phone: message.from || pending.phone, bsuid: message.bsuid || pending.bsuid },
+    { firstName: pending.firstName, lastName: cleanRegistrationName(text) },
+  );
+  if (!created.ok) return [{ kind: "text", body: created.message }];
+  await clear(message.from || pending.phone, message.bsuid || pending.bsuid);
+  const identity = { phone: message.from, bsuid: message.bsuid || "" };
+  return [
+    { kind: "text", body: "Your DeeDyte account is ready." },
+    ...await openShopFlow(identity, "WELCOME", created.userId ?? null),
+  ];
+}
+
 async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise<OutboundMessage[]> {
   const content = message.content;
   if (content.kind === "text" && isWhatsAppOptOutReply(content.text)) {
     await deps.optOut(message.from);
     return [{ kind: "text", body: "You are opted out of DeeDyte marketing messages on WhatsApp." }];
+  }
+  const pending = deps.readRegistration
+    ? await deps.readRegistration(message.from, message.bsuid || "")
+    : null;
+  if (pending && content.kind === "text" && !/^\/shop\b/i.test(content.text.trim())) {
+    return continueChatRegistration(message, content.text, pending, deps);
+  }
+  if (pending && content.kind === "text" && /^\/shop\b/i.test(content.text.trim())) {
+    return [{ kind: "text", body: pending.step === "last_name" ? LAST_NAME_PROMPT : FIRST_NAME_PROMPT }];
   }
   if (content.kind === "button" && content.id === "cmd:shop") {
     return openShop(message, deps);
@@ -211,6 +287,11 @@ async function repliesFor(message: InboundMessage, deps: MessagingDeps): Promise
         addressLine3: pendingFee.addressLine3,
         city: pendingFee.city,
         state: pendingFee.state,
+      }, {
+        quantity: Number(pendingFee.quantityLabel) || 1,
+        ...(pendingFee.variantId ? { variantId: pendingFee.variantId } : {}),
+        ...(pendingFee.inventoryId ? { inventoryId: pendingFee.inventoryId } : {}),
+        ...(pendingFee.variantLabel ? { variantLabel: pendingFee.variantLabel } : {}),
       });
       const buyer = await buyerFromWhatsApp({ phone: pendingFee.phone });
       const checkoutMessage = checkout[0]!;
@@ -390,6 +471,17 @@ async function fulfillDelivery(
   const choice = deliveryChoice(values);
   const product = await deps.product(productId);
   if (!product) return [{ kind: "text", body: "That product is no longer available." }];
+  const selection = await resolveFlowCheckoutSelection(
+    productId,
+    flowField(values, "variant_id"),
+    flowField(values, "quantity"),
+    product.price,
+  );
+  const pricedProduct = {
+    ...product,
+    price: selection.unitPrice ?? product.price,
+    quantity: selection.stock || product.quantity,
+  };
   const shop = deps.shop ? await deps.shop(productId) : await loadProductShop(productId);
   if (!shop) return [{ kind: "text", body: "This product is not linked to a shop yet." }];
   if (choice === "pickup") {
@@ -410,7 +502,7 @@ async function fulfillDelivery(
       return [{ kind: "text", body: "Checkout could not be opened just now. Please try again." }];
     }
     const replies = [];
-    for (const reply of pickupCheckoutReply(product, shop.location, deps.origin)) {
+    for (const reply of pickupCheckoutReply(pricedProduct, shop.location, deps.origin, selection)) {
       if (reply.kind === "cta") {
         replies.push({
           ...reply,
@@ -435,7 +527,7 @@ async function fulfillDelivery(
     phone,
     shopId: shop.shopId,
     vendorId: shop.vendorId,
-    productPrice: product.price,
+    productPrice: pricedProduct.price,
     currency: product.currency,
     recipientName: flowField(values, "recipient_name"),
     address: flowField(values, "address_line_1") || flowField(values, "address") || flowField(values, "street_address"),
@@ -446,7 +538,10 @@ async function fulfillDelivery(
     instructions: flowField(values, "instructions"),
     productName: product.name,
     productImage: product.thumbnail_url || "",
-    quantityLabel: "1",
+    quantityLabel: String(selection.quantity),
+    ...(selection.variantId ? { variantId: selection.variantId } : {}),
+    ...(selection.inventoryId ? { inventoryId: selection.inventoryId } : {}),
+    ...(selection.variantLabel ? { variantLabel: selection.variantLabel } : {}),
   });
   try {
     await (deps.notifyVendor ?? notifyVendorOfShipping)(request);
@@ -456,7 +551,7 @@ async function fulfillDelivery(
       error: error instanceof Error ? error.message : "notify failed",
     }));
   }
-  return shippingRequestedReply(product);
+  return shippingRequestedReply(pricedProduct);
 }
 
 function presentProducts(products: ProductHit[], origin: string): OutboundMessage[] {

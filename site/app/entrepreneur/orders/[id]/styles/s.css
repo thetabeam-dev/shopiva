@@ -342,6 +342,131 @@
     color: #374151;
   }
 
+  .vendor-order-progress {
+    --act-accent: #00926e;
+  }
+
+  .vendor-order-progress .act-od-progress {
+    display: block;
+    width: 100%;
+    padding: 4px 0 0;
+    margin-bottom: 8px;
+  }
+
+  .vendor-order-progress .act-od-label {
+    margin: 8px 0 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #374151;
+  }
+
+  .vendor-order-progress .act-od-sub {
+    margin: 4px 0 12px;
+    font-size: 0.875rem;
+    color: #6b7280;
+  }
+
+  .vendor-order-progress .act-od-card--progress {
+    padding: 20px 0 6px;
+    margin-bottom: 8px;
+  }
+
+  .vendor-order-progress .act-od-row {
+    display: flex;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .vendor-order-progress .act-od-row--gap {
+    margin-bottom: 22px;
+  }
+
+  .vendor-order-progress .act-od-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 25%;
+    margin: 0 0 14px;
+    padding: 0;
+  }
+
+  .vendor-order-progress .act-od-line {
+    position: absolute;
+    top: 26px;
+    left: 50%;
+    right: -50%;
+    height: 3px;
+    background: #e5e7eb;
+    z-index: 0;
+  }
+
+  .vendor-order-progress .act-od-line--left {
+    left: -50%;
+    right: 50%;
+  }
+
+  .vendor-order-progress .act-od-line.is-on,
+  .vendor-order-progress .act-od-drop.is-on {
+    background: var(--act-accent);
+  }
+
+  .vendor-order-progress .act-od-drop {
+    position: absolute;
+    top: 76px;
+    left: 50%;
+    width: 3px;
+    height: 64px;
+    margin-left: -1.5px;
+    background: #e5e7eb;
+    z-index: 0;
+  }
+
+  .vendor-order-progress .act-od-icon {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 54px;
+    height: 54px;
+    border-radius: 7px;
+    background: #e5e7eb;
+  }
+
+  .vendor-order-progress .act-od-icon.is-done,
+  .vendor-order-progress .act-od-icon.is-active {
+    background: var(--act-accent);
+  }
+
+  .vendor-order-progress .act-od-icon.is-active {
+    border: 3px solid #b7e4d6;
+  }
+
+  .vendor-order-progress .act-od-step__label {
+    max-width: 100%;
+    margin-top: 8px;
+    overflow: hidden;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: #9ca3af;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .vendor-order-progress .act-od-step__label.is-on {
+    color: #111;
+  }
+
+  .vendor-order-progress .act-od-stopped,
+  .vendor-order-progress-hint {
+    margin: 8px 0 0;
+    font-size: 0.8125rem;
+    color: #6b7280;
+  }
+
   .vendor-order-steps-row {
     display: flex;
     align-items: stretch;
@@ -794,6 +919,39 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
+}
+
+.vendor-order-modal--action {
+  max-width: 480px;
+}
+
+.vendor-order-check,
+.vendor-order-field {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 0.875rem;
+  color: #111827;
+}
+
+.vendor-order-check {
+  align-items: flex-start;
+}
+
+.vendor-order-field {
+  flex-direction: column;
+  font-weight: 600;
+}
+
+.vendor-order-field input,
+.vendor-order-field select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 400;
+  box-sizing: border-box;
 }
 
 /* .vendor-order-narrow-title {

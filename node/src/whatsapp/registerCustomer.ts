@@ -4,22 +4,18 @@ import { db } from "../config/database.js";
 import { sendEmail } from "../services/email.js";
 import { baseTemplate } from "../templates/email/base.js";
 import { findCustomerByIdentity, e164FromWhatsApp, subscriberFromWhatsApp } from "./customerIdentity.js";
-import { identityForFlowToken, rememberRegisteredCustomer } from "./flowSession.js";
+import { identityForFlowToken, rememberRegisteredCustomer, type FlowIdentity } from "./flowSession.js";
 import { sendWhatsAppMessage } from "./client.js";
+import { cleanRegistrationName, registrationNameError } from "./chatRegistration.js";
 
 const ACTIVATION_TTL_MS = 24 * 60 * 60 * 1000;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type RegisterResult =
-  | { ok: true }
+  | { ok: true; userId?: string }
   | { ok: false; message: string };
 
 function cleanName(value: unknown): string {
-  return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
-}
-
-function cleanEmail(value: unknown): string {
-  return typeof value === "string" ? value.trim().toLowerCase() : "";
+  return cleanRegistrationName(value);
 }
 
 function hashToken(token: string): string {
@@ -36,16 +32,14 @@ function activationEmail(fname: string, link: string): string {
   `, "Activate your DeeDyte account");
 }
 
-async function sendSignupCredentials(to: string, email: string, phone: string): Promise<void> {
+async function sendSignupCredentials(to: string, phone: string): Promise<void> {
   const recipient = to.trim();
   if (!recipient) return;
   const body = [
     "Your DeeDyte account has been created.",
-    `email: ${email}`,
     `password: ${phone}`,
-    `phone: ${phone}`,
     "",
-    "Change your password on the app.",
+    "You can sign in with WhatsApp OTP, or change this password in the app.",
   ].join("\n");
   try {
     await sendWhatsAppMessage(recipient, { kind: "text", body });
@@ -81,50 +75,42 @@ async function issueActivation(userId: number, email: string, fname: string): Pr
 
 export async function registerWhatsAppCustomer(
   token: string,
-  input: { firstName: unknown; lastName: unknown; email: unknown },
+  input: { firstName: unknown; lastName: unknown; email?: unknown },
 ): Promise<RegisterResult> {
   const identity = await identityForFlowToken(token);
   if (!identity) return { ok: false, message: "This signup session has expired. Open Start Shopping again." };
+  const result = await registerWhatsAppCustomerFromIdentity(identity, input);
+  if (result.ok && result.userId) await rememberRegisteredCustomer(token, result.userId);
+  return result;
+}
 
+export async function registerWhatsAppCustomerFromIdentity(
+  identity: FlowIdentity,
+  input: { firstName: unknown; lastName: unknown },
+): Promise<RegisterResult> {
   const firstName = cleanName(input.firstName);
   const lastName = cleanName(input.lastName);
-  const email = cleanEmail(input.email);
-  if (firstName.length < 2 || firstName.length > 100) return { ok: false, message: "Enter your first name." };
-  if (lastName.length < 2 || lastName.length > 100) return { ok: false, message: "Enter your last name." };
-  if (!EMAIL_PATTERN.test(email)) return { ok: false, message: "Enter a valid email address." };
+  const firstError = registrationNameError(firstName, "first");
+  if (firstError) return { ok: false, message: firstError };
+  const lastError = registrationNameError(lastName, "last");
+  if (lastError) return { ok: false, message: lastError };
 
   const subscriber = subscriberFromWhatsApp(identity.phone);
   const bsuid = identity.bsuid.trim();
-  if (!subscriber) {
+  const e164 = e164FromWhatsApp(identity.phone);
+  if (!subscriber || !e164) {
     return { ok: false, message: "WhatsApp did not provide a phone number for this chat." };
   }
 
   const existing = await findCustomerByIdentity(identity);
   if ("id" in existing) {
-    const pool = await db();
-    const { rows } = await pool.query<{ email: string; fname: string; isemailverified: boolean }>(
-      `SELECT email, fname, isemailverified FROM users WHERE id = $1 LIMIT 1`,
-      [Number(existing.id)],
-    );
-    const user = rows[0];
-    if (user && !user.isemailverified) {
-      try {
-        await issueActivation(Number(existing.id), user.email, user.fname || firstName);
-      } catch (error) {
-        console.error(JSON.stringify({
-          event: "whatsapp.activation_email_failed",
-          error: error instanceof Error ? error.message : "email failed",
-        }));
-        return { ok: false, message: "Your account exists, but the activation email could not be sent. Try again." };
-      }
-    }
-    await rememberRegisteredCustomer(token, existing.id);
-    return { ok: true };
+    return { ok: true, userId: existing.id };
   }
   if (existing.reason === "ambiguous") {
     return { ok: false, message: "This WhatsApp identity matches more than one DeeDyte account. Contact support." };
   }
 
+  const email = `phone.${subscriber}@deedyte.com`;
   const pool = await db();
   const client = await pool.connect();
   let userId = 0;
@@ -141,32 +127,29 @@ export async function registerWhatsAppCustomer(
     );
     if (again.rows[0]) {
       await client.query("COMMIT");
-      await rememberRegisteredCustomer(token, String(again.rows[0].user_id));
-      return { ok: true };
+      return { ok: true, userId: String(again.rows[0].user_id) };
     }
 
-    const emailTaken = await client.query(`SELECT id FROM users WHERE lower(email) = $1 LIMIT 1`, [email]);
-    if (emailTaken.rows[0]) {
+    const phoneTaken = await client.query(
+      `SELECT id FROM users
+       WHERE phone = $1 OR whatsapp_number = $2 OR lower(email) = $3
+       LIMIT 1`,
+      [subscriber, e164, email],
+    );
+    if (phoneTaken.rows[0]) {
       await client.query("ROLLBACK");
-      return { ok: false, message: "That email is already registered. Use a different email address." };
-    }
-    if (subscriber) {
-      const phoneTaken = await client.query(`SELECT id FROM users WHERE phone = $1 LIMIT 1`, [subscriber]);
-      if (phoneTaken.rows[0]) {
-        await client.query("ROLLBACK");
-        return { ok: false, message: "This WhatsApp number is already linked to a DeeDyte account." };
-      }
+      return { ok: false, message: "This WhatsApp number is already linked to a DeeDyte account." };
     }
 
     const password = await bcrypt.hash(subscriber, 10);
     const inserted = await client.query<{ id: number }>(
       `INSERT INTO users (
          role, fname, lname, email, phone, provider, password,
-         isemailverified, isphoneverified, createdat
+         isemailverified, isphoneverified, whatsapp_number, whatsapp_verified, whatsapp_verified_at, createdat
        )
-       VALUES ('customer', $1, $2, $3, $4, 'whatsapp', $5, false, $6, NOW())
+       VALUES ('customer', $1, $2, $3, $4, 'whatsapp', $5, false, true, $6, true, NOW(), NOW())
        RETURNING id`,
-      [firstName, lastName, email, subscriber, password, Boolean(subscriber)],
+      [firstName, lastName, email, subscriber, password, e164],
     );
     userId = Number(inserted.rows[0]?.id);
     if (!userId) throw new Error("Could not create the customer.");
@@ -174,7 +157,7 @@ export async function registerWhatsAppCustomer(
     await client.query(
       `INSERT INTO whatsapp_customer_identities (user_id, phone_e164, phone_subscriber, bsuid)
        VALUES ($1, $2, $3, $4)`,
-      [userId, e164FromWhatsApp(identity.phone), subscriber, bsuid || null],
+      [userId, e164, subscriber, bsuid || null],
     );
     await client.query("COMMIT");
   } catch (error) {
@@ -190,21 +173,8 @@ export async function registerWhatsAppCustomer(
     client.release();
   }
 
-  await sendSignupCredentials(identity.phone || identity.bsuid, email, subscriber);
-
-  try {
-    await issueActivation(userId, email, firstName);
-  } catch (error) {
-    console.error(JSON.stringify({
-      event: "whatsapp.activation_email_failed",
-      userId,
-      error: error instanceof Error ? error.message : "email failed",
-    }));
-    await rememberRegisteredCustomer(token, String(userId));
-    return { ok: false, message: "Your account was created, but the activation email could not be sent. Submit the form again to resend it." };
-  }
-  await rememberRegisteredCustomer(token, String(userId));
-  return { ok: true };
+  await sendSignupCredentials(identity.phone || identity.bsuid, subscriber);
+  return { ok: true, userId: String(userId) };
 }
 
 export async function activateWhatsAppAccount(rawToken: unknown): Promise<void> {

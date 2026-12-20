@@ -242,6 +242,9 @@ test("INIT screens are published entry screens and WELCOME data stays empty", as
   };
   assert.deepEqual(entries(shopping), ["WELCOME"]);
   assert.deepEqual(entries(signupFlow), ["SIGNUP"]);
+  const signupScreen = signupFlow.screens.find((screen) => screen.id === "SIGNUP");
+  const signupFields = signupScreen.layout.children.filter((child) => child.type === "TextInput").map((child) => child.name);
+  assert.deepEqual(signupFields, ["first_name", "last_name"]);
   assert.equal(shopping.screens.some((screen) => screen.id === "START"), false);
   assert.equal(signupFlow.screens.some((screen) => screen.id === "START"), false);
   const welcome = await rememberFlowSession({ phone: "2348012345678", bsuid: "" }, "WELCOME", "42");
@@ -412,7 +415,33 @@ test("viewing a product returns details and does not complete the flow", async (
   const productScreen = shopping.screens.find((screen) => screen.id === "PRODUCT_DETAILS");
   const selectFooter = productScreen.layout.children.find((child) => child.type === "Footer");
   assert.equal(productScreen.terminal, false);
-  assert.equal(selectFooter["on-click-action"].next.name, "DELIVERY_SELECTION");
+  assert.equal(selectFooter["on-click-action"].name, "data_exchange");
+  assert.equal(selectFooter["on-click-action"].payload.action, "GET_PRODUCT_OPTIONS");
+  assert.deepEqual(shopping.routing_model.PRODUCT_DETAILS, ["PRODUCT_OPTIONS"]);
+  assert.deepEqual(shopping.routing_model.PRODUCT_OPTIONS, ["DELIVERY_SELECTION"]);
+  const options = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    data: { action: "GET_PRODUCT_OPTIONS", product_id: "16" },
+  }, catalog());
+  assert.equal(options.screen, "PRODUCT_OPTIONS");
+  assert.equal(options.data.product_id, "16");
+  assert.equal(options.data.quantities[0].id, "1");
+  const optionsScreen = shopping.screens.find((screen) => screen.id === "PRODUCT_OPTIONS");
+  const optionsForm = optionsScreen.layout.children.find((child) => child.type === "Form");
+  const variantGate = optionsForm.children.find((child) => child.type === "If");
+  assert.equal(variantGate.condition, "${data.has_variants}");
+  assert.equal(variantGate.then.some((child) => child.name === "variant_id"), true);
+  assert.equal(optionsForm.children.some((child) => child.name === "quantity"), true);
+  const signup = JSON.parse(readFileSync(new URL("../src/whatsapp/shop-signup-flow.json", import.meta.url), "utf8"));
+  const signupOptions = signup.screens.find((screen) => screen.id === "PRODUCT_OPTIONS");
+  const signupForm = signupOptions.layout.children.find((child) => child.type === "Form");
+  const signupVariantGate = signupForm.children.find((child) => child.type === "If");
+  assert.equal(signup.routing_model.PRODUCT_DETAILS[0], "PRODUCT_OPTIONS");
+  assert.equal(signupVariantGate.condition, "${data.has_variants}");
+  assert.equal(signupForm.children.some((child) => child.name === "quantity"), true);
+  const optionsFooter = optionsForm.children.find((child) => child.type === "Footer");
+  assert.equal(optionsFooter["on-click-action"].next.name, "DELIVERY_SELECTION");
   assert.deepEqual(shopping.routing_model.DELIVERY_SELECTION, ["PICKUP_CONFIRMATION", "DELIVERY_ADDRESS"]);
   const pickupScreen = shopping.screens.find((screen) => screen.id === "PICKUP_CONFIRMATION");
   const pickupFooter = pickupScreen.layout.children[0].children.find((child) => child.type === "Footer");

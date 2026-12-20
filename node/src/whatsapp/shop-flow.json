@@ -24,7 +24,7 @@
       "PRODUCT_DETAILS"
     ],
     "PRODUCT_DETAILS": [
-      "DELIVERY_SELECTION"
+      "PRODUCT_OPTIONS"
     ],
     "ACTIVITIES": [
       "ORDERS",
@@ -58,7 +58,10 @@
       "DELIVERY_ADDRESS"
     ],
     "PICKUP_CONFIRMATION": [],
-    "DELIVERY_ADDRESS": []
+    "DELIVERY_ADDRESS": [],
+    "PRODUCT_OPTIONS": [
+      "DELIVERY_SELECTION"
+    ]
   },
   "screens": [
     {
@@ -262,12 +265,12 @@
             {
               "id": "7",
               "title": "Order #7",
-              "description": "Sample phone · NGN 50,000 · shipped · 2026-12-01"
+              "description": "Sample phone \u00b7 NGN 50,000 \u00b7 shipped \u00b7 2026-12-01"
             },
             {
               "id": "8",
               "title": "Order #8",
-              "description": "Phone case · NGN 12,500 · delivered · 2026-12-02"
+              "description": "Phone case \u00b7 NGN 12,500 \u00b7 delivered \u00b7 2026-12-02"
             }
           ]
         }
@@ -334,7 +337,7 @@
             {
               "id": "11",
               "title": "Return #11",
-              "description": "Order #7 · processing · 2026-12-03"
+              "description": "Order #7 \u00b7 processing \u00b7 2026-12-03"
             }
           ]
         }
@@ -401,7 +404,7 @@
             {
               "id": "3",
               "title": "DSP-3",
-              "description": "Order #7 · open · 2026-12-02"
+              "description": "Order #7 \u00b7 open \u00b7 2026-12-02"
             }
           ]
         }
@@ -471,13 +474,13 @@
           "__example__": [
             {
               "id": "txn-1",
-              "title": "Credit · Wallet funding",
-              "description": "+NGN 50,000.00 · success · 2026-12-01"
+              "title": "Credit \u00b7 Wallet funding",
+              "description": "+NGN 50,000.00 \u00b7 success \u00b7 2026-12-01"
             },
             {
               "id": "txn-2",
-              "title": "Debit · Order payment",
-              "description": "-NGN 12,500.00 · success · 2026-12-02"
+              "title": "Debit \u00b7 Order payment",
+              "description": "-NGN 12,500.00 \u00b7 success \u00b7 2026-12-02"
             }
           ]
         }
@@ -550,13 +553,13 @@
           "__example__": [
             {
               "id": "txn-1",
-              "title": "Credit · Wallet funding",
-              "description": "+NGN 50,000.00 · success · 2026-12-01"
+              "title": "Credit \u00b7 Wallet funding",
+              "description": "+NGN 50,000.00 \u00b7 success \u00b7 2026-12-01"
             },
             {
               "id": "txn-2",
-              "title": "Debit · Order payment",
-              "description": "-NGN 12,500.00 · success · 2026-12-02"
+              "title": "Debit \u00b7 Order payment",
+              "description": "-NGN 12,500.00 \u00b7 success \u00b7 2026-12-02"
             }
           ]
         }
@@ -697,14 +700,14 @@
             {
               "id": "21",
               "title": "Sample phone",
-              "description": "Qty 1 · NGN 50,000 · NGN 50,000",
+              "description": "Qty 1 \u00b7 NGN 50,000 \u00b7 NGN 50,000",
               "image": "BASE64_ENCODED_IMAGE_DATA",
               "alt-text": "Sample phone"
             },
             {
               "id": "22",
               "title": "Phone case",
-              "description": "Qty 2 · NGN 2,500 · NGN 5,000",
+              "description": "Qty 2 \u00b7 NGN 2,500 \u00b7 NGN 5,000",
               "image": "BASE64_ENCODED_IMAGE_DATA",
               "alt-text": "Phone case"
             }
@@ -1039,7 +1042,7 @@
       "data": {
         "transaction_reference": {
           "type": "string",
-          "__example__": "Credit · Wallet funding"
+          "__example__": "Credit \u00b7 Wallet funding"
         },
         "transaction_amount": {
           "type": "string",
@@ -1436,15 +1439,154 @@
             "type": "Footer",
             "label": "Select This Product",
             "on-click-action": {
-              "name": "navigate",
-              "next": {
-                "type": "screen",
-                "name": "DELIVERY_SELECTION"
-              },
+              "name": "data_exchange",
               "payload": {
+                "action": "GET_PRODUCT_OPTIONS",
                 "product_id": "${data.product_id}"
               }
             }
+          }
+        ]
+      }
+    },
+    {
+      "id": "PRODUCT_OPTIONS",
+      "title": "Product Options",
+      "terminal": false,
+      "data": {
+        "product_id": {
+          "type": "string",
+          "__example__": "16"
+        },
+        "product_name": {
+          "type": "string",
+          "__example__": "Ballerina Shoes"
+        },
+        "product_price": {
+          "type": "string",
+          "__example__": "NGN 9,500"
+        },
+        "has_variants": {
+          "type": "boolean",
+          "__example__": true
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "11",
+              "title": "Black / M - NGN 9,500"
+            },
+            {
+              "id": "12",
+              "title": "White / L - NGN 10,500"
+            }
+          ]
+        },
+        "quantities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "1",
+              "title": "1"
+            },
+            {
+              "id": "2",
+              "title": "2"
+            }
+          ]
+        },
+        "variant_id": {
+          "type": "string",
+          "__example__": ""
+        },
+        "quantity": {
+          "type": "string",
+          "__example__": "1"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "options_form",
+            "init-values": {
+              "variant_id": "${data.variant_id}",
+              "quantity": "${data.quantity}"
+            },
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "Choose options"
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.product_name}"
+              },
+              {
+                "type": "TextSubheading",
+                "text": "${data.product_price}"
+              },
+              {
+                "type": "If",
+                "condition": "${data.has_variants}",
+                "then": [
+                  {
+                    "type": "Dropdown",
+                    "name": "variant_id",
+                    "label": "Variant",
+                    "required": true,
+                    "data-source": "${data.variants}"
+                  }
+                ]
+              },
+              {
+                "type": "Dropdown",
+                "name": "quantity",
+                "label": "Quantity",
+                "required": true,
+                "data-source": "${data.quantities}"
+              },
+              {
+                "type": "Footer",
+                "label": "Continue",
+                "on-click-action": {
+                  "name": "navigate",
+                  "next": {
+                    "type": "screen",
+                    "name": "DELIVERY_SELECTION"
+                  },
+                  "payload": {
+                    "product_id": "${data.product_id}",
+                    "variant_id": "${form.variant_id}",
+                    "quantity": "${form.quantity}"
+                  }
+                }
+              }
+            ]
           }
         ]
       }
@@ -1457,6 +1599,14 @@
         "product_id": {
           "type": "string",
           "__example__": "16"
+        },
+        "variant_id": {
+          "type": "string",
+          "__example__": "11"
+        },
+        "quantity": {
+          "type": "string",
+          "__example__": "1"
         }
       },
       "layout": {
@@ -1504,7 +1654,9 @@
                         "name": "PICKUP_CONFIRMATION"
                       },
                       "payload": {
-                        "product_id": "${data.product_id}"
+                        "product_id": "${data.product_id}",
+                        "variant_id": "${data.variant_id}",
+                        "quantity": "${data.quantity}"
                       }
                     }
                   }
@@ -1517,7 +1669,9 @@
                       "name": "data_exchange",
                       "payload": {
                         "action": "GET_DELIVERY_ADDRESS",
-                        "product_id": "${data.product_id}"
+                        "product_id": "${data.product_id}",
+                        "variant_id": "${data.variant_id}",
+                        "quantity": "${data.quantity}"
                       }
                     }
                   }
@@ -1536,6 +1690,14 @@
         "product_id": {
           "type": "string",
           "__example__": "16"
+        },
+        "variant_id": {
+          "type": "string",
+          "__example__": "11"
+        },
+        "quantity": {
+          "type": "string",
+          "__example__": "1"
         }
       },
       "layout": {
@@ -1560,7 +1722,9 @@
                   "name": "complete",
                   "payload": {
                     "delivery_method": "PICKUP",
-                    "product_id": "${data.product_id}"
+                    "product_id": "${data.product_id}",
+                    "variant_id": "${data.variant_id}",
+                    "quantity": "${data.quantity}"
                   }
                 }
               }
@@ -1639,6 +1803,14 @@
         "city": {
           "type": "string",
           "__example__": ""
+        },
+        "variant_id": {
+          "type": "string",
+          "__example__": "11"
+        },
+        "quantity": {
+          "type": "string",
+          "__example__": "1"
         }
       },
       "layout": {
@@ -1691,7 +1863,9 @@
                     "state": "${form.state}",
                     "address_line_1": "${form.address_line_1}",
                     "address_line_2": "${form.address_line_2}",
-                    "address_line_3": "${form.address_line_3}"
+                    "address_line_3": "${form.address_line_3}",
+                    "variant_id": "${data.variant_id}",
+                    "quantity": "${data.quantity}"
                   }
                 }
               },
@@ -1714,7 +1888,9 @@
                     "address_line_2": "${form.address_line_2}",
                     "address_line_3": "${form.address_line_3}",
                     "state": "${form.state}",
-                    "city": "${form.city}"
+                    "city": "${form.city}",
+                    "variant_id": "${data.variant_id}",
+                    "quantity": "${data.quantity}"
                   }
                 }
               }
