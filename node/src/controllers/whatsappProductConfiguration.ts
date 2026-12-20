@@ -32,6 +32,7 @@ export async function ValidateWhatsAppProductConfigurationController(req: Reques
     attr1: req.body?.attr_1 ?? req.body?.size,
     attr2: req.body?.attr_2 ?? req.body?.colour ?? req.body?.color,
     attr3: req.body?.attr_3,
+    attr4: req.body?.attr_4,
     quantity: req.body?.quantity,
     submittedPrice: req.body?.unit_price ?? req.body?.price,
   });

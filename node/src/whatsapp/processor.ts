@@ -482,6 +482,7 @@ async function fulfillDelivery(
         attr1,
         attr2: flowField(values, "attr_2"),
         attr3: flowField(values, "attr_3"),
+        attr4: flowField(values, "attr_4"),
       })
     : null;
   if (validated && !validated.ok && !validated.detailMissing) return [{ kind: "text", body: validated.message }];

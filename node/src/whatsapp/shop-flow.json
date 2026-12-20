@@ -1527,6 +1527,15 @@
               },
               "title": {
                 "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string"
               }
             }
           },
@@ -1547,6 +1556,15 @@
               },
               "title": {
                 "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string"
               }
             }
           },
@@ -1566,6 +1584,15 @@
                 "type": "string"
               },
               "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "color": {
                 "type": "string"
               }
             }
@@ -1598,6 +1625,15 @@
                 "type": "string"
               },
               "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "color": {
                 "type": "string"
               }
             }
@@ -1640,6 +1676,48 @@
         "quantity": {
           "type": "string",
           "__example__": "1"
+        },
+        "has_attr_4": {
+          "type": "boolean",
+          "__example__": true
+        },
+        "attr_4_label": {
+          "type": "string",
+          "__example__": "Condition"
+        },
+        "attr_4_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "new",
+              "title": "new",
+              "metadata": "NGN 25,000 · 15 available"
+            }
+          ]
+        },
+        "attr_4": {
+          "type": "string",
+          "__example__": "new"
         }
       },
       "layout": {
@@ -1653,7 +1731,8 @@
               "attr_2": "${data.attr_2}",
               "attr_3": "${data.attr_3}",
               "variant_id": "${data.variant_id}",
-              "quantity": "${data.quantity}"
+              "quantity": "${data.quantity}",
+              "attr_4": "${data.attr_4}"
             },
             "children": [
               {
@@ -1688,9 +1767,10 @@
                 "condition": "${data.has_attr_1}",
                 "then": [
                   {
-                    "type": "Dropdown",
+                    "type": "RadioButtonsGroup",
                     "name": "attr_1",
                     "label": "${data.attr_1_label}",
+                    "description": "Price and stock are shown on each option.",
                     "required": true,
                     "data-source": "${data.attr_1_options}"
                   }
@@ -1701,7 +1781,7 @@
                 "condition": "${data.has_attr_2}",
                 "then": [
                   {
-                    "type": "Dropdown",
+                    "type": "RadioButtonsGroup",
                     "name": "attr_2",
                     "label": "${data.attr_2_label}",
                     "required": true,
@@ -1714,7 +1794,7 @@
                 "condition": "${data.has_attr_3}",
                 "then": [
                   {
-                    "type": "Dropdown",
+                    "type": "RadioButtonsGroup",
                     "name": "attr_3",
                     "label": "${data.attr_3_label}",
                     "required": true,
@@ -1727,11 +1807,25 @@
                 "condition": "${data.has_combination}",
                 "then": [
                   {
-                    "type": "Dropdown",
+                    "type": "RadioButtonsGroup",
                     "name": "variant_id",
-                    "label": "Variant",
+                    "label": "Choose a variant",
+                    "description": "Each option shows the variant, price, and stock.",
                     "required": true,
                     "data-source": "${data.variants}"
+                  }
+                ]
+              },
+              {
+                "type": "If",
+                "condition": "${data.has_attr_4}",
+                "then": [
+                  {
+                    "type": "RadioButtonsGroup",
+                    "name": "attr_4",
+                    "label": "${data.attr_4_label}",
+                    "required": true,
+                    "data-source": "${data.attr_4_options}"
                   }
                 ]
               },
@@ -1754,7 +1848,8 @@
                     "attr_1": "${form.attr_1}",
                     "attr_2": "${form.attr_2}",
                     "attr_3": "${form.attr_3}",
-                    "quantity": "${form.quantity}"
+                    "quantity": "${form.quantity}",
+                    "attr_4": "${form.attr_4}"
                   }
                 }
               }
@@ -1799,6 +1894,18 @@
         "stock_label": {
           "type": "string",
           "__example__": "12 available"
+        },
+        "quantity_label": {
+          "type": "string",
+          "__example__": "Quantity: 3"
+        },
+        "unit_price_label": {
+          "type": "string",
+          "__example__": "Unit price: NGN 9,500"
+        },
+        "total_price_label": {
+          "type": "string",
+          "__example__": "Total: NGN 28,500"
         }
       },
       "layout": {
@@ -1818,15 +1925,15 @@
           },
           {
             "type": "TextBody",
-            "text": "Quantity: ${data.quantity}"
+            "text": "${data.quantity_label}"
           },
           {
             "type": "TextBody",
-            "text": "Unit price: ${data.unit_price}"
+            "text": "${data.unit_price_label}"
           },
           {
             "type": "TextSubheading",
-            "text": "Total: ${data.total_price}"
+            "text": "${data.total_price_label}"
           },
           {
             "type": "TextBody",

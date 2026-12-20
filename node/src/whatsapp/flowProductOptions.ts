@@ -5,7 +5,13 @@ import {
 } from "../services/business/storefrontProductDto.js";
 import type { InventoryRow, ProductRow } from "../models/business/product.js";
 
-export type FlowChoice = { id: string; title: string };
+export type FlowChoice = {
+  id: string;
+  title: string;
+  description?: string;
+  metadata?: string;
+  color?: string;
+};
 
 export type FlowCheckoutSelection = {
   quantity: number;
@@ -23,12 +29,32 @@ export type FlowConfigurationInput = {
   attr1?: unknown;
   attr2?: unknown;
   attr3?: unknown;
+  attr4?: unknown;
   quantity?: unknown;
   submittedPrice?: unknown;
 };
 
 const MAX_FLOW_QUANTITY = 20;
-const MAX_ATTRIBUTE_DROPDOWNS = 3;
+const MAX_ATTRIBUTE_DROPDOWNS = 4;
+
+const COLOR_HEX: Record<string, string> = {
+  black: "#111111",
+  white: "#F5F5F5",
+  red: "#C62828",
+  blue: "#1565C0",
+  green: "#2E7D32",
+  yellow: "#F9A825",
+  orange: "#EF6C00",
+  purple: "#6A1B9A",
+  pink: "#D81B60",
+  brown: "#6D4C41",
+  grey: "#757575",
+  gray: "#757575",
+  beige: "#D7CCC8",
+  gold: "#C9A227",
+  silver: "#B0BEC5",
+  navy: "#1A237E",
+};
 
 function money(currency: string, price: number): string {
   const amount = price.toLocaleString("en-US", { maximumFractionDigits: 0 });
@@ -44,7 +70,18 @@ function variantLabel(variant: StorefrontVariantDto): string {
 
 function humanizeAttr(key: string): string {
   const text = key.replace(/_/g, " ").trim();
-  return text ? text.replace(/\b\w/g, (letter) => letter.toUpperCase()) : "Option";
+  const label = text ? text.replace(/\b\w/g, (letter) => letter.toUpperCase()) : "Option";
+  return clipFlowText(label, 30);
+}
+
+function clipFlowText(value: string, max: number): string {
+  const text = value.trim();
+  if (text.length <= max) return text;
+  return `${text.slice(0, Math.max(1, max - 1)).trimEnd()}…`;
+}
+
+function stockMetadata(stock: number): string {
+  return clipFlowText(stock > 0 ? `${stock} available` : "Out of stock", 20);
 }
 
 export function parseFlowQuantity(value: unknown, max = MAX_FLOW_QUANTITY): number {
@@ -76,19 +113,33 @@ function variantChoiceId(variants: StorefrontVariantDto[], variant: StorefrontVa
   return new Set(ids).size === ids.length ? String(variant.id) : `${variant.id}:${index}`;
 }
 
+function colorHex(value: string): string | undefined {
+  return COLOR_HEX[value.trim().toLowerCase()];
+}
+
 export function flowVariantChoices(
   variants: StorefrontVariantDto[],
   currency = "NGN",
 ): FlowChoice[] {
   return variants.map((variant, index) => {
     const id = variantChoiceId(variants, variant, index);
-    const label = variantLabel(variant);
+    const parts = Object.values(variant.attributes ?? {})
+      .map((value) => String(value ?? "").trim())
+      .filter(Boolean);
     const price = Number(variant.price);
-    const title = Number.isFinite(price) && price > 0
-      ? `${label} - ${money(currency, price)}`
-      : label;
-    return { id, title };
-  });
+    const stock = Number(variant.stock) || 0;
+    const label = variantLabel(variant);
+    const priceText = Number.isFinite(price) && price > 0 ? money(currency, price) : "";
+    const choice: FlowChoice = {
+      id,
+      title: clipFlowText(parts.slice(0, 2).join(" / ") || label, 30),
+      description: clipFlowText([label, priceText].filter(Boolean).join(" · "), 300),
+      metadata: stockMetadata(stock),
+    };
+    const swatch = parts.map(colorHex).find(Boolean);
+    if (swatch) choice.color = swatch;
+    return choice;
+  }).slice(0, 20);
 }
 
 function attributeKeys(variants: StorefrontVariantDto[]): string[] {
@@ -112,7 +163,24 @@ function attributeChoices(variants: StorefrontVariantDto[], key: string): FlowCh
     const value = String(variant.attributes?.[key] ?? "").trim();
     if (value && !values.includes(value)) values.push(value);
   }
-  return values.map((value) => ({ id: value, title: value }));
+  const colorKey = /colou?r/.test(key);
+  return values.slice(0, 20).map((value) => {
+    const matches = variants.filter((variant) => String(variant.attributes?.[key] ?? "").trim() === value);
+    const prices = matches.map((variant) => Number(variant.price)).filter((price) => Number.isFinite(price) && price > 0);
+    const stock = matches.reduce((sum, variant) => sum + (Number(variant.stock) || 0), 0);
+    const choice: FlowChoice = {
+      id: value,
+      title: clipFlowText(value, 30),
+      metadata: stockMetadata(stock),
+    };
+    if (prices.length) {
+      const prefix = prices.length > 1 && Math.min(...prices) !== Math.max(...prices) ? "From " : "";
+      choice.description = clipFlowText(`${prefix}${money("NGN", Math.min(...prices))}`, 300);
+    }
+    const swatch = colorKey ? colorHex(value) : undefined;
+    if (swatch) choice.color = swatch;
+    return choice;
+  });
 }
 
 function selectedVariant(
@@ -158,16 +226,20 @@ function emptyAttributeState(): Record<string, unknown> {
     has_attr_1: false,
     has_attr_2: false,
     has_attr_3: false,
+    has_attr_4: false,
     has_combination: false,
     attr_1_label: "Option",
     attr_2_label: "Option",
     attr_3_label: "Option",
+    attr_4_label: "Option",
     attr_1_options: [{ id: "none", title: "Standard" }],
     attr_2_options: [{ id: "none", title: "Standard" }],
     attr_3_options: [{ id: "none", title: "Standard" }],
+    attr_4_options: [{ id: "none", title: "Standard" }],
     attr_1: "none",
     attr_2: "none",
     attr_3: "none",
+    attr_4: "none",
   };
 }
 
@@ -221,7 +293,7 @@ export async function flowProductConfigurationScreen(
       has_variants: hasVariants,
       variants: choices,
       quantities: quantityChoices(stock, allowBackorder),
-      variant_id: hasVariants ? choices[0]?.id ?? "" : "none",
+      variant_id: hasVariants && !useAttributes ? choices[0]?.id ?? "" : "none",
       quantity: "1",
       ...attributeState,
     },
@@ -261,7 +333,7 @@ export async function validateFlowProductConfiguration(
       chosen = selectedVariant(pool, variantId);
     }
     if (!chosen && useAttributes) {
-      const values = [input.attr1, input.attr2, input.attr3]
+      const values = [input.attr1, input.attr2, input.attr3, input.attr4]
         .slice(0, keys.length)
         .map((value) => String(value ?? "").trim());
       const missing = values.some((value) => !value || value === "none");
@@ -316,6 +388,9 @@ export async function validateFlowProductConfiguration(
         quantity: String(quantity),
         unit_price: money("NGN", unitPrice),
         total_price: money("NGN", unitPrice * quantity),
+        quantity_label: `Quantity: ${quantity}`,
+        unit_price_label: `Unit price: ${money("NGN", unitPrice)}`,
+        total_price_label: `Total: ${money("NGN", unitPrice * quantity)}`,
         stock_label: `${stock} available`,
       },
     },
@@ -327,7 +402,7 @@ export async function resolveFlowCheckoutSelection(
   variantId: unknown,
   quantityValue: unknown,
   fallbackPrice: number | null,
-  attributes?: { attr1?: unknown; attr2?: unknown; attr3?: unknown },
+  attributes?: { attr1?: unknown; attr2?: unknown; attr3?: unknown; attr4?: unknown },
 ): Promise<FlowCheckoutSelection> {
   const validated = await validateFlowProductConfiguration({
     productId,
@@ -336,6 +411,7 @@ export async function resolveFlowCheckoutSelection(
     attr1: attributes?.attr1,
     attr2: attributes?.attr2,
     attr3: attributes?.attr3,
+    attr4: attributes?.attr4,
   });
   if (validated.ok) return validated.selection;
   const quantity = parseStrictFlowQuantity(quantityValue ?? "1") ?? 1;
