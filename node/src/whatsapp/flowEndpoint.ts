@@ -14,7 +14,10 @@ import { resolveFlowSession } from "./flowSession.js";
 import { registerWhatsAppCustomer } from "./registerCustomer.js";
 import { decryptFlowRequest, encryptFlowResponse, type EncryptedFlowRequest } from "./flows.js";
 import { matchNigeriaState, nigeriaCityOptions, nigeriaStateOptions } from "../data/ngLocations.js";
-import { flowProductOptionsScreen } from "./flowProductOptions.js";
+import {
+  flowProductConfigurationScreen,
+  validateFlowProductConfiguration,
+} from "./flowProductOptions.js";
 const BLANK_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
 const FALLBACK_IMAGE = BLANK_PNG;
 const MAX_IMAGE_BYTES = 300_000;
@@ -515,7 +518,10 @@ export async function handleFlowDataExchange(
     case "GET_PRODUCT_DETAILS":
       return getProductDetails(text(data.product_id), catalog);
     case "GET_PRODUCT_OPTIONS":
+    case "GET_PRODUCT_CONFIGURATION":
       return getProductOptions(text(data.product_id), catalog);
+    case "VALIDATE_PRODUCT_CONFIGURATION":
+      return validateProductConfiguration(data, catalog);
     case "GET_DELIVERY_ADDRESS":
       return deliveryAddressScreen(data);
     case "GET_DELIVERY_CITIES":
@@ -588,7 +594,8 @@ function flowAction(body: FlowExchangeBody): string {
   if (screen === "DISPUTES" || text(data.dispute_id) || text(data.selected_dispute_id)) return "GET_DISPUTE_DETAILS";
   if (screen === "DELIVERY_SELECTION") return "GET_DELIVERY_ADDRESS";
   if (screen === "DELIVERY_ADDRESS") return "GET_DELIVERY_CITIES";
-  if (screen === "PRODUCT_DETAILS") return "GET_PRODUCT_OPTIONS";
+  if (screen === "PRODUCT_DETAILS") return "GET_PRODUCT_CONFIGURATION";
+  if (screen === "PRODUCT_CONFIGURATION") return "VALIDATE_PRODUCT_CONFIGURATION";
   if (screen === "PRODUCT_RESULTS" || text(data.product_id)) return "GET_PRODUCT_DETAILS";
   if (screen === "SUBCATEGORY_SELECTION" || (text(data.category_id) && text(data.subcategory_id))) {
     return "CATEGORY_PRODUCT_SEARCH";
@@ -989,15 +996,32 @@ async function getProductOptions(productId: string, catalog: Catalog): Promise<R
       const options = await catalog.productOptions(productId, product);
       if (options) return options;
     }
-    const loaded = await flowProductOptionsScreen(productId, product.product_name, product.product_price);
+    const loaded = await flowProductConfigurationScreen(productId, product);
     if (loaded) return loaded;
     return {
-      screen: "PRODUCT_OPTIONS",
+      screen: "PRODUCT_CONFIGURATION",
       data: {
         product_id: productId,
         product_name: product.product_name,
         product_price: product.product_price,
+        product_description: product.product_description,
+        product_image_base64: product.product_image_base64,
+        stock_label: "Quantity available at checkout",
+        error_message: "",
         has_variants: false,
+        has_attr_1: false,
+        has_attr_2: false,
+        has_attr_3: false,
+        has_combination: false,
+        attr_1_label: "Option",
+        attr_2_label: "Option",
+        attr_3_label: "Option",
+        attr_1_options: [{ id: "none", title: "Standard" }],
+        attr_2_options: [{ id: "none", title: "Standard" }],
+        attr_3_options: [{ id: "none", title: "Standard" }],
+        attr_1: "none",
+        attr_2: "none",
+        attr_3: "none",
         variants: [{ id: "none", title: "Standard" }],
         quantities: [{ id: "1", title: "1" }, { id: "2", title: "2" }, { id: "3", title: "3" }],
         variant_id: "none",
@@ -1011,6 +1035,27 @@ async function getProductOptions(productId: string, catalog: Catalog): Promise<R
     }));
     return productResults("Those product options could not be opened. Try again.", []);
   }
+}
+
+async function validateProductConfiguration(
+  data: Record<string, unknown>,
+  catalog: Catalog,
+): Promise<Record<string, unknown>> {
+  const productId = text(data.product_id);
+  const product = productId ? await catalog.product(productId) : null;
+  if (!product) return productResults("That product is no longer available.", []);
+  const validated = await validateFlowProductConfiguration({
+    productId,
+    variantId: data.variant_id,
+    attr1: data.attr_1,
+    attr2: data.attr_2,
+    attr3: data.attr_3,
+    quantity: data.quantity,
+    submittedPrice: data.unit_price ?? data.price,
+  });
+  if (validated.ok) return validated.confirmation;
+  const retry = await flowProductConfigurationScreen(productId, product, validated.message);
+  return retry ?? productResults(validated.message, []);
 }
 
 export async function WhatsAppFlowDataController(request: Request, response: Response): Promise<void> {

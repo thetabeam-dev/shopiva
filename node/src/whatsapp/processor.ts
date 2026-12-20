@@ -34,7 +34,7 @@ import {
 } from "./chatRegistration.js";
 import { registerWhatsAppCustomerFromIdentity } from "./registerCustomer.js";
 import { issueCheckoutLink } from "./checkoutLink.js";
-import { resolveFlowCheckoutSelection } from "./flowProductOptions.js";
+import { validateFlowProductConfiguration } from "./flowProductOptions.js";
 import { interpretReplyId, interpretText, type Intent } from "./intent.js";
 import { sendSupportEmail } from "./supportEmail.js";
 import {
@@ -471,12 +471,32 @@ async function fulfillDelivery(
   const choice = deliveryChoice(values);
   const product = await deps.product(productId);
   if (!product) return [{ kind: "text", body: "That product is no longer available." }];
-  const selection = await resolveFlowCheckoutSelection(
-    productId,
-    flowField(values, "variant_id"),
-    flowField(values, "quantity"),
-    product.price,
-  );
+  const variantId = flowField(values, "variant_id");
+  const attr1 = flowField(values, "attr_1");
+  const hasSelection = Boolean((variantId && variantId !== "none") || (attr1 && attr1 !== "none"));
+  const validated = hasSelection
+    ? await validateFlowProductConfiguration({
+        productId,
+        variantId,
+        quantity: flowField(values, "quantity") || "1",
+        attr1,
+        attr2: flowField(values, "attr_2"),
+        attr3: flowField(values, "attr_3"),
+      })
+    : null;
+  if (validated && !validated.ok && !validated.detailMissing) return [{ kind: "text", body: validated.message }];
+  const quantity = Number(flowField(values, "quantity") || "1");
+  const selection = validated?.ok
+    ? validated.selection
+    : {
+        quantity: Number.isInteger(quantity) && quantity > 0 ? quantity : 1,
+        variantId,
+        inventoryId: "",
+        variantLabel: "",
+        unitPrice: product.price,
+        stock: product.quantity,
+        totalPrice: product.price != null ? product.price * (Number.isInteger(quantity) && quantity > 0 ? quantity : 1) : null,
+      };
   const pricedProduct = {
     ...product,
     price: selection.unitPrice ?? product.price,
