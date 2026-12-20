@@ -449,7 +449,7 @@ export async function flowProductConfigurationScreen(
       price_hint: selectedVariantRow ? `Selected price: ${money(currency, selectedPrice)}` : "",
       total_label: showQuantity ? `Total: ${money(currency, selectedPrice * safeQuantity)}` : "",
       variants: choices,
-      quantities: quantityChoices(showQuantity ? stock : 1, allowBackorder),
+      quantities: quantityChoices(stock, allowBackorder),
       variant_id: selectedChoice?.id ?? "",
       quantity: String(showQuantity ? safeQuantity : 1),
     },
