@@ -520,6 +520,8 @@ export async function handleFlowDataExchange(
     case "GET_PRODUCT_OPTIONS":
     case "GET_PRODUCT_CONFIGURATION":
       return getProductOptions(text(data.product_id), catalog);
+    case "REFRESH_PRODUCT_OPTIONS":
+      return refreshProductOptions(data, catalog);
     case "VALIDATE_PRODUCT_CONFIGURATION":
       return validateProductConfiguration(data, catalog);
     case "GET_DELIVERY_ADDRESS":
@@ -1009,10 +1011,41 @@ async function getProductOptions(productId: string, catalog: Catalog): Promise<R
         stock_label: "Quantity available at checkout",
         error_message: "",
         has_variants: false,
+        has_options: false,
+        has_complete_options: true,
+        has_quantity: true,
+        options_heading: "",
+        options_hint: "",
+        price_hint: "",
+        total_label: "",
         variants: [{ id: "none", title: "Standard" }],
         quantities: [{ id: "1", title: "1" }, { id: "2", title: "2" }, { id: "3", title: "3" }],
         variant_id: "none",
         quantity: "1",
+        has_attr_1: false,
+        has_attr_2: false,
+        has_attr_3: false,
+        has_attr_4: false,
+        has_attr_5: false,
+        has_attr_6: false,
+        attr_1_label: "Option",
+        attr_2_label: "Option",
+        attr_3_label: "Option",
+        attr_4_label: "Option",
+        attr_5_label: "Option",
+        attr_6_label: "Option",
+        attr_1_options: [{ id: "none", title: "Choose an option", enabled: false }],
+        attr_2_options: [{ id: "none", title: "Choose an option", enabled: false }],
+        attr_3_options: [{ id: "none", title: "Choose an option", enabled: false }],
+        attr_4_options: [{ id: "none", title: "Choose an option", enabled: false }],
+        attr_5_options: [{ id: "none", title: "Choose an option", enabled: false }],
+        attr_6_options: [{ id: "none", title: "Choose an option", enabled: false }],
+        attr_1: "",
+        attr_2: "",
+        attr_3: "",
+        attr_4: "",
+        attr_5: "",
+        attr_6: "",
       },
     };
   } catch (error) {
@@ -1022,6 +1055,29 @@ async function getProductOptions(productId: string, catalog: Catalog): Promise<R
     }));
     return productResults("Those product options could not be opened. Try again.", []);
   }
+}
+
+function optionSelection(data: Record<string, unknown>) {
+  return {
+    attr1: data.attr_1,
+    attr2: data.attr_2,
+    attr3: data.attr_3,
+    attr4: data.attr_4,
+    attr5: data.attr_5,
+    attr6: data.attr_6,
+    quantity: data.quantity,
+  };
+}
+
+async function refreshProductOptions(
+  data: Record<string, unknown>,
+  catalog: Catalog,
+): Promise<Record<string, unknown>> {
+  const productId = text(data.product_id);
+  const product = productId ? await catalog.product(productId) : null;
+  if (!product) return productResults("That product is no longer available.", []);
+  const loaded = await flowProductConfigurationScreen(productId, product, "", optionSelection(data));
+  return loaded ?? productResults("Those product options could not be opened. Try again.", []);
 }
 
 async function validateProductConfiguration(
@@ -1034,15 +1090,11 @@ async function validateProductConfiguration(
   const validated = await validateFlowProductConfiguration({
     productId,
     variantId: data.variant_id,
-    attr1: data.attr_1,
-    attr2: data.attr_2,
-    attr3: data.attr_3,
-    attr4: data.attr_4,
-    quantity: data.quantity,
+    ...optionSelection(data),
     submittedPrice: data.unit_price ?? data.price,
   });
   if (validated.ok) return validated.confirmation;
-  const retry = await flowProductConfigurationScreen(productId, product, validated.message);
+  const retry = await flowProductConfigurationScreen(productId, product, validated.message, optionSelection(data));
   return retry ?? productResults(validated.message, []);
 }
 

@@ -1513,7 +1513,7 @@
     },
     {
       "id": "PRODUCT_CONFIGURATION",
-      "title": "Product Configuration",
+      "title": "Select Your Options",
       "terminal": false,
       "data": {
         "product_id": {
@@ -1611,6 +1611,316 @@
         "quantity": {
           "type": "string",
           "__example__": "1"
+        },
+        "has_options": {
+          "type": "boolean",
+          "__example__": true
+        },
+        "has_complete_options": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "has_quantity": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "options_heading": {
+          "type": "string",
+          "__example__": "Available Options"
+        },
+        "options_hint": {
+          "type": "string",
+          "__example__": "Choose one value for each option."
+        },
+        "price_hint": {
+          "type": "string",
+          "__example__": "The price updates after you finish choosing your options."
+        },
+        "total_label": {
+          "type": "string",
+          "__example__": "Total: NGN 15,000"
+        },
+        "has_attr_1": {
+          "type": "boolean",
+          "__example__": true
+        },
+        "attr_1_label": {
+          "type": "string",
+          "__example__": "Select Size"
+        },
+        "attr_1_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "42",
+              "title": "42",
+              "description": "NGN 15,000",
+              "metadata": "8 available",
+              "enabled": true
+            }
+          ]
+        },
+        "attr_1": {
+          "type": "string",
+          "__example__": ""
+        },
+        "has_attr_2": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "attr_2_label": {
+          "type": "string",
+          "__example__": "Select Colour"
+        },
+        "attr_2_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "42",
+              "title": "42",
+              "description": "NGN 15,000",
+              "metadata": "8 available",
+              "enabled": true
+            }
+          ]
+        },
+        "attr_2": {
+          "type": "string",
+          "__example__": ""
+        },
+        "has_attr_3": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "attr_3_label": {
+          "type": "string",
+          "__example__": "Select Colour"
+        },
+        "attr_3_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "42",
+              "title": "42",
+              "description": "NGN 15,000",
+              "metadata": "8 available",
+              "enabled": true
+            }
+          ]
+        },
+        "attr_3": {
+          "type": "string",
+          "__example__": ""
+        },
+        "has_attr_4": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "attr_4_label": {
+          "type": "string",
+          "__example__": "Select Colour"
+        },
+        "attr_4_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "42",
+              "title": "42",
+              "description": "NGN 15,000",
+              "metadata": "8 available",
+              "enabled": true
+            }
+          ]
+        },
+        "attr_4": {
+          "type": "string",
+          "__example__": ""
+        },
+        "has_attr_5": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "attr_5_label": {
+          "type": "string",
+          "__example__": "Select Colour"
+        },
+        "attr_5_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "42",
+              "title": "42",
+              "description": "NGN 15,000",
+              "metadata": "8 available",
+              "enabled": true
+            }
+          ]
+        },
+        "attr_5": {
+          "type": "string",
+          "__example__": ""
+        },
+        "has_attr_6": {
+          "type": "boolean",
+          "__example__": false
+        },
+        "attr_6_label": {
+          "type": "string",
+          "__example__": "Select Colour"
+        },
+        "attr_6_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "metadata": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            }
+          },
+          "__example__": [
+            {
+              "id": "42",
+              "title": "42",
+              "description": "NGN 15,000",
+              "metadata": "8 available",
+              "enabled": true
+            }
+          ]
+        },
+        "attr_6": {
+          "type": "string",
+          "__example__": ""
         }
       },
       "layout": {
@@ -1620,8 +1930,13 @@
             "type": "Form",
             "name": "configuration_form",
             "init-values": {
-              "variant_id": "${data.variant_id}",
-              "quantity": "${data.quantity}"
+              "quantity": "${data.quantity}",
+              "attr_1": "${data.attr_1}",
+              "attr_2": "${data.attr_2}",
+              "attr_3": "${data.attr_3}",
+              "attr_4": "${data.attr_4}",
+              "attr_5": "${data.attr_5}",
+              "attr_6": "${data.attr_6}"
             },
             "children": [
               {
@@ -1653,35 +1968,238 @@
               },
               {
                 "type": "If",
-                "condition": "${data.has_variants}",
+                "condition": "${data.has_options}",
                 "then": [
                   {
-                    "type": "RadioButtonsGroup",
-                    "name": "variant_id",
-                    "label": "Choose a variant",
-                    "description": "Each option is one complete variant with its own features.",
-                    "required": true,
-                    "data-source": "${data.variants}"
+                    "type": "TextSubheading",
+                    "text": "${data.options_heading}"
+                  },
+                  {
+                    "type": "TextBody",
+                    "text": "${data.options_hint}"
                   }
                 ]
               },
               {
-                "type": "Dropdown",
-                "name": "quantity",
-                "label": "Quantity",
-                "required": true,
-                "data-source": "${data.quantities}"
+                "type": "If",
+                "condition": "${data.has_attr_1}",
+                "then": [
+                  {
+                    "type": "RadioButtonsGroup",
+                    "name": "attr_1",
+                    "label": "${data.attr_1_label}",
+                    "required": true,
+                    "data-source": "${data.attr_1_options}",
+                    "on-select-action": {
+                      "name": "data_exchange",
+                      "payload": {
+                        "action": "REFRESH_PRODUCT_OPTIONS",
+                        "product_id": "${data.product_id}",
+                        "quantity": "${form.quantity}",
+                        "variant_id": "${data.variant_id}",
+                        "attr_1": "${form.attr_1}",
+                        "attr_2": "${form.attr_2}",
+                        "attr_3": "${form.attr_3}",
+                        "attr_4": "${form.attr_4}",
+                        "attr_5": "${form.attr_5}",
+                        "attr_6": "${form.attr_6}"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "If",
+                "condition": "${data.has_attr_2}",
+                "then": [
+                  {
+                    "type": "RadioButtonsGroup",
+                    "name": "attr_2",
+                    "label": "${data.attr_2_label}",
+                    "required": true,
+                    "data-source": "${data.attr_2_options}",
+                    "on-select-action": {
+                      "name": "data_exchange",
+                      "payload": {
+                        "action": "REFRESH_PRODUCT_OPTIONS",
+                        "product_id": "${data.product_id}",
+                        "quantity": "${form.quantity}",
+                        "variant_id": "${data.variant_id}",
+                        "attr_1": "${form.attr_1}",
+                        "attr_2": "${form.attr_2}",
+                        "attr_3": "${form.attr_3}",
+                        "attr_4": "${form.attr_4}",
+                        "attr_5": "${form.attr_5}",
+                        "attr_6": "${form.attr_6}"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "If",
+                "condition": "${data.has_attr_3}",
+                "then": [
+                  {
+                    "type": "RadioButtonsGroup",
+                    "name": "attr_3",
+                    "label": "${data.attr_3_label}",
+                    "required": true,
+                    "data-source": "${data.attr_3_options}",
+                    "on-select-action": {
+                      "name": "data_exchange",
+                      "payload": {
+                        "action": "REFRESH_PRODUCT_OPTIONS",
+                        "product_id": "${data.product_id}",
+                        "quantity": "${form.quantity}",
+                        "variant_id": "${data.variant_id}",
+                        "attr_1": "${form.attr_1}",
+                        "attr_2": "${form.attr_2}",
+                        "attr_3": "${form.attr_3}",
+                        "attr_4": "${form.attr_4}",
+                        "attr_5": "${form.attr_5}",
+                        "attr_6": "${form.attr_6}"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "If",
+                "condition": "${data.has_attr_4}",
+                "then": [
+                  {
+                    "type": "RadioButtonsGroup",
+                    "name": "attr_4",
+                    "label": "${data.attr_4_label}",
+                    "required": true,
+                    "data-source": "${data.attr_4_options}",
+                    "on-select-action": {
+                      "name": "data_exchange",
+                      "payload": {
+                        "action": "REFRESH_PRODUCT_OPTIONS",
+                        "product_id": "${data.product_id}",
+                        "quantity": "${form.quantity}",
+                        "variant_id": "${data.variant_id}",
+                        "attr_1": "${form.attr_1}",
+                        "attr_2": "${form.attr_2}",
+                        "attr_3": "${form.attr_3}",
+                        "attr_4": "${form.attr_4}",
+                        "attr_5": "${form.attr_5}",
+                        "attr_6": "${form.attr_6}"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "If",
+                "condition": "${data.has_attr_5}",
+                "then": [
+                  {
+                    "type": "RadioButtonsGroup",
+                    "name": "attr_5",
+                    "label": "${data.attr_5_label}",
+                    "required": true,
+                    "data-source": "${data.attr_5_options}",
+                    "on-select-action": {
+                      "name": "data_exchange",
+                      "payload": {
+                        "action": "REFRESH_PRODUCT_OPTIONS",
+                        "product_id": "${data.product_id}",
+                        "quantity": "${form.quantity}",
+                        "variant_id": "${data.variant_id}",
+                        "attr_1": "${form.attr_1}",
+                        "attr_2": "${form.attr_2}",
+                        "attr_3": "${form.attr_3}",
+                        "attr_4": "${form.attr_4}",
+                        "attr_5": "${form.attr_5}",
+                        "attr_6": "${form.attr_6}"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "If",
+                "condition": "${data.has_attr_6}",
+                "then": [
+                  {
+                    "type": "RadioButtonsGroup",
+                    "name": "attr_6",
+                    "label": "${data.attr_6_label}",
+                    "required": true,
+                    "data-source": "${data.attr_6_options}",
+                    "on-select-action": {
+                      "name": "data_exchange",
+                      "payload": {
+                        "action": "REFRESH_PRODUCT_OPTIONS",
+                        "product_id": "${data.product_id}",
+                        "quantity": "${form.quantity}",
+                        "variant_id": "${data.variant_id}",
+                        "attr_1": "${form.attr_1}",
+                        "attr_2": "${form.attr_2}",
+                        "attr_3": "${form.attr_3}",
+                        "attr_4": "${form.attr_4}",
+                        "attr_5": "${form.attr_5}",
+                        "attr_6": "${form.attr_6}"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.price_hint}"
+              },
+              {
+                "type": "If",
+                "condition": "${data.has_quantity}",
+                "then": [
+                  {
+                    "type": "Dropdown",
+                    "name": "quantity",
+                    "label": "Quantity",
+                    "required": true,
+                    "data-source": "${data.quantities}",
+                    "on-select-action": {
+                      "name": "data_exchange",
+                      "payload": {
+                        "action": "REFRESH_PRODUCT_OPTIONS",
+                        "product_id": "${data.product_id}",
+                        "quantity": "${form.quantity}",
+                        "variant_id": "${data.variant_id}",
+                        "attr_1": "${form.attr_1}",
+                        "attr_2": "${form.attr_2}",
+                        "attr_3": "${form.attr_3}",
+                        "attr_4": "${form.attr_4}",
+                        "attr_5": "${form.attr_5}",
+                        "attr_6": "${form.attr_6}"
+                      }
+                    }
+                  },
+                  {
+                    "type": "TextSubheading",
+                    "text": "${data.total_label}"
+                  }
+                ]
               },
               {
                 "type": "Footer",
-                "label": "Continue",
+                "label": "Review selection",
                 "on-click-action": {
                   "name": "data_exchange",
                   "payload": {
                     "action": "VALIDATE_PRODUCT_CONFIGURATION",
                     "product_id": "${data.product_id}",
-                    "variant_id": "${form.variant_id}",
-                    "quantity": "${form.quantity}"
+                    "variant_id": "${data.variant_id}",
+                    "quantity": "${form.quantity}",
+                    "attr_1": "${form.attr_1}",
+                    "attr_2": "${form.attr_2}",
+                    "attr_3": "${form.attr_3}",
+                    "attr_4": "${form.attr_4}",
+                    "attr_5": "${form.attr_5}",
+                    "attr_6": "${form.attr_6}"
                   }
                 }
               }
@@ -1692,7 +2210,7 @@
     },
     {
       "id": "PRODUCT_CONFIRMATION",
-      "title": "Confirm Selection",
+      "title": "Review Selection",
       "terminal": false,
       "data": {
         "product_id": {
@@ -1738,6 +2256,10 @@
         "total_price_label": {
           "type": "string",
           "__example__": "Total: NGN 28,500"
+        },
+        "selected_options": {
+          "type": "string",
+          "__example__": "Size: 42 · Colour: Black"
         }
       },
       "layout": {
@@ -1745,7 +2267,7 @@
         "children": [
           {
             "type": "TextHeading",
-            "text": "Confirm your selection"
+            "text": "Review your selection"
           },
           {
             "type": "TextBody",
@@ -1753,7 +2275,7 @@
           },
           {
             "type": "TextBody",
-            "text": "${data.variant_label}"
+            "text": "${data.selected_options}"
           },
           {
             "type": "TextBody",

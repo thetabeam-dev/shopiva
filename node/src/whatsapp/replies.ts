@@ -288,7 +288,7 @@ export function shippingCheckoutReply(
   const price = unit == null ? "Price on site" : formatMoney(product.currency, unit * quantity);
   const fee = formatMoney(product.currency, shippingFee);
   const payable = total == null ? "the total on the checkout page" : formatMoney(product.currency, total);
-  const variant = selection.variantLabel ? `\nVariant: ${selection.variantLabel}` : "";
+  const variant = selection.variantLabel ? `\nOptions: ${selection.variantLabel}` : "";
   const addressParam = address
     ? `&address=${encodeURIComponent(JSON.stringify({
         name: address.name || "",
