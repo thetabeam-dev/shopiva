@@ -24,6 +24,7 @@
         <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="https" android:host="www.deedyte.com"/>
+        <data android:scheme="https" android:host="deedyte.com"/>
       </intent-filter>
     </activity>
   </application>

@@ -7,6 +7,7 @@
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>applinks:www.deedyte.com</string>
+		<string>applinks:deedyte.com</string>
 	</array>
 </dict>
 </plist>

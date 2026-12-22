@@ -12,6 +12,7 @@
  */
 
 import { API_BACKEND, getCookie } from "../reusables/shopBackendAuth";
+import { EDIBLES_SECTION_ENABLED } from "./commerceKind";
 
 // ============================================================================
 // STATES (same canonical list + aliases as `deedyte/src/pages/customer/Vendors.js`)
@@ -156,6 +157,7 @@ const KIND_STORAGE_KEY = "deedyte_customer_commerce_kind";
 
 /** @returns {"all"|"edible"|"non_edible"} */
 export function readStoredCommerceKind() {
+  if (!EDIBLES_SECTION_ENABLED) return "non_edible";
   if (typeof window === "undefined") return "all";
   try {
     const value = window.localStorage.getItem(KIND_STORAGE_KEY);

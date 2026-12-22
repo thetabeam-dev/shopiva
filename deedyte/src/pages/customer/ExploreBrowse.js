@@ -17,7 +17,6 @@ import { getVendorsOnMapByCategory } from '../../api';
 import { fetchRecentlyViewedShops } from '../../api/buyer';
 import { selectCommerceKind } from '../../../redux/commerceKindSlice';
 import {
-  commerceKindLabel,
   commerceKindOption,
   shopMatchesCommerceKind,
 } from '../../utils/commerceKind';
@@ -131,12 +130,8 @@ export default function ExploreBrowse({ navigation }) {
                 color="#00926E"
               />
             </View>
-            <Text style={styles.emptyTitle}>{commerceKindLabel(commerceKind)}</Text>
-            <Text style={styles.muted}>
-              {commerceKind === 'edible'
-                ? 'No Edible Shops Are Available Yet.'
-                : 'No Non-edible Shops Are Available Yet.'}
-            </Text>
+            <Text style={styles.emptyTitle}>Shops</Text>
+            <Text style={styles.muted}>No shops are available yet.</Text>
           </View>
         </View>
       ) : (

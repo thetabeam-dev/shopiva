@@ -12,7 +12,7 @@ export function registerAuthSignInHandler(fn) {
  * Persist session and enter the signed-in app stack (same as after login / OAuth).
  * @param {string} token
  * @param {object | null} user
- * @param {{ forceHome?: boolean; fromSignup?: boolean }} [options] - `fromSignup` shows “Almost there” when profile is incomplete; login should omit it.
+ * @param {{ forceHome?: boolean; fromSignup?: boolean }} [options] - `fromSignup` can send a new vendor to shop setup.
  */
 export async function completeAuthAndGoHome(token, user, options) {
   if (!signInHandler) {

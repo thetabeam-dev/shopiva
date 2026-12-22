@@ -44,7 +44,8 @@
       "DISPUTE_DETAILS"
     ],
     "WALLET": [
-      "WALLET_TRANSACTIONS"
+      "WALLET_TRANSACTIONS",
+      "WALLET_CREDIT"
     ],
     "WALLET_TRANSACTIONS": [
       "TRANSACTION_DETAILS"
@@ -71,7 +72,8 @@
     ],
     "PRODUCT_CONFIRMATION": [
       "DELIVERY_SELECTION"
-    ]
+    ],
+    "WALLET_CREDIT": []
   },
   "screens": [
     {
@@ -331,12 +333,12 @@
             {
               "id": "7",
               "title": "Order #7",
-              "description": "Sample phone · NGN 50,000 · shipped · 2026-12-01"
+              "description": "Sample phone \u00b7 NGN 50,000 \u00b7 shipped \u00b7 2026-12-01"
             },
             {
               "id": "8",
               "title": "Order #8",
-              "description": "Phone case · NGN 12,500 · delivered · 2026-12-02"
+              "description": "Phone case \u00b7 NGN 12,500 \u00b7 delivered \u00b7 2026-12-02"
             }
           ]
         }
@@ -403,7 +405,7 @@
             {
               "id": "11",
               "title": "Return #11",
-              "description": "Order #7 · processing · 2026-12-03"
+              "description": "Order #7 \u00b7 processing \u00b7 2026-12-03"
             }
           ]
         }
@@ -470,7 +472,7 @@
             {
               "id": "3",
               "title": "DSP-3",
-              "description": "Order #7 · open · 2026-12-02"
+              "description": "Order #7 \u00b7 open \u00b7 2026-12-02"
             }
           ]
         }
@@ -540,13 +542,13 @@
           "__example__": [
             {
               "id": "txn-1",
-              "title": "Credit · Wallet funding",
-              "description": "+NGN 50,000.00 · success · 2026-12-01"
+              "title": "Credit \u00b7 Wallet funding",
+              "description": "+NGN 50,000.00 \u00b7 success \u00b7 2026-12-01"
             },
             {
               "id": "txn-2",
-              "title": "Debit · Order payment",
-              "description": "-NGN 12,500.00 · success · 2026-12-02"
+              "title": "Debit \u00b7 Order payment",
+              "description": "-NGN 12,500.00 \u00b7 success \u00b7 2026-12-02"
             }
           ]
         }
@@ -578,6 +580,17 @@
             "data-source": "${data.recent_transactions}"
           },
           {
+            "type": "EmbeddedLink",
+            "text": "Credit Wallet",
+            "on-click-action": {
+              "name": "data_exchange",
+              "payload": {
+                "action": "GET_WALLET_CREDIT",
+                "user_action": "GET_WALLET_CREDIT"
+              }
+            }
+          },
+          {
             "type": "Footer",
             "label": "View All Transactions",
             "on-click-action": {
@@ -586,6 +599,74 @@
                 "action": "GET_WALLET_TRANSACTIONS",
                 "user_action": "GET_WALLET_TRANSACTIONS"
               }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "WALLET_CREDIT",
+      "title": "Credit Wallet",
+      "terminal": true,
+      "data": {
+        "funding_message": {
+          "type": "string",
+          "__example__": "Transfer any amount here. It lands in your wallet automatically."
+        },
+        "bank": {
+          "type": "string",
+          "__example__": "Wema Bank"
+        },
+        "account_name": {
+          "type": "string",
+          "__example__": "DeeDyte / Ada Buyer"
+        },
+        "account_number": {
+          "type": "string",
+          "__example__": "0123456789"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Credit Wallet"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.funding_message}"
+          },
+          {
+            "type": "TextSubheading",
+            "text": "Bank"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.bank}"
+          },
+          {
+            "type": "TextSubheading",
+            "text": "Account name"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.account_name}"
+          },
+          {
+            "type": "TextSubheading",
+            "text": "Account number"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.account_number}"
+          },
+          {
+            "type": "Footer",
+            "label": "Done",
+            "on-click-action": {
+              "name": "complete",
+              "payload": {}
             }
           }
         ]
@@ -619,13 +700,13 @@
           "__example__": [
             {
               "id": "txn-1",
-              "title": "Credit · Wallet funding",
-              "description": "+NGN 50,000.00 · success · 2026-12-01"
+              "title": "Credit \u00b7 Wallet funding",
+              "description": "+NGN 50,000.00 \u00b7 success \u00b7 2026-12-01"
             },
             {
               "id": "txn-2",
-              "title": "Debit · Order payment",
-              "description": "-NGN 12,500.00 · success · 2026-12-02"
+              "title": "Debit \u00b7 Order payment",
+              "description": "-NGN 12,500.00 \u00b7 success \u00b7 2026-12-02"
             }
           ]
         }
@@ -766,14 +847,14 @@
             {
               "id": "21",
               "title": "Sample phone",
-              "description": "Qty 1 · NGN 50,000 · NGN 50,000",
+              "description": "Qty 1 \u00b7 NGN 50,000 \u00b7 NGN 50,000",
               "image": "BASE64_ENCODED_IMAGE_DATA",
               "alt-text": "Sample phone"
             },
             {
               "id": "22",
               "title": "Phone case",
-              "description": "Qty 2 · NGN 2,500 · NGN 5,000",
+              "description": "Qty 2 \u00b7 NGN 2,500 \u00b7 NGN 5,000",
               "image": "BASE64_ENCODED_IMAGE_DATA",
               "alt-text": "Phone case"
             }
@@ -1108,7 +1189,7 @@
       "data": {
         "transaction_reference": {
           "type": "string",
-          "__example__": "Credit · Wallet funding"
+          "__example__": "Credit \u00b7 Wallet funding"
         },
         "transaction_amount": {
           "type": "string",
@@ -1581,7 +1662,7 @@
             {
               "id": "11",
               "title": "Black / M",
-              "description": "Colour: Black · Size: M · NGN 9,500",
+              "description": "Colour: Black \u00b7 Size: M \u00b7 NGN 9,500",
               "metadata": "12 available",
               "color": "#111111"
             }
@@ -1780,7 +1861,7 @@
         },
         "variant_label": {
           "type": "string",
-          "__example__": "Color: Black · Size: 42"
+          "__example__": "Color: Black \u00b7 Size: 42"
         },
         "unit_price": {
           "type": "string",
@@ -1950,7 +2031,7 @@
         },
         "selected_options": {
           "type": "string",
-          "__example__": "Size: 42 · Colour: Black"
+          "__example__": "Size: 42 \u00b7 Colour: Black"
         }
       },
       "layout": {

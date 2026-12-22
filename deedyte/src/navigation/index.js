@@ -29,14 +29,21 @@ import { getMessaging } from '@react-native-firebase/messaging';
 import { getStoredUser, signedOutAuthIntent } from '../auth/session';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  checkoutFromLink,
   discardPendingDeferredLink,
+  exchangeCheckoutMagicLink,
+  exchangeOrderMagicLink,
   invoiceFromLink,
   loadPendingDeferredLink,
+  numericOrderFromLink,
+  openPendingDeferredCheckout,
   openPendingDeferredInvoice,
   openPendingDeferredOrder,
   openPendingDeferredProduct,
+  openPendingDeferredReferral,
   orderFromLink,
   queueProductLink,
+  referralFromLink,
 } from '../auth/deferredLink';
 
 
@@ -86,20 +93,46 @@ function NavigationTree() {
   const handlePendingOrder = useCallback(async () => {
     const auth = authRef.current;
     const pending = await loadPendingDeferredLink();
+    const numeric = numericOrderFromLink(pending);
+    if (numeric) {
+      if (auth.status === 'signedOut' || auth.isGuest) {
+        const route = navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : 'Splash';
+        if (route === 'Splash' || route === 'AuthMethod' || route === 'Login' || route === 'SignUp') return;
+        await setPreAuthChoice('customer').catch(() => {});
+        const intent = await signedOutAuthIntent();
+        navigationRef.navigate('AuthMethod', { allowSkip: true, intentRole: 'customer', intent });
+        return;
+      }
+      if (auth.status !== 'signedIn') return;
+      if (auth.activeRole === 'vendor') {
+        if (switchingRole.current) return;
+        switchingRole.current = true;
+        try {
+          await setActiveRole('customer');
+        } catch {
+          void discardPendingDeferredLink();
+        } finally {
+          switchingRole.current = false;
+        }
+        return;
+      }
+      if (auth.isGuest || auth.initialAppRoute === 'home') void openPendingDeferredOrder();
+      return;
+    }
     const target = orderFromLink(pending);
     if (!target) return;
 
-    if (auth.status === 'signedOut') {
-      const route = navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : 'Splash';
-      if (route === 'Splash' || route === 'AuthMethod' || route === 'Login' || route === 'SignUp') return;
-      const role = target.vendor ? 'vendor' : 'customer';
-      await setPreAuthChoice(role).catch(() => {});
-      const intent = await signedOutAuthIntent();
-      navigationRef.navigate('AuthMethod', {
-        allowSkip: !target.vendor,
-        intentRole: role,
-        intent,
-      });
+    if (auth.status === 'signedOut' || auth.isGuest) {
+      if (checkoutAuthInFlight.current) return;
+      checkoutAuthInFlight.current = true;
+      try {
+        const session = await exchangeOrderMagicLink(target.orderToken, target.vendor);
+        if (session?.token) await signIn(session.token, session.user);
+      } catch (error) {
+        Alert.alert('Order', error instanceof Error ? error.message : 'Could not open this order.');
+      } finally {
+        checkoutAuthInFlight.current = false;
+      }
       return;
     }
     if (auth.status !== 'signedIn') return;
@@ -128,7 +161,66 @@ function NavigationTree() {
       return;
     }
     if (auth.isGuest || auth.initialAppRoute === 'home') void openPendingDeferredOrder();
-  }, [setActiveRole, setPreAuthChoice]);
+  }, [setActiveRole, setPreAuthChoice, signIn]);
+
+  const checkoutAuthInFlight = useRef(false);
+
+  const handlePendingCheckout = useCallback(async () => {
+    const auth = authRef.current;
+    const pending = await loadPendingDeferredLink();
+    const target = checkoutFromLink(pending);
+    if (!target) return;
+
+    const needsSignIn = auth.status === 'signedOut' || auth.isGuest;
+    if (needsSignIn) {
+      if (target.magicToken) {
+        if (checkoutAuthInFlight.current) return;
+        checkoutAuthInFlight.current = true;
+        try {
+          const session = await exchangeCheckoutMagicLink(target.magicToken);
+          if (session?.token) await signIn(session.token, session.user);
+        } catch (error) {
+          Alert.alert('Checkout', error instanceof Error ? error.message : 'Could not sign you in for checkout.');
+        } finally {
+          checkoutAuthInFlight.current = false;
+        }
+        return;
+      }
+      const route = navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : 'Splash';
+      if (route === 'Splash' || route === 'AuthMethod' || route === 'Login' || route === 'SignUp') return;
+      await setPreAuthChoice('customer').catch(() => {});
+      const intent = await signedOutAuthIntent();
+      navigationRef.navigate('AuthMethod', { allowSkip: true, intentRole: 'customer', intent });
+      return;
+    }
+    if (auth.status !== 'signedIn') return;
+    if (target.magicToken && !target.productId) {
+      if (checkoutAuthInFlight.current) return;
+      checkoutAuthInFlight.current = true;
+      try {
+        const session = await exchangeCheckoutMagicLink(target.magicToken);
+        if (session?.token) await signIn(session.token, session.user);
+      } catch (error) {
+        Alert.alert('Checkout', error instanceof Error ? error.message : 'Could not open checkout.');
+      } finally {
+        checkoutAuthInFlight.current = false;
+      }
+      return;
+    }
+    if (auth.activeRole === 'vendor') {
+      if (switchingRole.current) return;
+      switchingRole.current = true;
+      try {
+        await setActiveRole('customer');
+      } catch {
+        void discardPendingDeferredLink();
+      } finally {
+        switchingRole.current = false;
+      }
+      return;
+    }
+    if (auth.initialAppRoute === 'home') void openPendingDeferredCheckout();
+  }, [setActiveRole, setPreAuthChoice, signIn]);
 
   const handlePendingProduct = useCallback(async () => {
     const auth = authRef.current;
@@ -137,8 +229,24 @@ function NavigationTree() {
       void handlePendingInvoice();
       return;
     }
-    if (orderFromLink(pending)) {
+    if (orderFromLink(pending) || numericOrderFromLink(pending)) {
       void handlePendingOrder();
+      return;
+    }
+    if (referralFromLink(pending)) {
+      if (auth.status === 'signedOut') {
+        const route = navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : 'Splash';
+        if (route === 'Splash' || route === 'AuthMethod' || route === 'Login' || route === 'SignUp') return;
+        await setPreAuthChoice('customer').catch(() => {});
+        const intent = await signedOutAuthIntent();
+        navigationRef.navigate('AuthMethod', { allowSkip: true, intentRole: 'customer', intent });
+        return;
+      }
+      if (auth.status === 'signedIn' || auth.isGuest) void openPendingDeferredReferral();
+      return;
+    }
+    if (checkoutFromLink(pending)) {
+      void handlePendingCheckout();
       return;
     }
     if (auth.status === 'signedOut') {
@@ -166,10 +274,8 @@ function NavigationTree() {
       }
       return;
     }
-    // New accounts land on "Almost there" first; that screen opens the
-    // product itself once the profile is saved.
     if (auth.isGuest || auth.initialAppRoute === 'home') void openPendingDeferredProduct();
-  }, [setActiveRole, setPreAuthChoice, handlePendingInvoice, handlePendingOrder]);
+  }, [setActiveRole, setPreAuthChoice, handlePendingInvoice, handlePendingOrder, handlePendingCheckout]);
 
   useEffect(() => {
     void handlePendingProduct();

@@ -95,13 +95,13 @@ const initialState = {
   /** @type {AuthStatus} */
   status: 'loading',
   isAuthenticated: false,
-  /** Browsing without an account — skips “Almost there” / profile gate. */
+  /** Browsing without an account. */
   isGuest: false,
   /** @type {AppRole} */
   activeRole: 'customer',
   preAuthSeen: false,
   loginSkipAllowed: true,
-  /** @type {'home' | 'OnboardingProfile' | 'Shop-Onboarding'} */
+  /** @type {'home' | 'Shop-Onboarding'} */
   initialAppRoute: 'home',
 };
 
@@ -114,7 +114,7 @@ const authSlice = createSlice({
         action.payload;
       state.initialAppRoute =
         initialAppRoute ??
-        (forceHome ? 'home' : fromSignup ? 'OnboardingProfile' : 'home');
+        'home';
       const vendorEligible = userHasVendorRole(mergedUser);
       const nextRole =
         preferredRole === 'customer'

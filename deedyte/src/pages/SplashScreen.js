@@ -1,6 +1,6 @@
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useCallback, useEffect, useRef } from "react";
-import { AppState, Dimensions, Image, StyleSheet, Text, View } from "react-native";
+import { AppState, Dimensions, Image, Platform, StyleSheet, Text, View } from "react-native";
 import { useAuth } from "../hooks/useAuth";
 import { invoiceFromLink, loadPendingDeferredLink } from "../auth/deferredLink";
 import { signedOutAuthIntent } from "../auth/session";
@@ -10,6 +10,8 @@ const h = Dimensions.get("screen").height;
 
 /** Max time the splash waits for Google Play to return the install referrer. */
 const REFERRER_WAIT_MS = 3000;
+/** iOS paste permission can take longer than the Android referrer wait. */
+const IOS_CLIPBOARD_WAIT_MS = 20000;
 
 export function SplashScreen() {
     const navigation = useNavigation();
@@ -46,9 +48,10 @@ export function SplashScreen() {
     useEffect(() => {
         let cancelled = false;
         const timeout = new Promise((resolve) => {
-            setTimeout(() => resolve(null), REFERRER_WAIT_MS);
+            setTimeout(() => resolve(null), Platform.OS === 'ios' ? IOS_CLIPBOARD_WAIT_MS : REFERRER_WAIT_MS);
         });
-        Promise.race([loadPendingDeferredLink(), timeout])
+        const pending = loadPendingDeferredLink();
+        Promise.race([pending, timeout])
             .then(async (link) => {
                 if (cancelled) return;
                 if (link) {
@@ -69,6 +72,17 @@ export function SplashScreen() {
             .finally(() => {
                 if (!cancelled) goNext();
             });
+        pending.then(async (link) => {
+            if (cancelled || !link || destination.current === 'customer' || destination.current === 'vendor') return;
+            if (invoiceFromLink(link)) {
+                await setPreAuthChoice('vendor').catch(() => {});
+                destination.current = 'vendor';
+            } else {
+                await setPreAuthChoice('customer').catch(() => {});
+                destination.current = 'customer';
+            }
+            if (continued.current) replaceToDestination();
+        }).catch(() => {});
         return () => {
             cancelled = true;
         };

@@ -20,7 +20,7 @@ import {
   IoStar,
   IoStarOutline,
 } from "react-icons/io5";
-import { COMMERCE_KIND_OPTIONS } from "../../lib/commerceKind";
+import { COMMERCE_KIND_OPTIONS, EDIBLES_SECTION_ENABLED } from "../../lib/commerceKind";
 import { recordShopView, searchPlaces, shopCover, shopLogo, shopPlace, shopRating } from "../../lib/explore";
 import Image from "next/image";
 
@@ -116,6 +116,7 @@ export function ShopRow({ shops, keyPrefix = "shop" }) {
 
 /** @param {{ kind: string, onChange: (kind: string) => void }} props */
 export function KindFilter({ kind, onChange }) {
+  if (!EDIBLES_SECTION_ENABLED) return null;
   return (
     <div className="ex-chips" role="group" aria-label="Shop type">
       {COMMERCE_KIND_OPTIONS.map((option) => (

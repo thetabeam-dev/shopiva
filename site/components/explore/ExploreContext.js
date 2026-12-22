@@ -13,7 +13,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { getVendorsOnMapByCategory } from "../../lib/productApi";
-import { shopMatchesCommerceKind } from "../../lib/commerceKind";
+import { EDIBLES_SECTION_ENABLED, shopMatchesCommerceKind } from "../../lib/commerceKind";
 import { fetchRecentlyViewedShops, readStoredCommerceKind, storeCommerceKind } from "../../lib/explore";
 
 const ExploreContext = createContext(null);
@@ -25,13 +25,14 @@ export function ExploreProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [kind, setKindState] = useState("all");
+  const [kind, setKindState] = useState(EDIBLES_SECTION_ENABLED ? "all" : "non_edible");
 
   useEffect(() => {
     setKindState(readStoredCommerceKind());
   }, []);
 
   const setKind = useCallback((next) => {
+    if (!EDIBLES_SECTION_ENABLED) return;
     setKindState(next);
     storeCommerceKind(next);
   }, []);

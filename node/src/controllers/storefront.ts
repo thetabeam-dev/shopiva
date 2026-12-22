@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import type { AuthRequest } from "../middleware/auth.js";
+import { shopCategoryLabels, shopVisibleToCustomers } from "../utils/edibleCategory.js";
 import {
   GetStorefrontShopBySlugService,
   GetStorefrontShopByIdService,
@@ -16,6 +17,7 @@ async function loadStorefrontShop(key: string) {
   }
   return GetStorefrontShopBySlugService(key);
 }
+import { isEdibleCategory } from "../utils/edibleCategory.js";
 import { recordProductView } from "../services/buyer/productHistory.js";
 import { recordShopView } from "../services/buyer/shopHistory.js";
 
@@ -32,6 +34,16 @@ export async function GetStorefrontShopController(req: AuthRequest, res: Respons
       return;
     }
     const row = result.shop as Record<string, unknown>;
+    const shopIdForCatalog = Number(row.id);
+    if (!shopVisibleToCustomers(row.category)) {
+      const visibleProducts = Number.isFinite(shopIdForCatalog)
+        ? await GetStorefrontProductsByShopIdService(shopIdForCatalog)
+        : [];
+      if (!visibleProducts.length) {
+        res.status(404).json({ error: "Shop not found" });
+        return;
+      }
+    }
     const viewerId = Number(req.user?.id);
     const shopId = Number(row.id);
     if (Number.isFinite(viewerId) && viewerId > 0 && Number.isFinite(shopId) && shopId > 0) {
@@ -56,7 +68,7 @@ export async function GetStorefrontShopController(req: AuthRequest, res: Respons
         description: row.description,
         logo: row.logo,
         banner: row.banner,
-        category: row.category,
+        category: shopCategoryLabels(row.category).filter((label) => !isEdibleCategory(label)),
         average_rating: row.average_rating ?? 0,
         review_count: row.review_count ?? 0,
         location,
@@ -121,8 +133,8 @@ export async function GetStorefrontProductController(req: AuthRequest, res: Resp
       return;
     }
     const data = await GetStorefrontProductService(productId);
-    const p = data.product as { is_published?: boolean };
-    if (!p?.is_published) {
+    const p = data.product as { is_published?: boolean; category?: unknown };
+    if (!p?.is_published || isEdibleCategory(p.category)) {
       res.status(404).json({ error: "Product not found" });
       return;
     }

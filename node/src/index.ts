@@ -12,12 +12,14 @@ import BusinessRouter from "./routes/business/shop.js";
 import BuyerRouter from "./routes/buyer.js";
 import StorefrontRouter from "./routes/storefront.js";
 import { swaggerSpec } from "./config/swagger.js";
+import { isEdibleCategory } from "./utils/edibleCategory.js";
 import { PaystackWebhookController } from "./controllers/webhooks/paystack.js";
 import { WhatsAppWebhookController, WhatsAppWebhookVerificationController } from "./controllers/webhooks/whatsapp.js";
 import { WhatsAppFlowDataController } from "./whatsapp/flowEndpoint.js";
 import { WhatsAppOrderLinkController, WhatsAppOrderLinkResolveController } from "./whatsapp/orderLink.js";
 import { WhatsAppCheckoutPrefillController } from "./whatsapp/checkoutPrefill.js";
 import { WhatsAppCheckoutLinkConsumeController, WhatsAppCheckoutLinkStatusController } from "./whatsapp/checkoutLink.js";
+import { CreateDeferredLinkController, ResolveDeferredLinkController } from "./controllers/deferredLinks.js";
 import passport from "passport";
 import { configurePassport } from "./config/passport.js";
 import { OAuthRouter } from "./routes/oauth.js";
@@ -123,6 +125,8 @@ app.get("/l/order/:token", WhatsAppOrderLinkController);
 app.get("/l/checkout/:token", WhatsAppCheckoutPrefillController);
 app.get("/l/checkout-link/:id", WhatsAppCheckoutLinkStatusController);
 app.post("/l/checkout-link/:id/consume", WhatsAppCheckoutLinkConsumeController);
+app.post("/api/deferred-links", CreateDeferredLinkController);
+app.post("/api/deferred-links/resolve", ResolveDeferredLinkController);
 
 /** Demo: push one test message to each Telegram ops group. */
 app.get("/ops/telegram-demo", async (_req, res) => {
@@ -264,7 +268,8 @@ app.get("/categories", async (req, res) => {
        ON LOWER(BTRIM(c.category)) = pc.cat_key
      ORDER BY c.category ASC`,
   );
-  res.json(rows);
+  const includeEdibles = String(req.query.includeEdibles ?? "") === "1";
+  res.json(includeEdibles ? rows : rows.filter((row) => !isEdibleCategory(row.category)));
 });
 
 // app.get("/logistics-providers", async (req, res) => {

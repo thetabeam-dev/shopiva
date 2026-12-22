@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { getVendorsOnMapByCategory } from "../../lib/productApi";
+import { shopMatchesCommerceKind } from "../../lib/commerceKind";
 import CustomerHeader from "@/components/customers/Header";
 import CustomerHeaderHead from "@/components/customers/HeaderHead";
 import PageH1 from "@/components/PageH1";
@@ -105,7 +106,7 @@ function VendorsDiscoverContent() {
     (async () => {
       try {
         const v = await getVendorsOnMapByCategory(category);
-        if (!cancelled) setRows(v);
+        if (!cancelled) setRows((Array.isArray(v) ? v : []).filter((shop) => shopMatchesCommerceKind(shop, "non_edible")));
       } catch (e) {
         if (!cancelled) {
           setErr(e instanceof Error ? e.message : "Could not load vendors.");

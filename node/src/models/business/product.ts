@@ -12,6 +12,7 @@ import {
   normalizeCategoryKey,
   sqlNormalizeCategoryKey,
 } from "../../utils/categoryKey.js";
+import { sqlNotEdibleCategory } from "../../utils/edibleCategory.js";
 import { withErrorHandling } from "../../utils/errHandler.js";
 
 export type ProductStatus = "draft" | "active" | "archived";
@@ -345,7 +346,7 @@ export class product {
 
   static listPublishedByShopId = withErrorHandling(async (shopId: number): Promise<ProductRow[]> => {
     const { rows } = await (await db()).query<ProductRow>(
-      `SELECT * FROM products WHERE shop_id = $1 AND is_published = true ORDER BY created_at DESC`,
+      `SELECT * FROM products WHERE shop_id = $1 AND is_published = true AND ${sqlNotEdibleCategory("category")} ORDER BY created_at DESC`,
       [shopId]
     );
     return rows;
@@ -389,6 +390,7 @@ export class product {
            AND s.isactive = true
            AND s.slug IS NOT NULL
            AND btrim(s.slug) <> ''
+           AND ${sqlNotEdibleCategory("p.category")}
            AND ($3::text = '' OR ${categoryExpr} = $3)
            AND ($4::text = '' OR ${subcategoryExpr} = $4)
          ORDER BY p.is_featured DESC, p.created_at DESC

@@ -5,10 +5,12 @@
  * Vendors open the full order in the DeeDyte app. Installed apps take the
  * Universal / App Link; otherwise DownloadAppGate sends the store with this
  * page as the install referrer.
+ * Numeric `/order/:id` links use the iOS clipboard install landing.
  */
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import DownloadAppGate from "@/components/DownloadAppGate";
+import DeferredInstallLanding from "@/components/DeferredInstallLanding";
 import { SITE_ORIGIN } from "@/lib/siteNavigation";
 import Image from "next/image";
 
@@ -26,7 +28,7 @@ export default function OrderAppLandingPage() {
   }, [token, vendor]);
 
   useEffect(() => {
-    if (!token || typeof window === "undefined") return;
+    if (!token || /^\d+$/.test(token) || typeof window === "undefined") return;
     const custom = `deedyte://order/${encodeURIComponent(token)}${vendor ? "?as=vendor" : ""}`;
     const iframe = document.createElement("iframe");
     iframe.style.display = "none";
@@ -48,6 +50,16 @@ export default function OrderAppLandingPage() {
       }
     };
   }, [token, vendor]);
+
+  if (/^\d+$/.test(token)) {
+    return (
+      <DeferredInstallLanding
+        destination={`/order/${encodeURIComponent(token)}`}
+        title="Open this order in DeeDyte"
+        message="If DeeDyte is installed, this link opens the order in the app. Otherwise copy the link and install DeeDyte."
+      />
+    );
+  }
 
   if (!token) {
     return (

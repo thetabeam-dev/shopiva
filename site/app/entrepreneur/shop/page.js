@@ -141,7 +141,7 @@ export default function ShopCreate() {
       setCategoriesLoading(true);
       setCategoriesError("");
       try {
-        const res = await fetch("/api/backend/categories", { credentials: "include" });
+        const res = await fetch("/api/backend/categories?includeEdibles=1", { credentials: "include" });
         if (!res.ok) throw new Error(`Could not load categories (${res.status}).`);
         const data = await res.json();
         if (cancelled) return;

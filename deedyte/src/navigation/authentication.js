@@ -10,7 +10,6 @@ import EmailLoginScreen from '../pages/auth/EmailLoginScreen';
 import WhatsAppPhoneScreen from '../pages/auth/WhatsAppPhoneScreen';
 import WhatsAppOtpScreen from '../pages/auth/WhatsAppOtpScreen';
 import WhatsAppRegisterScreen from '../pages/auth/WhatsAppRegisterScreen';
-import OnboardingProfileScreen from '../pages/auth/OnboardingProfileScreen';
 import SignUpScreen from '../pages/auth/SignUpScreen';
 import VerifyCodeScreen from '../pages/auth/VerifyCodeScreen';
 import PasswordRecoveryScreen from '../pages/auth/PasswordRecoveryScreen';
@@ -79,9 +78,6 @@ export default function RootNavigator() {
       initialRouteName={isGuest ? 'home' : initialAppRoute}
       screenOptions={{ headerShown: false }}
     >
-      {!isGuest ? (
-        <AppStack.Screen name="OnboardingProfile" component={OnboardingProfileScreen} />
-      ) : null}
       {!isGuest ? (
         <AppStack.Screen name="Shop-Onboarding" component={ShopSetupScreen} />
       ) : null}

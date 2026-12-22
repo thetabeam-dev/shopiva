@@ -1,5 +1,6 @@
 import { query } from "../app/api/lib/database";
 import { categoryHref, formatCategoryLabel } from "./categoryLabel";
+import { isEdibleCategory, shopMatchesCommerceKind, sqlNotEdibleCategory } from "./commerceKind";
 
 const VIDEO_FILE = /\.(mp4|webm|mov|m4v|ogv|ogg|avi|mkv)(\?|#|$)/i;
 
@@ -86,6 +87,7 @@ const FALLBACK_SQL = `
     AND s.isactive = true
     AND s.slug IS NOT NULL
     AND btrim(s.slug) <> ''
+    AND ${sqlNotEdibleCategory("p.category")}
   GROUP BY p.id, s.slug, s.name, m.average_rating, m.review_count
   ORDER BY p.is_featured DESC, MAX(p.created_at) DESC
   LIMIT $1 OFFSET $2
@@ -128,6 +130,7 @@ const FULL_SQL = `
     AND s.isactive = true
     AND s.slug IS NOT NULL
     AND btrim(s.slug) <> ''
+    AND ${sqlNotEdibleCategory("p.category")}
   GROUP BY p.id, s.slug, s.name, m.average_rating, m.review_count, oi.sold
   ORDER BY p.is_featured DESC, MAX(p.created_at) DESC
   LIMIT $1 OFFSET $2
@@ -231,6 +234,7 @@ const SUBCATEGORY_SHOWCASE_SQL = `
       AND s.slug IS NOT NULL
       AND BTRIM(s.slug) <> ''
       AND p.category IS NOT NULL AND BTRIM(p.category) <> ''
+      AND ${sqlNotEdibleCategory("p.category")}
       AND EXISTS (SELECT 1 FROM inventory i WHERE i.product_id = p.id)
   ) ranked
   WHERE rank <= ${CANDIDATES_PER_TILE}
@@ -432,6 +436,7 @@ export async function getStorefrontProductById(id) {
 
   const row = productResult.rows[0];
   if (!row) return null;
+  if (isEdibleCategory(row.category)) return null;
 
   const inventoryResult = await query(
     `SELECT
@@ -526,7 +531,7 @@ export async function getStorefrontProductById(id) {
   try {
     const counts = await query(
       `SELECT
-         (SELECT COUNT(*)::int FROM products WHERE shop_id = $1 AND is_published = true) AS product_count,
+         (SELECT COUNT(*)::int FROM products p WHERE p.shop_id = $1 AND p.is_published = true AND ${sqlNotEdibleCategory("p.category")}) AS product_count,
          COALESCE((
            SELECT SUM(oi.units)::int
            FROM order_items oi
@@ -541,7 +546,7 @@ export async function getStorefrontProductById(id) {
     console.error("Shop stats lookup failed:", error);
     try {
       const onlyProducts = await query(
-        `SELECT COUNT(*)::int AS product_count FROM products WHERE shop_id = $1 AND is_published = true`,
+        `SELECT COUNT(*)::int AS product_count FROM products p WHERE p.shop_id = $1 AND p.is_published = true AND ${sqlNotEdibleCategory("p.category")}`,
         [row.shop_id],
       );
       productCount = Number(onlyProducts.rows[0]?.product_count) || 0;
@@ -614,12 +619,21 @@ export async function getStorefrontShopBySlug(slug) {
   );
   const row = result.rows[0];
   if (!row) return null;
+  if (!shopMatchesCommerceKind(row, "non_edible")) {
+    const visible = await query(
+      `SELECT 1 FROM products p
+       WHERE p.shop_id = $1 AND p.is_published = true AND ${sqlNotEdibleCategory("p.category")}
+       LIMIT 1`,
+      [row.id],
+    );
+    if (!visible.rows.length) return null;
+  }
   let productCount = 0;
   let soldCount = 0;
   try {
     const counts = await query(
       `SELECT
-         (SELECT COUNT(*)::int FROM products WHERE shop_id = $1 AND is_published = true) AS product_count,
+         (SELECT COUNT(*)::int FROM products p WHERE p.shop_id = $1 AND p.is_published = true AND ${sqlNotEdibleCategory("p.category")}) AS product_count,
          COALESCE((
            SELECT SUM(oi.units)::int
            FROM order_items oi
@@ -633,7 +647,7 @@ export async function getStorefrontShopBySlug(slug) {
   } catch {
     try {
       const onlyProducts = await query(
-        `SELECT COUNT(*)::int AS product_count FROM products WHERE shop_id = $1 AND is_published = true`,
+        `SELECT COUNT(*)::int AS product_count FROM products p WHERE p.shop_id = $1 AND p.is_published = true AND ${sqlNotEdibleCategory("p.category")}`,
         [row.id],
       );
       productCount = Number(onlyProducts.rows[0]?.product_count) || 0;
@@ -699,6 +713,7 @@ export async function listStorefrontProductsByShopSlug(slug) {
      INNER JOIN inventory i ON i.product_id = p.id
      WHERE p.shop_id = $1
        AND p.is_published = true
+       AND ${sqlNotEdibleCategory("p.category")}
      GROUP BY p.id
      ORDER BY p.created_at DESC`,
     [shop.id],

@@ -4,6 +4,7 @@ import type { ProductHit } from "../whatsapp/replies.js";
 import { subcategoryTitle, subcategoriesForCategory } from "../whatsapp/flowCatalog.js";
 import { interpretQuery, type ParsedQuery, type SearchContext } from "./interpret.js";
 import { rankProducts } from "./rank.js";
+import { sqlNotEdibleCategory } from "../utils/edibleCategory.js";
 
 const SESSION_MS = 6 * 60 * 60 * 1000;
 
@@ -176,6 +177,7 @@ async function keywordSearch(query: ParsedQuery, broad: boolean): Promise<Produc
      LEFT JOIN inventory i ON i.product_id = p.id
      WHERE p.is_published = true
        AND p.status = 'active'
+       AND ${sqlNotEdibleCategory("p.category")}
        AND (
          $1::text[] = '{}'::text[]
          OR p.name ILIKE ANY($1)
@@ -259,6 +261,7 @@ async function vectorSearch(text: string): Promise<ProductHit[]> {
      WHERE p.id = ANY($1::int[])
        AND p.is_published = true
        AND p.status = 'active'
+       AND ${sqlNotEdibleCategory("p.category")}
      GROUP BY p.id
      HAVING COALESCE(SUM(i.quantity), 0) > 0 OR BOOL_OR(i.allow_backorder)`,
     [ranked.map((row) => row.id)],
@@ -338,6 +341,7 @@ export async function searchByCategorySelection(categoryId: string, subcategoryK
      LEFT JOIN inventory i ON i.product_id = p.id
      WHERE p.is_published = true
        AND p.status = 'active'
+       AND ${sqlNotEdibleCategory("p.category")}
        AND LOWER(BTRIM(p.category)) = LOWER($1)
        AND (
          LOWER(BTRIM(p.subcategory)) = LOWER($2)

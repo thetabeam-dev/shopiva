@@ -5,7 +5,7 @@ import { apiFetch } from './client';
  * @returns {Promise<Record<string, unknown>[]>}
  */
 export async function getCategories() {
-  const res = await apiFetch('/categories');
+  const res = await apiFetch('/categories?includeEdibles=1');
   const data = await res.json().catch(() => []);
   if (!res.ok) {
     const hint =

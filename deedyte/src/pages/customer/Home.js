@@ -42,6 +42,7 @@ import {
   COMMERCE_KIND_EDIBLE,
   commerceKindLabel,
   commerceKindOption,
+  EDIBLES_SECTION_ENABLED,
   edibleCategoryFilterKey,
   edibleSubcategoryLabels,
   matchesCommerceKind,
@@ -605,24 +606,26 @@ export default function HomeScreen() {
           </View>
         </TouchableOpacity>
         <View style={styles.headerActions}>
-          <TouchableOpacity
-            style={styles.kindHeaderBtn}
-            onPress={() => setKindSheetOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel={`Marketplace mode ${commerceKindLabel(commerceKind)}. Change.`}
-          >
-            <View style={styles.kindHeaderBtnContent}>
-              <Icon
-                name={commerceKindOption(commerceKind).icon}
-                size={15}
-                color="#00926E"
-              />
-              <Text style={styles.kindHeaderBtnText} numberOfLines={1}>
-                {commerceKindLabel(commerceKind)}
-              </Text>
-              <Icon name="chevron-down" size={14} color="#00926E" />
-            </View>
-          </TouchableOpacity>
+          {EDIBLES_SECTION_ENABLED ? (
+            <TouchableOpacity
+              style={styles.kindHeaderBtn}
+              onPress={() => setKindSheetOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`Marketplace mode ${commerceKindLabel(commerceKind)}. Change.`}
+            >
+              <View style={styles.kindHeaderBtnContent}>
+                <Icon
+                  name={commerceKindOption(commerceKind).icon}
+                  size={15}
+                  color="#00926E"
+                />
+                <Text style={styles.kindHeaderBtnText} numberOfLines={1}>
+                  {commerceKindLabel(commerceKind)}
+                </Text>
+                <Icon name="chevron-down" size={14} color="#00926E" />
+              </View>
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity
             style={styles.bell}
             onPress={() => navigation.navigate('ProductSearch')}
@@ -639,14 +642,16 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      <CommerceKindPickerSheet
-        visible={kindSheetOpen}
-        selected={commerceKind}
-        onClose={() => setKindSheetOpen(false)}
-        onSelect={(kind) => {
-          void dispatch(setCommerceKind(kind));
-        }}
-      />
+      {EDIBLES_SECTION_ENABLED ? (
+        <CommerceKindPickerSheet
+          visible={kindSheetOpen}
+          selected={commerceKind}
+          onClose={() => setKindSheetOpen(false)}
+          onSelect={(kind) => {
+            void dispatch(setCommerceKind(kind));
+          }}
+        />
+      ) : null}
 
       {categories.length > 0 ? (
         <ScrollView
@@ -912,9 +917,11 @@ export default function HomeScreen() {
       {!loading && visibleArrivals.length === 0 ? (
         <Text style={styles.empty}>
           {selectedCategory === 'all'
-            ? commerceKind === 'edible'
+            ? EDIBLES_SECTION_ENABLED && commerceKind === 'edible'
               ? 'No edibles yet. Explore shops to see what is in stock.'
-              : 'No non-edible products yet. Explore shops to see what is in stock.'
+              : EDIBLES_SECTION_ENABLED
+                ? 'No non-edible products yet. Explore shops to see what is in stock.'
+                : 'No products yet. Explore shops to see what is in stock.'
             : selectedSubcategory !== 'all'
               ? `No products in ${formatCategoryLabel(selectedCategory)} · ${formatCategoryLabel(selectedSubcategory)}.`
               : `No products in ${formatCategoryLabel(selectedCategory)}.`}

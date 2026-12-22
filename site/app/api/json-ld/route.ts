@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { query } from "@/app/api/lib/database";
+import { sqlNotEdibleCategory } from "@/lib/commerceKind";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,7 @@ export async function GET() {
       INNER JOIN inventory i ON i.product_id = p.id
       INNER JOIN shops s ON s.id = p.shop_id
       WHERE p.is_published = true
+        AND ${sqlNotEdibleCategory("p.category")}
       GROUP BY p.id, s.slug
       ORDER BY MAX(p.created_at) DESC
       LIMIT 10

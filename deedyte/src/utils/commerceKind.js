@@ -6,6 +6,9 @@
 export const COMMERCE_KIND_EDIBLE = 'edible';
 export const COMMERCE_KIND_NON_EDIBLE = 'non_edible';
 
+/** Temporary: hide the edibles marketplace and the edible / non-edible choice. */
+export const EDIBLES_SECTION_ENABLED = false;
+
 /** @typedef {'edible' | 'non_edible'} CommerceKind */
 
 export const COMMERCE_KIND_OPTIONS = Object.freeze([
@@ -65,6 +68,7 @@ export function isEdibleCategory(value) {
  */
 export function matchesCommerceKind(category, kind) {
   const edible = isEdibleCategory(category);
+  if (!EDIBLES_SECTION_ENABLED) return !edible;
   return kind === COMMERCE_KIND_EDIBLE ? edible : !edible;
 }
 
@@ -144,6 +148,9 @@ export function shopCategoryList(shop) {
 export function shopMatchesCommerceKind(shop, kind) {
   const cats = shopCategoryList(shop);
   if (!cats.length) return false;
+  if (!EDIBLES_SECTION_ENABLED) {
+    return cats.some((cat) => !isEdibleCategory(cat));
+  }
   return cats.every((cat) => matchesCommerceKind(cat, kind));
 }
 

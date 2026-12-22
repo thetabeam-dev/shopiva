@@ -16,6 +16,7 @@ import type { NewPayoutAccount, NewShopDocument, ShopDocument, ShopPolicies, Tra
 import { paystack } from "../paystack.js";
 import { formatPhoneNumber } from "../../utils/phone.js";
 import { parseShopLocationCoords } from "../../utils/shopSetup.js";
+import { isEdibleCategory, shopVisibleToCustomers } from "../../utils/edibleCategory.js";
 
 /**
  * Create a new shop
@@ -324,6 +325,7 @@ export async function GetShopsForDiscoverByCategoryService(category: string): Pr
         const logo = typeof r.logo === "string" ? r.logo.trim() : "";
         const banner = typeof r.banner === "string" ? r.banner.trim() : "";
         if (!Number.isFinite(id)) continue;
+        if (!shopVisibleToCustomers(r.categories ?? r.category)) continue;
         const coords = parseShopLocationCoords(r.location);
         const { address, city } = parseAddressAndCityFromLocation(r.location);
         const ratingAverageRaw = Number(r.average_rating ?? r.ratingAverage ?? r.averageRating ?? 0);
@@ -354,7 +356,7 @@ export async function GetShopsForDiscoverByCategoryService(category: string): Pr
             categories: String(r.categories ?? "")
                 .split(",")
                 .map((item) => item.trim())
-                .filter(Boolean),
+                .filter((item) => item && !isEdibleCategory(item)),
             averageShippingFee: Number.isFinite(Number(r.average_shipping_fee))
                 ? Number(r.average_shipping_fee)
                 : null,

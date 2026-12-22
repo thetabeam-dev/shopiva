@@ -2,8 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, NativeModules, Platform } from 'react-native';
 import { apiFetch } from '../api/client';
 import { getStorefrontProduct, getStorefrontShop } from '../api/storefront';
+import { normalizeStorefrontProductDetail } from '../utils/storefrontProductNormalize';
+import { getProductImageUri } from '../utils/productImageUtils';
 import { fetchVendorInvoiceByToken } from '../api/invoices';
 import { navigateToActivitiesScreen, navigateToVendorInvoiceFromShare, navigationRef } from '../navigation/root';
+import { consumeIosClipboardDeferredLink } from '../services/deferredDeepLinkService';
 
 const KEY_PENDING_LINK = '@deedyte/deferred_link';
 const KEY_PENDING_LINK_AT = '@deedyte/deferred_link_at';
@@ -43,6 +46,14 @@ async function readStoredLink() {
   return link;
 }
 
+/** Replaces the saved deferred link, used after a magic sign-in reveals checkout. */
+export async function replacePendingDeferredLink(url) {
+  const next = String(url || '').trim();
+  if (!next) return;
+  await savePendingLink(next);
+  referrerRead = Promise.resolve(next);
+}
+
 /** Forgets the saved deferred link without opening it. */
 export async function discardPendingDeferredLink() {
   await AsyncStorage.multiRemove([KEY_PENDING_LINK, KEY_PENDING_LINK_AT]).catch(() => {});
@@ -56,9 +67,36 @@ export async function discardPendingDeferredLink() {
 function pathSegments(link) {
   if (!link) return [];
   try {
-    return new URL(link).pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    const raw = String(link);
+    const url = raw.startsWith('/') ? new URL(raw, 'https://www.deedyte.com') : new URL(raw);
+    return url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   } catch {
     return [];
+  }
+}
+
+/** @param {string | null | undefined} link */
+function linkSearchParams(link) {
+  try {
+    const raw = String(link || '');
+    const url = raw.startsWith('/') ? new URL(raw, 'https://www.deedyte.com') : new URL(raw);
+    return url.searchParams;
+  } catch {
+    return new URLSearchParams();
+  }
+}
+
+/** @param {string} token */
+function magicRedirectPath(token) {
+  const part = String(token || '').split('.')[1];
+  if (!part) return '';
+  try {
+    const padded = part.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (part.length % 4)) % 4);
+    const json = typeof atob === 'function' ? atob(padded) : '';
+    const claims = JSON.parse(json);
+    return typeof claims?.redirect === 'string' ? claims.redirect : '';
+  } catch {
+    return '';
   }
 }
 
@@ -69,8 +107,13 @@ function pathSegments(link) {
  */
 export function productFromLink(link) {
   const segments = pathSegments(link);
-  if (segments.length !== 1 || !/^\d+$/.test(segments[0])) return null;
-  const productId = Number(segments[0]);
+  const productIdRaw =
+    segments.length === 1 && /^\d+$/.test(segments[0])
+      ? segments[0]
+      : segments.length === 2 && segments[0] === 'product' && /^\d+$/.test(segments[1])
+        ? segments[1]
+        : '';
+  const productId = Number(productIdRaw);
   if (!Number.isInteger(productId) || productId <= 0) return null;
   return { slug: null, productId };
 }
@@ -83,11 +126,38 @@ export function productFromLink(link) {
  */
 export function storeFromLink(link) {
   const segments = pathSegments(link);
-  if (segments.length !== 2 || segments[0] !== 'store') return null;
+  if (segments.length !== 2 || (segments[0] !== 'store' && segments[0] !== 'shop')) return null;
   const slug = String(segments[1] || '').trim();
   if (!slug || STORE_APP_SEGMENTS.has(slug.toLowerCase())) return null;
-  if (/^\d+$/.test(slug)) return null;
+  if (segments[0] === 'store' && /^\d+$/.test(slug)) return null;
   return { slug };
+}
+
+/**
+ * Accepts `/referral/<code>`.
+ * @param {string | null | undefined} link
+ * @returns {{ referralCode: string } | null}
+ */
+export function referralFromLink(link) {
+  const segments = pathSegments(link);
+  if (segments.length !== 2 || segments[0] !== 'referral') return null;
+  const referralCode = String(segments[1] || '').trim();
+  if (!/^[A-Za-z0-9_-]{2,64}$/.test(referralCode)) return null;
+  return { referralCode };
+}
+
+/**
+ * Accepts numeric order links: `/order/<orderId>`.
+ * Signed WhatsApp order tokens stay on `orderFromLink`.
+ * @param {string | null | undefined} link
+ * @returns {{ orderId: string } | null}
+ */
+export function numericOrderFromLink(link) {
+  const segments = pathSegments(link);
+  if (segments.length !== 2 || segments[0] !== 'order') return null;
+  const orderId = String(segments[1] || '').trim();
+  if (!/^\d+$/.test(orderId)) return null;
+  return { orderId };
 }
 
 /**
@@ -129,6 +199,12 @@ export function orderFromLink(link) {
     // fall through
   }
   const segments = pathSegments(link);
+  const params = linkSearchParams(link);
+  if (segments[0] === 'auth' && segments[1] === 'whatsapp' && segments[2] === 'order') {
+    const orderToken = String(params.get('t') || '').trim();
+    if (!orderToken || orderToken.length < 8) return null;
+    return { orderToken, vendor };
+  }
   if (segments.length !== 2 || segments[0] !== 'order') return null;
   const orderToken = String(segments[1] || '').trim();
   if (!orderToken || orderToken.length < 8) return null;
@@ -146,9 +222,70 @@ function orderLinkIsVendor(link) {
   }
 }
 
+/**
+ * WhatsApp checkout: `/checkouts?product=…` or the magic sign-in URL that
+ * redirects there (`/auth/whatsapp?token=…`).
+ * @param {string | null | undefined} link
+ * @returns {{
+ *   productId: number;
+ *   quantity: number;
+ *   inventoryId: string;
+ *   variantId: string;
+ *   choice: string;
+ *   magicToken: string;
+ *   checkoutPath: string;
+ * } | null}
+ */
+export function checkoutFromLink(link) {
+  if (!link) return null;
+  const segments = pathSegments(link);
+  const params = linkSearchParams(link);
+  let checkoutPath = '';
+  let magicToken = '';
+
+  if (segments[0] === 'auth' && segments[1] === 'whatsapp') {
+    magicToken = String(params.get('token') || '').trim();
+    const redirect = magicRedirectPath(magicToken);
+    if (!redirect) return magicToken ? {
+      productId: 0,
+      quantity: 1,
+      inventoryId: '',
+      variantId: '',
+      choice: '',
+      magicToken,
+      checkoutPath: '',
+    } : null;
+    const checkout = checkoutFromLink(redirect);
+    return checkout ? { ...checkout, magicToken } : null;
+  }
+
+  if (segments[0] !== 'checkouts') return null;
+  const productId = Number(params.get('product'));
+  if (!Number.isInteger(productId) || productId <= 0) return null;
+  const quantity = Math.max(1, Math.trunc(Number(params.get('qty')) || 1));
+  checkoutPath = `/checkouts?${params.toString()}`;
+  return {
+    productId,
+    quantity,
+    inventoryId: String(params.get('inventory') || '').trim(),
+    variantId: String(params.get('variant') || '').trim(),
+    choice: String(params.get('choice') || '').trim().toLowerCase(),
+    magicToken,
+    checkoutPath,
+  };
+}
+
 /** @param {string | null | undefined} link */
 function isDeferredLink(link) {
-  return Boolean(productFromLink(link) || storeFromLink(link) || invoiceFromLink(link) || orderFromLink(link));
+  return Boolean(
+    productFromLink(link)
+    || storeFromLink(link)
+    || invoiceFromLink(link)
+    || orderFromLink(link)
+    || numericOrderFromLink(link)
+    || referralFromLink(link)
+    || checkoutFromLink(link),
+  );
 }
 
 /** @returns {Promise<string | null>} */
@@ -175,6 +312,14 @@ export function loadPendingDeferredLink() {
       if (initialUrl && isDeferredLink(initialUrl)) {
         await savePendingLink(initialUrl);
         return initialUrl;
+      }
+      if (Platform.OS === 'ios') {
+        const clipboardLink = await consumeIosClipboardDeferredLink();
+        if (clipboardLink && isDeferredLink(clipboardLink)) {
+          await savePendingLink(clipboardLink);
+          return clipboardLink;
+        }
+        return null;
       }
       if (Platform.OS !== 'android') return null;
       try {
@@ -285,6 +430,21 @@ function navigateToProduct(params, attempt = 0) {
 /**
  * @param {Record<string, unknown>} params
  */
+function navigateToCheckout(params, attempt = 0) {
+  if (!navigationRef.isReady()) {
+    if (attempt < 20) setTimeout(() => navigateToCheckout(params, attempt + 1), 250);
+    return;
+  }
+  navigationRef.navigate('home', {
+    screen: 'Home',
+    params: { screen: 'Cart-checkout', params },
+  });
+}
+
+/**
+ * @param {{ slug: string }} target
+ * @returns {Promise<{ vendor: Record<string, unknown>; category: string } | null>}
+ */
 function navigateToVendor(params, attempt = 0) {
   if (!navigationRef.isReady()) {
     if (attempt < 20) setTimeout(() => navigateToVendor(params, attempt + 1), 250);
@@ -299,12 +459,121 @@ function navigateToVendor(params, attempt = 0) {
 let onboardingInProgress = false;
 
 /**
- * While the signup profile ("Almost there") is open, pending links wait; that
- * screen clears this and opens the destination once the profile is saved.
+ * While a post-signup screen is open, pending links wait until that screen
+ * finishes and opens the destination.
  * @param {boolean} value
  */
 export function setOnboardingInProgress(value) {
   onboardingInProgress = value;
+}
+
+/**
+ * @param {{ productId: number, quantity: number, inventoryId: string, variantId: string }} target
+ */
+async function checkoutLineFromTarget(target) {
+  const data = await getStorefrontProduct(target.productId);
+  const product = normalizeStorefrontProductDetail(data);
+  if (!product) return null;
+  const variants = Array.isArray(product.variants) ? product.variants : [];
+  const selected = variants.find((variant, index) => {
+    const id = String(variant?.id ?? '');
+    return target.variantId === id
+      || target.variantId === `${id}:${index}`
+      || (target.inventoryId && target.inventoryId === id && variants.length === 1);
+  }) || (target.inventoryId
+    ? variants.find((variant) => String(variant?.id ?? '') === target.inventoryId)
+    : null);
+  const stock = Number(selected?.stock ?? product.stock) || 0;
+  const quantity = stock > 0 ? Math.min(target.quantity, stock) : target.quantity;
+  const variantLabel = selected?.attributes && typeof selected.attributes === 'object'
+    ? Object.values(selected.attributes).map(String).filter(Boolean).join(' / ')
+    : '';
+  const inventoryId = Number(selected?.id ?? product.inventoryId);
+  const unitPrice = Number(selected?.price ?? product.price) || 0;
+  const title = String(product.name ?? product.title ?? 'Product').trim() || 'Product';
+  return {
+    key: Number.isFinite(inventoryId) && inventoryId > 0 ? `inv-${inventoryId}` : `product-${target.productId}`,
+    title: variantLabel ? `${title} (${variantLabel})` : title,
+    image: getProductImageUri(product) || '',
+    unitPrice,
+    qty: quantity,
+    shop_id: product.shop_id ?? product.shopId ?? null,
+    productId: target.productId,
+    inventoryId: Number.isFinite(inventoryId) && inventoryId > 0 ? inventoryId : undefined,
+    variantLabel: variantLabel || undefined,
+  };
+}
+
+/**
+ * Signs a signed-out shopper in with the WhatsApp magic token and keeps the
+ * checkout destination for the next open.
+ * @param {string} magicToken
+ * @returns {Promise<{ token: string, user: Record<string, unknown> | null } | null>}
+ */
+export async function exchangeCheckoutMagicLink(magicToken) {
+  const token = String(magicToken || '').trim();
+  if (!token) return null;
+  const response = await apiFetch('/api/auth/whatsapp/exchange', {
+    method: 'POST',
+    body: JSON.stringify({ token }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data?.ok || typeof data.token !== 'string' || typeof data.redirect !== 'string') {
+    throw new Error(typeof data?.error === 'string' ? data.error : 'This sign-in link is invalid, expired, or already used.');
+  }
+  const checkout = checkoutFromLink(data.redirect);
+  if (!checkout) throw new Error('This sign-in link does not open checkout.');
+  await replacePendingDeferredLink(checkout.checkoutPath);
+  return { token: data.token, user: data.user && typeof data.user === 'object' ? data.user : null };
+}
+
+/**
+ * Opens the WhatsApp checkout screen for a signed-in shopper.
+ * @param {number} [attempt]
+ */
+/**
+ * Signs a signed-out shopper in from a WhatsApp order link.
+ * @param {string} orderToken
+ * @param {boolean} vendor
+ * @returns {Promise<{ token: string, user: Record<string, unknown> | null }>}
+ */
+export async function exchangeOrderMagicLink(orderToken, vendor) {
+  const token = String(orderToken || '').trim();
+  if (!token) throw new Error('This order link is invalid.');
+  const response = await apiFetch('/api/auth/whatsapp/order-exchange', {
+    method: 'POST',
+    body: JSON.stringify({ token, as: vendor ? 'vendor' : '' }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data?.ok || typeof data.token !== 'string') {
+    throw new Error(typeof data?.error === 'string' ? data.error : 'This order link is invalid or has expired.');
+  }
+  await replacePendingDeferredLink(`/order/${encodeURIComponent(token)}${vendor ? '?as=vendor' : ''}`);
+  return { token: data.token, user: data.user && typeof data.user === 'object' ? data.user : null };
+}
+
+export async function openPendingDeferredCheckout(attempt = 0) {
+  if (onboardingInProgress) return;
+  try {
+    const peek = await loadPendingDeferredLink();
+    const pending = checkoutFromLink(peek);
+    if (!pending) return;
+    if (!navigationRef.isReady()) {
+      if (attempt < 20) setTimeout(() => void openPendingDeferredCheckout(attempt + 1), 250);
+      return;
+    }
+    const link = await takePendingDeferredLink();
+    const target = checkoutFromLink(link);
+    if (!target?.productId) return;
+    const line = await checkoutLineFromTarget(target);
+    if (!line) return;
+    navigateToCheckout({
+      checkoutSource: 'product',
+      checkoutLines: [line],
+    });
+  } catch {
+    // A failed checkout link should never block the user.
+  }
 }
 
 /** Opens the saved deferred product or store, if any, on the customer Home stack. */
@@ -312,7 +581,7 @@ export async function openPendingDeferredProduct() {
   if (onboardingInProgress) return;
   try {
     const peek = await loadPendingDeferredLink();
-    if (invoiceFromLink(peek) || orderFromLink(peek)) return;
+    if (invoiceFromLink(peek) || orderFromLink(peek) || numericOrderFromLink(peek) || referralFromLink(peek) || checkoutFromLink(peek)) return;
 
     const link = await takePendingDeferredLink();
     if (!link) return;
@@ -347,6 +616,17 @@ export async function openPendingDeferredOrder(attempt = 0) {
   if (onboardingInProgress) return;
   try {
     const peek = await loadPendingDeferredLink();
+    const numeric = numericOrderFromLink(peek);
+    if (numeric) {
+      if (!navigationRef.isReady()) {
+        if (attempt < 20) setTimeout(() => void openPendingDeferredOrder(attempt + 1), 250);
+        return;
+      }
+      const link = await takePendingDeferredLink();
+      const openedNumeric = numericOrderFromLink(link);
+      if (openedNumeric) navigateToActivitiesScreen('Order-detail', { orderId: openedNumeric.orderId });
+      return;
+    }
     const target = orderFromLink(peek);
     if (!target) return;
 
@@ -366,6 +646,28 @@ export async function openPendingDeferredOrder(attempt = 0) {
     navigateToActivitiesScreen('Order-detail', { orderId });
   } catch {
     // A failed deferred link should never block the user.
+  }
+}
+
+const KEY_REFERRAL_CODE = '@deedyte/referral_code';
+
+/**
+ * Keeps a referral code from a deferred install link and continues onboarding.
+ * @returns {Promise<string | null>}
+ */
+export async function openPendingDeferredReferral() {
+  if (onboardingInProgress) return null;
+  try {
+    const peek = await loadPendingDeferredLink();
+    const target = referralFromLink(peek);
+    if (!target) return null;
+    const link = await takePendingDeferredLink();
+    const opened = referralFromLink(link);
+    if (!opened) return null;
+    await AsyncStorage.setItem(KEY_REFERRAL_CODE, opened.referralCode).catch(() => {});
+    return opened.referralCode;
+  } catch {
+    return null;
   }
 }
 

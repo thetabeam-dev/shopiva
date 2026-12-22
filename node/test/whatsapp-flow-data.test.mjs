@@ -137,6 +137,7 @@ const linkedCustomers = {
   disputes: async () => [],
   dispute: async () => null,
   wallet: async () => ({ balance: "NGN 0", currency: "NGN", transactions: [] }),
+  walletFunding: async () => ({ bank: "Wema Bank", accountName: "Ada Buyer", accountNumber: "0123456789" }),
   transactions: async () => [],
   transaction: async () => null,
 };
@@ -177,7 +178,7 @@ test("Activities and Wallet routing and payloads match the Flow screens", () => 
   assert.deepEqual(flow.routing_model.WELCOME, ["EXPLORE", "ACTIVITIES", "WALLET"]);
   assert.deepEqual(flow.routing_model.EXPLORE, ["SEARCH_PRODUCTS", "CATEGORY_SELECTION"]);
   assert.deepEqual(flow.routing_model.ACTIVITIES, ["ORDERS", "RETURNS", "DISPUTES"]);
-  assert.deepEqual(flow.routing_model.WALLET, ["WALLET_TRANSACTIONS"]);
+  assert.deepEqual(flow.routing_model.WALLET, ["WALLET_TRANSACTIONS", "WALLET_CREDIT"]);
   const screens = Object.fromEntries(flow.screens.map((screen) => [screen.id, screen]));
   for (const id of ["ORDERS", "RETURNS", "DISPUTES", "WALLET", "WALLET_TRANSACTIONS", "PRODUCT_RESULTS"]) {
     assert.ok(screens[id], id);
@@ -200,6 +201,7 @@ test("Activities and Wallet routing and payloads match the Flow screens", () => 
     "GET_CUSTOMER_DISPUTES",
     "GET_WALLET_OVERVIEW",
     "GET_WALLET_TRANSACTIONS",
+    "GET_WALLET_CREDIT",
     "GET_ORDER_DETAILS",
     "GET_RETURN_DETAILS",
     "GET_DISPUTE_DETAILS",
@@ -219,6 +221,8 @@ test("Activities and Wallet routing and payloads match the Flow screens", () => 
   assert.deepEqual(Object.keys(screens.WALLET.data), ["balance", "results_message", "recent_transactions"]);
   assert.deepEqual(Object.keys(screens.WALLET_TRANSACTIONS.data), ["results_message", "transactions"]);
   assert.equal(screens.WALLET.layout.children.some((child) => child.type === "RadioButtonsGroup"), true);
+  assert.equal(screens.WALLET.layout.children.some((child) => child.type === "EmbeddedLink" && child.text === "Credit Wallet"), true);
+  assert.deepEqual(Object.keys(screens.WALLET_CREDIT.data), ["funding_message", "bank", "account_name", "account_number"]);
   assert.equal(screens.WALLET_TRANSACTIONS.layout.children.some((child) => child.type === "RadioButtonsGroup"), true);
   assert.equal(screens.WALLET_TRANSACTIONS.layout.children.some((child) => child.type === "Footer"), true);
   assert.ok(screens.ORDER_DETAILS);
@@ -557,6 +561,10 @@ test("customer activity screens use the linked account only", async () => {
         transactions: [{ id: "txn-1", title: "credit - NGN 2,500", description: "top-up · success · 2026-12-01" }],
       };
     },
+    walletFunding: async (customerId) => {
+      assert.equal(customerId, "42");
+      return { bank: "Wema Bank", accountName: "Ada Buyer", accountNumber: "0123456789" };
+    },
     transactions: async (customerId) => {
       assert.equal(customerId, "42");
       return [{ id: "txn-1", title: "credit - NGN 2,500", description: "top-up · success · 2026-12-01" }];
@@ -658,6 +666,16 @@ test("customer activity screens use the linked account only", async () => {
   }, catalog(), customers);
   assert.equal(history.screen, "WALLET_TRANSACTIONS");
   assert.equal(history.data.transactions[0].id, "txn-1");
+  const credit = await handleFlowDataExchange({
+    action: "data_exchange",
+    flow_token: "shop-1",
+    screen: "WALLET",
+    data: { action: "GET_WALLET_CREDIT" },
+  }, catalog(), customers);
+  assert.equal(credit.screen, "WALLET_CREDIT");
+  assert.equal(credit.data.bank, "Wema Bank");
+  assert.equal(credit.data.account_name, "Ada Buyer");
+  assert.equal(credit.data.account_number, "0123456789");
   const transactionDetail = await handleFlowDataExchange({
     action: "data_exchange",
     flow_token: "shop-1",
@@ -694,6 +712,7 @@ test("NavigationList ids open Activities and Wallet screens", async () => {
       currency: "NGN",
       transactions: [{ id: "txn-1", title: "credit - NGN 2,500", description: "top-up · success · 2026-12-01" }],
     }),
+    walletFunding: async () => ({ bank: "Wema Bank", accountName: "Ada Buyer", accountNumber: "0123456789" }),
     transactions: async () => [{ id: "txn-1", title: "credit - NGN 2,500", description: "top-up · success · 2026-12-01" }],
     transaction: async () => null,
   };

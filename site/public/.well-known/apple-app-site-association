@@ -11,12 +11,36 @@
             "comment": "Shop and product pages open in the app when it is installed"
           },
           {
+            "/": "/product/*",
+            "comment": "Shared product install links open in the app when it is installed"
+          },
+          {
+            "/": "/shop/*",
+            "comment": "Shared shop install links open in the app when it is installed"
+          },
+          {
+            "/": "/referral/*",
+            "comment": "Referral install links open in the app when it is installed"
+          },
+          {
             "/": "/invoice/*",
             "comment": "Shared invoice requests open in the app when it is installed"
           },
           {
             "/": "/order/*",
             "comment": "Signed WhatsApp order links open in the app when it is installed"
+          },
+          {
+            "/": "/checkouts",
+            "comment": "WhatsApp checkout opens in the app when it is installed"
+          },
+          {
+            "/": "/auth/whatsapp",
+            "comment": "WhatsApp magic sign-in opens in the app when it is installed"
+          },
+          {
+            "/": "/auth/whatsapp/order",
+            "comment": "WhatsApp View Full Order links open in the app when it is installed"
           }
         ]
       }

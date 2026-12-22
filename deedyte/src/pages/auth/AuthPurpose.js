@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -11,14 +11,30 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../hooks/useAuth';
 import { signedOutAuthIntent } from '../../auth/session';
 import { AUTH } from './theme';
+import { queueProductLink } from '../../auth/deferredLink';
+import {
+  iosDeferredRecoveryNeeded,
+  recoverIosDeferredLinkFromPaste,
+} from '../../services/deferredDeepLinkService';
 
 /**
  * Pre-auth role choice (customer vs vendor).
- * “Almost there” runs only after signup (not after login). Skipping login = guest = no “Almost there”.
+ * Skipping login enters the app as a guest.
  */
 export default function AuthPurposeScreen({ navigation }) {
   const insets = useSafeAreaInsets();
   const { setPreAuthChoice } = useAuth();
+  const [recoveryNeeded, setRecoveryNeeded] = useState(false);
+
+  useEffect(() => {
+    void iosDeferredRecoveryNeeded().then(setRecoveryNeeded);
+  }, []);
+
+  const recoverInstallLink = useCallback(async () => {
+    const link = await recoverIosDeferredLinkFromPaste();
+    setRecoveryNeeded(false);
+    if (link) await queueProductLink(link);
+  }, []);
 
   const goAuth = useCallback(async (intentRole, allowSkip) => {
     void setPreAuthChoice(intentRole);
@@ -41,6 +57,15 @@ export default function AuthPurposeScreen({ navigation }) {
         <Text style={styles.sub}>
           Choose your path. Vendor access requires sign in, while customer browsing can continue as guest.
         </Text>
+
+        {recoveryNeeded ? (
+          <TouchableOpacity style={styles.card} onPress={() => void recoverInstallLink()} activeOpacity={0.88}>
+            <Text style={styles.cardTitle}>Paste install link</Text>
+            <Text style={styles.cardDesc}>
+              If you copied a DeeDyte link before installing, paste it here to open the original page.
+            </Text>
+          </TouchableOpacity>
+        ) : null}
 
         <TouchableOpacity
           style={styles.card}

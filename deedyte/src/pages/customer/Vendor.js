@@ -826,9 +826,7 @@ export default function VendorShopScreen({ route, navigation }) {
           ) : displayedProducts.length === 0 ? (
             <Text style={styles.emptyFilter}>
               {products.length === 0
-                ? commerceKind === 'edible'
-                  ? 'No edible products in this shop for your current selection.'
-                  : 'No non-edible products in this shop for your current selection.'
+                ? 'No products in this shop for your current selection.'
                 : 'No products match these filters.'}
             </Text>
           ) : (

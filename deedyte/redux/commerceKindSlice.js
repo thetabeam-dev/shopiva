@@ -3,15 +3,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   COMMERCE_KIND_EDIBLE,
   COMMERCE_KIND_NON_EDIBLE,
+  EDIBLES_SECTION_ENABLED,
 } from '../src/utils/commerceKind';
 
 const STORAGE_KEY = '@deedyte/customer_commerce_kind';
 
 function normalizeKind(value) {
+  if (!EDIBLES_SECTION_ENABLED) return COMMERCE_KIND_NON_EDIBLE;
   return value === COMMERCE_KIND_NON_EDIBLE ? COMMERCE_KIND_NON_EDIBLE : COMMERCE_KIND_EDIBLE;
 }
 
 export const hydrateCommerceKind = createAsyncThunk('commerceKind/hydrate', async () => {
+  if (!EDIBLES_SECTION_ENABLED) return COMMERCE_KIND_NON_EDIBLE;
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
     return normalizeKind(raw);
@@ -36,7 +39,7 @@ export const setCommerceKind = createAsyncThunk(
 const commerceKindSlice = createSlice({
   name: 'commerceKind',
   initialState: {
-    kind: COMMERCE_KIND_EDIBLE,
+    kind: EDIBLES_SECTION_ENABLED ? COMMERCE_KIND_EDIBLE : COMMERCE_KIND_NON_EDIBLE,
     hydrated: false,
   },
   reducers: {},

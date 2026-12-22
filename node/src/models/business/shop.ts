@@ -13,6 +13,7 @@
 import { db } from "../../config/database.js"
 import type { NewPayoutAccount, NewShopDocument, ShopDocument, ShopPolicies } from "../../types/business.js";
 import { withErrorHandling } from "../../utils/errHandler.js"
+import { sqlNotEdibleCategory } from "../../utils/edibleCategory.js"
 
 export class shop{
 
@@ -767,6 +768,7 @@ export class shop{
                   FROM products p
                   WHERE p.shop_id = s.id
                     AND p.is_published = true
+                    AND ${sqlNotEdibleCategory("p.category")}
                     AND p.thumbnail_url IS NOT NULL
                     AND btrim(p.thumbnail_url) <> ''
                     AND (
@@ -791,6 +793,7 @@ export class shop{
                 FROM products p
                 WHERE p.shop_id = s.id
                   AND p.is_published = true
+                  AND ${sqlNotEdibleCategory("p.category")}
                   AND (
                     $1::text[] IS NULL
                     OR EXISTS (

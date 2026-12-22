@@ -20,7 +20,6 @@ import {
   IoSearchOutline,
   IoStorefrontOutline,
 } from "react-icons/io5";
-import { commerceKindLabel } from "../../lib/commerceKind";
 import { groupShopsByState } from "../../lib/explore";
 import { useExplore } from "./ExploreContext";
 import { KindFilter, ShopRow } from "./ExploreParts";
@@ -68,14 +67,8 @@ export default function ExploreBrowse() {
         <div className="ex-center">
           <div className="ex-empty">
             <div className="ex-empty__icon"><IoStorefrontOutline size={28} /></div>
-            <h2 className="ex-empty__title">{commerceKindLabel(kind)}</h2>
-            <p className="ex-muted">
-              {kind === "edible"
-                ? "No Edible Shops Are Available Yet."
-                : kind === "non_edible"
-                  ? "No Non-edible Shops Are Available Yet."
-                  : "No Shops Are Available Yet."}
-            </p>
+            <h2 className="ex-empty__title">Shops</h2>
+            <p className="ex-muted">No Shops Are Available Yet.</p>
           </div>
         </div>
       ) : (

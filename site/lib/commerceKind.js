@@ -12,6 +12,9 @@ export const COMMERCE_KIND_ALL = "all";
 export const COMMERCE_KIND_EDIBLE = "edible";
 export const COMMERCE_KIND_NON_EDIBLE = "non_edible";
 
+/** Temporary: hide the edibles marketplace and the edible / non-edible choice. */
+export const EDIBLES_SECTION_ENABLED = false;
+
 /** @typedef {"all" | "edible" | "non_edible"} CommerceKind */
 
 export const COMMERCE_KIND_OPTIONS = Object.freeze([
@@ -59,8 +62,9 @@ export function isEdibleCategory(value) {
  * @param {CommerceKind} kind
  */
 export function matchesCommerceKind(category, kind) {
-  if (kind === COMMERCE_KIND_ALL) return true;
   const edible = isEdibleCategory(category);
+  if (!EDIBLES_SECTION_ENABLED) return !edible;
+  if (kind === COMMERCE_KIND_ALL) return true;
   return kind === COMMERCE_KIND_EDIBLE ? edible : !edible;
 }
 
@@ -92,10 +96,38 @@ export function shopCategoryList(shop) {
  * @param {CommerceKind} kind
  */
 export function shopMatchesCommerceKind(shop, kind) {
-  if (kind === COMMERCE_KIND_ALL) return true;
   const cats = shopCategoryList(shop);
   if (!cats.length) return false;
+  if (!EDIBLES_SECTION_ENABLED) return cats.some((cat) => !isEdibleCategory(cat));
+  if (kind === COMMERCE_KIND_ALL) return true;
   return cats.every((cat) => matchesCommerceKind(cat, kind));
+}
+
+/** SQL predicate that is true for non-edible category labels. */
+export function sqlNotEdibleCategory(columnSql) {
+  if (EDIBLES_SECTION_ENABLED) return "TRUE";
+  const key = `TRIM(BOTH FROM regexp_replace(
+    regexp_replace(
+      regexp_replace(
+        regexp_replace(LOWER(BTRIM(COALESCE(${columnSql}, ''))), '&', ' and ', 'g'),
+        '[_-]+', ' ', 'g'
+      ),
+      '[^a-z0-9]+', ' ', 'g'
+    ),
+    '\\s+', ' ', 'g'
+  ))`;
+  return `(
+    ${key} NOT IN (
+      'bakery and confectionery',
+      'bakery and confectionary',
+      'bakery confectionery',
+      'bakery confectionary',
+      'bakery',
+      'confectionery',
+      'confectionary'
+    )
+    AND NOT (${key} LIKE '%bakery%' AND ${key} LIKE '%confection%')
+  )`;
 }
 
 /** @param {CommerceKind} kind */

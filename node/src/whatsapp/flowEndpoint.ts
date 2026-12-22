@@ -434,6 +434,22 @@ function walletScreen(
   };
 }
 
+function walletCreditScreen(
+  bank: string,
+  accountName: string,
+  accountNumber: string,
+): Record<string, unknown> {
+  return {
+    screen: "WALLET_CREDIT",
+    data: {
+      funding_message: "Transfer any amount here. It lands in your wallet automatically.",
+      bank,
+      account_name: accountName,
+      account_number: accountNumber,
+    },
+  };
+}
+
 function walletTransactionsScreen(
   message: string,
   transactions: Array<{ id: string; title: string; description: string }> = [],
@@ -550,6 +566,8 @@ export async function handleFlowDataExchange(
       return walletOverview(token, customers);
     case "GET_WALLET_TRANSACTIONS":
       return walletTransactions(token, customers);
+    case "GET_WALLET_CREDIT":
+      return walletCredit(token, customers);
     case "GET_TRANSACTION_DETAILS":
       return customerTransaction(token, text(data.transaction_id) || text(data.selected_transaction_id), customers);
     case "REGISTER_CUSTOMER":
@@ -627,6 +645,9 @@ function unsupportedAction(screen: string): Record<string, unknown> {
   }
   if (screen === "WALLET") {
     return walletTransactionsScreen("That wallet step could not be completed. Go back and try again.");
+  }
+  if (screen === "WALLET_CREDIT") {
+    return walletCreditScreen("Not available yet", "Not available yet", "Not available yet");
   }
   if (screen === "ORDERS" || screen === "ORDER_DETAILS") {
     return ordersScreen("That order could not be opened. Go back and try again.");
@@ -837,6 +858,23 @@ async function walletOverview(token: string, customers: CustomerFlowStore): Prom
       error: error instanceof Error ? error.message : "wallet lookup failed",
     }));
     return walletScreen("NGN 0", [{ id: "0", title: "Wallet unavailable", description: "Wallet is unavailable right now." }]);
+  }
+}
+
+async function walletCredit(token: string, customers: CustomerFlowStore): Promise<Record<string, unknown>> {
+  const customer = await requireCustomer(token, customers);
+  if ("message" in customer) {
+    return walletCreditScreen("Not available yet", "Not available yet", customer.message);
+  }
+  try {
+    const funding = await customers.walletFunding(customer.id);
+    return walletCreditScreen(funding.bank, funding.accountName, funding.accountNumber);
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.flow_wallet_credit_failed",
+      error: error instanceof Error ? error.message : "wallet funding lookup failed",
+    }));
+    return walletCreditScreen("Not available yet", "Not available yet", "Not available yet");
   }
 }
 

@@ -1,4 +1,5 @@
 import { db } from "../config/database.js";
+import { isEdibleCategory } from "../utils/edibleCategory.js";
 
 export type FlowOption = { id: string; title: string };
 
@@ -64,7 +65,9 @@ export async function listFlowCategories(): Promise<FlowOption[]> {
      WHERE category IS NOT NULL AND BTRIM(category) <> ''
      ORDER BY category ASC`,
   );
-  return rows.map((row) => ({ id: String(row.id), title: titleCase(row.category) }));
+  return rows
+    .filter((row) => !isEdibleCategory(row.category))
+    .map((row) => ({ id: String(row.id), title: titleCase(row.category) }));
 }
 
 export async function subcategoriesForCategory(categoryId: string): Promise<{
@@ -81,7 +84,7 @@ export async function subcategoriesForCategory(categoryId: string): Promise<{
     [Number(categoryId)],
   );
   const row = rows[0];
-  if (!row) return null;
+  if (!row || isEdibleCategory(row.category)) return null;
   return {
     categoryId: String(row.id),
     categoryName: titleCase(row.category),

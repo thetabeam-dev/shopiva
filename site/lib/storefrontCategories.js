@@ -1,5 +1,6 @@
 import { query } from "../app/api/lib/database";
 import { categoryHref, formatCategoryLabel, isProductIdParam } from "./categoryLabel";
+import { isEdibleCategory } from "./commerceKind";
 
 export { categoryHref, formatCategoryLabel, isProductIdParam };
 
@@ -15,7 +16,7 @@ function mapCategoryRows(rows) {
         path: categoryHref(key),
       };
     })
-    .filter(Boolean);
+    .filter((row) => row && !isEdibleCategory(row.key));
 }
 
 export async function listCategoriesWithProducts() {

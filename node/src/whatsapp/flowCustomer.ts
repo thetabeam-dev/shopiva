@@ -15,6 +15,7 @@ export type CustomerFlowStore = {
   disputes: (customerId: string) => Promise<FlowListItem[]>;
   dispute: (customerId: string, disputeId: string) => Promise<Record<string, string> | null>;
   wallet: (customerId: string) => Promise<{ balance: string; currency: string; transactions: FlowListItem[] }>;
+  walletFunding: (customerId: string) => Promise<{ bank: string; accountName: string; accountNumber: string }>;
   transactions: (customerId: string) => Promise<FlowListItem[]>;
   transaction: (customerId: string, transactionId: string) => Promise<Record<string, string> | null>;
 };
@@ -217,6 +218,19 @@ async function walletForCustomer(customerId: string): Promise<{ balance: string;
   };
 }
 
+async function walletFundingForCustomer(customerId: string): Promise<{ bank: string; accountName: string; accountNumber: string }> {
+  const userId = Number(customerId);
+  const wallet = Number.isInteger(userId) ? await getWalletByUserId(userId) : null;
+  const bank = String(wallet?.bank_name ?? "").trim();
+  const accountName = String(wallet?.account_name ?? "").trim();
+  const accountNumber = String(wallet?.account_number ?? "").trim();
+  return {
+    bank: bank || "Not available yet",
+    accountName: accountName || "Not available yet",
+    accountNumber: accountNumber || "Not available yet",
+  };
+}
+
 async function transactionsForCustomer(customerId: string): Promise<FlowListItem[]> {
   const userId = Number(customerId);
   const rows = Number.isInteger(userId) ? await listWalletTransactions(userId) : [];
@@ -266,6 +280,7 @@ export const databaseCustomers: CustomerFlowStore = {
   disputes: disputesForCustomer,
   dispute: disputeForCustomer,
   wallet: walletForCustomer,
+  walletFunding: walletFundingForCustomer,
   transactions: transactionsForCustomer,
   transaction: transactionForCustomer,
 };
