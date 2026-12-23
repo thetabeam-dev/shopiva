@@ -58,7 +58,13 @@
       "PICKUP_CONFIRMATION",
       "DELIVERY_ADDRESS"
     ],
-    "PICKUP_CONFIRMATION": [],
+    "PICKUP_CONFIRMATION": [
+      "PURCHASE_SUMMARY"
+    ],
+    "PURCHASE_SUMMARY": [
+      "CHECKOUT_LINK"
+    ],
+    "CHECKOUT_LINK": [],
     "DELIVERY_ADDRESS": [],
     "PRODUCT_CONFIGURATION": [
       "SELECT_QUANTITY",
@@ -2090,7 +2096,8 @@
                       "payload": {
                         "product_id": "${data.product_id}",
                         "variant_id": "${data.variant_id}",
-                        "quantity": "${data.quantity}"
+                        "quantity": "${data.quantity}",
+                        "error_message": ""
                       }
                     }
                   }
@@ -2119,7 +2126,7 @@
     {
       "id": "PICKUP_CONFIRMATION",
       "title": "Pickup Confirmation",
-      "terminal": true,
+      "terminal": false,
       "data": {
         "product_id": {
           "type": "string",
@@ -2132,6 +2139,10 @@
         "quantity": {
           "type": "string",
           "__example__": "1"
+        },
+        "error_message": {
+          "type": "string",
+          "__example__": ""
         }
       },
       "layout": {
@@ -2147,14 +2158,19 @@
               },
               {
                 "type": "TextBody",
-                "text": "You have selected to pick up your order directly from the vendor. Continue to proceed with checkout."
+                "text": "You have selected to pick up your order directly from the vendor. Continue to review your purchase."
+              },
+              {
+                "type": "TextBody",
+                "text": "${data.error_message}"
               },
               {
                 "type": "Footer",
                 "label": "Continue to Checkout",
                 "on-click-action": {
-                  "name": "complete",
+                  "name": "data_exchange",
                   "payload": {
+                    "action": "PREPARE_PURCHASE_SUMMARY",
                     "delivery_method": "PICKUP",
                     "product_id": "${data.product_id}",
                     "variant_id": "${data.variant_id}",
@@ -2165,8 +2181,161 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "id": "PURCHASE_SUMMARY",
+      "title": "Purchase Summary",
+      "terminal": false,
+      "data": {
+        "product_id": {
+          "type": "string",
+          "__example__": "16"
+        },
+        "variant_id": {
+          "type": "string",
+          "__example__": "11"
+        },
+        "quantity": {
+          "type": "string",
+          "__example__": "1"
+        },
+        "product_name": {
+          "type": "string",
+          "__example__": "Nike Black Sneakers"
+        },
+        "selected_options": {
+          "type": "string",
+          "__example__": "Black / 42"
+        },
+        "quantity_label": {
+          "type": "string",
+          "__example__": "Quantity: 1"
+        },
+        "unit_price_label": {
+          "type": "string",
+          "__example__": "Unit price: NGN 15,000"
+        },
+        "total_price_label": {
+          "type": "string",
+          "__example__": "Total: NGN 15,000"
+        },
+        "delivery_label": {
+          "type": "string",
+          "__example__": "Pickup from vendor"
+        },
+        "location_label": {
+          "type": "string",
+          "__example__": "Pickup: Ikeja, Lagos"
+        },
+        "error_message": {
+          "type": "string",
+          "__example__": ""
+        }
       },
-      "success": true
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Review your purchase"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.product_name}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.selected_options}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.quantity_label}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.unit_price_label}"
+          },
+          {
+            "type": "TextSubheading",
+            "text": "${data.total_price_label}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.delivery_label}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.location_label}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.error_message}"
+          },
+          {
+            "type": "Footer",
+            "label": "Continue to payment",
+            "on-click-action": {
+              "name": "data_exchange",
+              "payload": {
+                "action": "PREPARE_CHECKOUT_LINK",
+                "delivery_method": "PICKUP",
+                "product_id": "${data.product_id}",
+                "variant_id": "${data.variant_id}",
+                "quantity": "${data.quantity}"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "CHECKOUT_LINK",
+      "title": "Checkout",
+      "terminal": false,
+      "data": {
+        "checkout_url": {
+          "type": "string",
+          "__example__": "https://www.deedyte.com/checkouts?choice=pickup&product=16&src=wa"
+        },
+        "product_name": {
+          "type": "string",
+          "__example__": "Nike Black Sneakers"
+        },
+        "total_price_label": {
+          "type": "string",
+          "__example__": "Total: NGN 15,000"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextHeading",
+            "text": "Pay on DeeDyte"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.product_name}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.total_price_label}"
+          },
+          {
+            "type": "TextBody",
+            "text": "We do not take payment on WhatsApp. Open checkout to pay on the site."
+          },
+          {
+            "type": "EmbeddedLink",
+            "text": "Continue to Checkout",
+            "on-click-action": {
+              "name": "open_url",
+              "url": "${data.checkout_url}"
+            }
+          }
+        ]
+      }
     },
     {
       "id": "DELIVERY_ADDRESS",

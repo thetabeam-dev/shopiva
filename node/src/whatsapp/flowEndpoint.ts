@@ -17,8 +17,14 @@ import { matchNigeriaState, nigeriaCityOptions, nigeriaStateOptions } from "../d
 import {
   flowProductConfigurationScreen,
   flowProductQuantityScreen,
+  checkoutSelectionQuery,
   validateFlowProductConfiguration,
 } from "./flowProductOptions.js";
+import { buyerFromWhatsApp, checkoutUrlWithBuyer } from "./checkoutPrefill.js";
+import { issueCheckoutLink } from "./checkoutLink.js";
+import { authenticatedWhatsAppUrl } from "../services/whatsappMagicLink.js";
+import { siteOrigin } from "./orderLink.js";
+import { loadProductShop } from "./shipping.js";
 const BLANK_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
 const FALLBACK_IMAGE = BLANK_PNG;
 const MAX_IMAGE_BYTES = 300_000;
@@ -549,6 +555,10 @@ export async function handleFlowDataExchange(
       return deliveryAddressScreen(data);
     case "GET_DELIVERY_CITIES":
       return deliveryAddressScreen(data);
+    case "PREPARE_PURCHASE_SUMMARY":
+      return purchaseSummaryScreen(data, catalog);
+    case "PREPARE_CHECKOUT_LINK":
+      return checkoutLinkScreen(token, data, catalog);
     case "GET_CUSTOMER_ORDERS":
       return customerOrders(token, customers);
     case "GET_CUSTOMER_ORDER":
@@ -619,6 +629,8 @@ function flowAction(body: FlowExchangeBody): string {
   if (screen === "DISPUTES" || text(data.dispute_id) || text(data.selected_dispute_id)) return "GET_DISPUTE_DETAILS";
   if (screen === "DELIVERY_SELECTION") return "GET_DELIVERY_ADDRESS";
   if (screen === "DELIVERY_ADDRESS") return "GET_DELIVERY_CITIES";
+  if (screen === "PICKUP_CONFIRMATION") return "PREPARE_PURCHASE_SUMMARY";
+  if (screen === "PURCHASE_SUMMARY") return "PREPARE_CHECKOUT_LINK";
   if (screen === "PRODUCT_DETAILS") return "GET_PRODUCT_CONFIGURATION";
   if (screen === "PRODUCT_CONFIGURATION") return "VALIDATE_PRODUCT_CONFIGURATION";
   if (screen === "SELECT_QUANTITY") return "VALIDATE_PRODUCT_QUANTITY";
@@ -981,6 +993,144 @@ async function searchByCategory(
     }));
     return productResults("Those products could not be loaded. Try again.", []);
   }
+}
+
+function pickupConfirmationScreen(data: Record<string, unknown>, errorMessage = ""): Record<string, unknown> {
+  return {
+    screen: "PICKUP_CONFIRMATION",
+    data: {
+      product_id: text(data.product_id),
+      variant_id: text(data.variant_id),
+      quantity: text(data.quantity) || "1",
+      error_message: errorMessage,
+    },
+  };
+}
+
+function moneyLabel(amount: number | null): string {
+  return money("NGN", amount);
+}
+
+async function purchaseDetails(
+  data: Record<string, unknown>,
+  catalog: Catalog,
+): Promise<
+  | { ok: true; productId: string; variantId: string; quantity: number; productName: string; selectedOptions: string; unitPrice: number | null; totalPrice: number | null; inventoryId: string; location: string }
+  | { ok: false; message: string }
+> {
+  const productId = text(data.product_id);
+  const product = productId ? await catalog.product(productId) : null;
+  if (!product) return { ok: false, message: "That product is no longer available." };
+
+  const validated = await validateFlowProductConfiguration({
+    productId,
+    variantId: data.variant_id,
+    quantity: data.quantity ?? "1",
+  });
+  if (!validated.ok && !validated.detailMissing) return { ok: false, message: validated.message };
+
+  const quantity = validated.ok
+    ? validated.selection.quantity
+    : Math.max(1, Math.trunc(Number(text(data.quantity) || "1")) || 1);
+  const unitFromLabel = Number(String(product.product_price).replace(/[^\d.]/g, ""));
+  const unitPrice = validated.ok
+    ? validated.selection.unitPrice
+    : Number.isFinite(unitFromLabel) ? unitFromLabel : null;
+  const shop = await loadProductShop(productId).catch(() => null);
+  return {
+    ok: true,
+    productId,
+    variantId: validated.ok ? (validated.selection.variantId || "none") : (text(data.variant_id) || "none"),
+    quantity,
+    productName: product.product_name,
+    selectedOptions: validated.ok ? (validated.selection.variantLabel || "Standard") : "Standard",
+    unitPrice,
+    totalPrice: unitPrice != null ? unitPrice * quantity : null,
+    inventoryId: validated.ok ? validated.selection.inventoryId : "",
+    location: shop?.location || product.vendor_location || "",
+  };
+}
+
+async function purchaseSummaryScreen(
+  data: Record<string, unknown>,
+  catalog: Catalog,
+  errorMessage = "",
+): Promise<Record<string, unknown>> {
+  const details = await purchaseDetails(data, catalog);
+  if (!details.ok) return pickupConfirmationScreen(data, details.message);
+  return {
+    screen: "PURCHASE_SUMMARY",
+    data: {
+      product_id: details.productId,
+      variant_id: details.variantId,
+      quantity: String(details.quantity),
+      product_name: details.productName,
+      selected_options: details.selectedOptions,
+      quantity_label: `Quantity: ${details.quantity}`,
+      unit_price_label: `Unit price: ${moneyLabel(details.unitPrice)}`,
+      total_price_label: `Total: ${moneyLabel(details.totalPrice)}`,
+      delivery_label: "Pickup from vendor",
+      location_label: details.location ? `Pickup: ${details.location}` : "Pickup from the vendor",
+      error_message: errorMessage,
+    },
+  };
+}
+
+async function checkoutLinkScreen(
+  token: string,
+  data: Record<string, unknown>,
+  catalog: Catalog,
+): Promise<Record<string, unknown>> {
+  const details = await purchaseDetails(data, catalog);
+  if (!details.ok) return pickupConfirmationScreen(data, details.message);
+
+  const session = await resolveFlowSession(token).catch(() => null);
+  const phone = session?.phone || session?.bsuid || "";
+  let linkId = "";
+  try {
+    if (phone) linkId = await issueCheckoutLink(phone);
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.flow_checkout_link_issue_failed",
+      error: error instanceof Error ? error.message : "issue failed",
+    }));
+    return purchaseSummaryScreen(data, catalog, "Checkout could not be opened just now. Please try again.");
+  }
+
+  const extra = checkoutSelectionQuery({
+    quantity: details.quantity,
+    variantId: details.variantId !== "none" ? details.variantId : "",
+    inventoryId: details.inventoryId,
+  });
+  const destination = `${siteOrigin()}/checkouts?choice=pickup&product=${encodeURIComponent(details.productId)}${extra}`;
+  let checkoutUrl = destination;
+  try {
+    const buyer = await buyerFromWhatsApp({
+      phone: session?.phone ?? "",
+      bsuid: session?.bsuid ?? "",
+    });
+    checkoutUrl = await authenticatedWhatsAppUrl(phone, checkoutUrlWithBuyer(destination, buyer, linkId));
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "whatsapp.flow_checkout_url_failed",
+      error: error instanceof Error ? error.message : "url failed",
+    }));
+    checkoutUrl = checkoutUrlWithBuyer(destination, {
+      fname: "",
+      lname: "",
+      email: "",
+      phone,
+    }, linkId);
+  }
+
+  return {
+    screen: "CHECKOUT_LINK",
+    data: {
+      checkout_url: checkoutUrl,
+      product_name: details.productName,
+      total_price_label: `Total: ${moneyLabel(details.totalPrice)}`,
+    },
+  };
 }
 
 function deliveryAddressScreen(data: Record<string, unknown>): Record<string, unknown> {
