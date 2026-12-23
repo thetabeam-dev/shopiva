@@ -7,6 +7,7 @@ import PageH1 from "../PageH1";
 import { SITE_VISION } from "../../lib/siteNavigation";
 import { buyerAuthHeaders } from "../../reusables/shopBackendAuth";
 import { CART_UPDATED_EVENT, notifyCartUpdated } from "../../reusables/cartEvents";
+import SiteLoadingBackdrop from "../SiteLoadingBackdrop";
 
 function formatSold(n) {
     const sold = Number(n) || 0;
@@ -185,6 +186,7 @@ export default function CustomerHome({ categoryKey = "", categoryTitle = "" }) {
 
     return (
         <section className="deedyte-home" id="deedyte-home">
+            {loading ? <SiteLoadingBackdrop text="Loading products..." /> : null}
             {/* <PageH1>{categoryTitle || SITE_VISION}</PageH1> */}
             <div className="deedyte-home-toolbar">
                 <div className="deedyte-home-chips">

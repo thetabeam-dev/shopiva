@@ -7,6 +7,8 @@ import { getOrdersByShop, getShopsByOwner } from "../../../lib/productApi"
 import { vendorStatusTheme } from "../../../lib/vendorOrderFlow"
 import { useActivityLiveTick } from "../../../lib/useActivityLiveTick"
 import { set_entrepreneur_shop_details } from "../../../redux/entrepreneur/entrepreneur_shop"
+import EntrepreneurLoadingBackdrop from "../../../components/entrepreneur/EntrepreneurLoadingBackdrop"
+import EntrepreneurSelect, { shopsToSelectOptions } from "../../../components/entrepreneur/EntrepreneurSelect"
 import "./styles/xxl.css"
 import "./styles/s.css"
 
@@ -148,16 +150,12 @@ export default function ManageOrders() {
       <div className="orders-header">
         {shops.length > 0 ? (
           <div className="orders-shop-select">
-            <select aria-label="Shop" value={selectedShopId} onChange={onShopSelect}>
-              {shops.map((shop, index) => {
-                const id = shopRowId(shop)
-                return (
-                  <option value={String(id ?? "")} key={id != null ? String(id) : `shop-opt-${index}`}>
-                    {shop?.name ?? shop?.Name ?? "—"}
-                  </option>
-                )
-              })}
-            </select>
+            <EntrepreneurSelect
+              ariaLabel="Shop"
+              value={selectedShopId}
+              onChange={onShopSelect}
+              options={shopsToSelectOptions(shops, shopRowId)}
+            />
           </div>
         ) : null}
 
@@ -168,7 +166,7 @@ export default function ManageOrders() {
         </span> */}
       </div>
 
-      {loading ? <p>Loading orders…</p> : null}
+      {loading ? <EntrepreneurLoadingBackdrop text="Loading orders..." /> : null}
       {!loading && error ? <p className="orders-error">{error}</p> : null}
 
       <div className="orders-table-wrap">

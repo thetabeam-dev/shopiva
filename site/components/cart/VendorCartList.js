@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { IoCartOutline, IoChevronForward, IoTrashOutline } from "react-icons/io5";
+import SiteLoadingBackdrop from "../SiteLoadingBackdrop";
 import {
   VENDOR_CART_EVENT,
   VendorCartError,
@@ -91,10 +92,7 @@ export default function VendorCartList() {
         </div>
 
         {loading ? (
-          <div className="vc-center" role="status">
-            <div className="vc-spinner" aria-label="Loading vendor carts" />
-            <p className="vc-muted">Loading vendor carts…</p>
-          </div>
+          <SiteLoadingBackdrop text="Loading carts..." />
         ) : signedOut ? (
           <div className="vc-center">
             <IoCartOutline size={56} />

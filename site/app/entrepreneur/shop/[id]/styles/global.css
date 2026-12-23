@@ -1,4 +1,23 @@
 /* Base shop create styles (all screen sizes) */
+.shop-cnt-body-right-shop-meta .banner-cnt {
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.shop-cnt-body-right-shop-meta .logo-cnt {
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.shop-cnt-body-right-shop-meta .logo-cnt img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
 /* Scroll is on .right (mobile/tablet) or .shop-form-scroll (large screens) — see s/m/l/xxl.css */
 
 .shop-cnt .input-cnt {

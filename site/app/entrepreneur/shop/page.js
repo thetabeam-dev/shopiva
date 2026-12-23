@@ -9,45 +9,14 @@ import "./styles/s.css";
 // import "./styles/l.css";
 import "./styles/xxl.css";
 import logo_img from "../../../images/Deedyte.png";
-import {
-  getTopLevelCategoryOptions,
-  humanizeCategoryKey,
-} from "../../../reusables/getCategoryOptions";
+import EntrepreneurLoadingBackdrop from "../../../components/entrepreneur/EntrepreneurLoadingBackdrop";
+import { fetchVendorCategories } from "../../../lib/vendorCategories";
 import Image from "next/image";
 
 const NAME_MAX = 255;
 const SLUG_MAX = 255;
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_SHOP_CATEGORIES = 3;
-
-function toCategoryLabel(raw) {
-  const text = String(raw ?? "").trim();
-  if (!text) return "";
-  return text
-    .split(/[\s_]+/)
-    .map((word) => (word ? `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()}` : word))
-    .join(" ");
-}
-
-/** Normalize GET /categories rows or static JSON into { value, label }[]. */
-function normalizeCategoryOptions(rows) {
-  if (!Array.isArray(rows) || !rows.length) return getTopLevelCategoryOptions();
-  const out = [];
-  const seen = new Set();
-  for (const row of rows) {
-    const value = String(row?.category ?? row?.value ?? row?.key ?? "")
-      .trim()
-      .toLowerCase();
-    if (!value || seen.has(value)) continue;
-    seen.add(value);
-    out.push({
-      value,
-      label: toCategoryLabel(row?.label ?? value) || humanizeCategoryKey(value),
-    });
-  }
-  out.sort((a, b) => a.label.localeCompare(b.label));
-  return out.length ? out : getTopLevelCategoryOptions();
-}
 
 /** Default location shape matching DB schema */
 const DEFAULT_LOCATION = {
@@ -109,7 +78,8 @@ export default function ShopCreate() {
   const [description, setDescription] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
   const [categories, setCategories] = useState([]);
-  const [categoryOptions, setCategoryOptions] = useState(() => getTopLevelCategoryOptions());
+  const [categoryOptions, setCategoryOptions] = useState([]);
+  const [knowMore, setKnowMore] = useState(null);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoriesError, setCategoriesError] = useState("");
   const [location, setLocation] = useState(DEFAULT_LOCATION);
@@ -141,15 +111,13 @@ export default function ShopCreate() {
       setCategoriesLoading(true);
       setCategoriesError("");
       try {
-        const res = await fetch("/api/backend/categories?includeEdibles=1", { credentials: "include" });
-        if (!res.ok) throw new Error(`Could not load categories (${res.status}).`);
-        const data = await res.json();
+        const data = await fetchVendorCategories();
         if (cancelled) return;
-        setCategoryOptions(normalizeCategoryOptions(data));
-      } catch {
+        setCategoryOptions(Array.isArray(data.options) ? data.options : []);
+      } catch (err) {
         if (cancelled) return;
-        setCategoryOptions(getTopLevelCategoryOptions());
-        setCategoriesError("Using built-in categories. Live list could not be loaded.");
+        setCategoryOptions([]);
+        setCategoriesError(err instanceof Error ? err.message : "Could not load categories.");
       } finally {
         if (!cancelled) setCategoriesLoading(false);
       }
@@ -351,14 +319,10 @@ export default function ShopCreate() {
   };
 
   if (!isAuthChecked) {
-    return (
-      <div className="shop-cnt">
-        <div className="right" style={{ width: "100%" }}>
-          <p>Loading…</p>
-        </div>
-      </div>
-    );
+    return <EntrepreneurLoadingBackdrop text="Loading..." />;
   }
+
+  const shopPageBusy = categoriesLoading || locationLoading || submitting;
 
   if (!isLoggedIn) {
     return (
@@ -390,6 +354,17 @@ export default function ShopCreate() {
 
   return (
     <div className="shop-cnt">
+      {shopPageBusy ? (
+        <EntrepreneurLoadingBackdrop
+          text={
+            submitting
+              ? "Creating shop..."
+              : locationLoading
+                ? "Getting location..."
+                : "Loading categories..."
+          }
+        />
+      ) : null}
       <div className="left">
         <Link href="/" aria-label="DeeDyte home" style={{ display: "inline-flex" }}>
             <Image src={logo_img} alt="Deedyte" style={{ height: 50, width: 50 }} />
@@ -513,19 +488,63 @@ export default function ShopCreate() {
               >
                 {categoryOptions.map((opt) => {
                   const selected = categories.includes(opt.value);
+                  const types = String(opt.productTypes ?? "")
+                    .split(",")
+                    .map((item) => item.trim())
+                    .filter(Boolean);
                   return (
-                    <label
+                    <div
                       key={opt.value}
                       className={`shop-category-option${selected ? " is-selected" : ""}`}
                     >
-                      <input
-                        type="checkbox"
-                        checked={selected}
-                        onChange={() => toggleCategory(opt.value)}
+                      <button
+                        type="button"
+                        onClick={() => toggleCategory(opt.value)}
                         disabled={submitting}
-                      />
-                      <span>{opt.label}</span>
-                    </label>
+                        style={{
+                          flex: 1,
+                          border: "none",
+                          background: "transparent",
+                          padding: 0,
+                          margin: 0,
+                          height: "auto",
+                          width: "auto",
+                          textAlign: "left",
+                          cursor: "pointer",
+                          color: "#222",
+                          fontSize: "0.95rem",
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                      {types.length > 0 ? (
+                        <button
+                          type="button"
+                          aria-label={`Product types in ${opt.label}`}
+                          title={`What ${opt.label} contains`}
+                          onClick={() => setKnowMore({ label: opt.label, types })}
+                          style={{
+                            width: 28,
+                            height: 28,
+                            borderRadius: "50%",
+                            border: "1px solid #d1d5db",
+                            background: "#fff",
+                            color: "#6b7280",
+                            cursor: "pointer",
+                            padding: 0,
+                            flexShrink: 0,
+                            fontWeight: 700,
+                          }}
+                        >
+                          i
+                        </button>
+                      ) : null}
+                      {selected ? (
+                        <span aria-label={`${opt.label} selected`} style={{ color: "#005c45", fontWeight: 700 }}>
+                          ✓
+                        </span>
+                      ) : null}
+                    </div>
                   );
                 })}
               </div>
@@ -540,6 +559,24 @@ export default function ShopCreate() {
                 {errors.categories}
               </span>
             )}
+            {knowMore ? (
+              <div style={{ marginTop: 10, border: "1px solid #e5e7eb", borderRadius: 8, padding: "12px 14px", background: "#f9fafb" }}>
+                <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#111" }}>{knowMore.label}</p>
+                <p style={{ margin: "4px 0 8px", fontSize: 13, color: "#6b7280" }}>
+                  {knowMore.types.length} product {knowMore.types.length === 1 ? "type" : "types"} in this category
+                </p>
+                {knowMore.types.map((type) => (
+                  <p key={type} style={{ margin: "0 0 6px", fontSize: 14, color: "#111" }}>{type}</p>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setKnowMore(null)}
+                  style={{ border: "none", background: "transparent", color: "#005c45", fontWeight: 700, cursor: "pointer", padding: 0, height: "auto", width: "auto" }}
+                >
+                  Got it
+                </button>
+              </div>
+            ) : null}
           </div>
           <div className="input-cnt" style={{ marginBottom: 20 }}>
             <label htmlFor="shop-description">Description (optional)</label>

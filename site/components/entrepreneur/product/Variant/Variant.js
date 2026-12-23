@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import Select from 'react-select'
 import './style.css'
 import ui_image from '../../../../svgs/add-circle-svgrepo-com (3).svg'
 import colors from '../../../../json/color.json'
 import Image from "next/image";
+import { formatMvpCategoryLabel } from '../../../../lib/mvpCategory'
 
 const colorOptions = colors.map(({ name, code }) => ({
   value: name.toLowerCase(),
@@ -264,77 +265,98 @@ const formatPriceInput = (value) => {
     : formattedInteger
 }
 
-const createEmptyVariantState = () => ({
-  color: null,
-  size: null,
-  material: null,
-  price: '',
-  stock: '',
-})
+const createEmptyVariantState = (fieldKeys = []) => {
+  const state = {
+    price: '',
+    stock: '',
+  }
+  for (const key of fieldKeys) {
+    state[key] = null
+  }
+  return state
+}
 
-const buildVariantSnapshot = (variantValues) => [
-  variantValues.color?.label && { label: 'Color', value: variantValues.color.label },
-  variantValues.size?.label && { label: 'Size', value: variantValues.size.label },
-  variantValues.material?.label && {
-    label: 'Material',
-    value: variantValues.material.label,
-  },
-  variantValues.price && { label: 'Price', value: `₦${variantValues.price}` },
-  variantValues.stock && { label: 'Stock', value: variantValues.stock },
-].filter(Boolean)
+const colorOptionForValue = (raw) => {
+  const label = String(raw ?? '').trim()
+  const match = colorOptions.find(
+    (item) =>
+      item.label.toLowerCase() === label.toLowerCase() ||
+      item.value === label.toLowerCase(),
+  )
+  return match || { value: label.toLowerCase(), label, color: '#CCCCCC' }
+}
 
-export default function Variant({
+const optionsForCategoryField = (fieldKey, values) => {
+  const isColor = String(fieldKey).trim().toLowerCase() === 'color'
+  return (Array.isArray(values) ? values : []).map((item) => {
+    const label = String(item ?? '').trim()
+    if (isColor) return colorOptionForValue(label)
+    return { value: label, label }
+  })
+}
+
+const buildVariantSnapshot = (variantValues, fieldEntries) => {
+  const details = []
+  for (const [fieldKey] of fieldEntries) {
+    const selected = variantValues[fieldKey]
+    const value =
+      selected && typeof selected === 'object'
+        ? String(selected.label ?? selected.value ?? '').trim()
+        : String(selected ?? '').trim()
+    if (!value) continue
+    details.push({
+      label: formatMvpCategoryLabel(fieldKey) || fieldKey,
+      value,
+    })
+  }
+  if (variantValues.price) details.push({ label: 'Price', value: `₦${variantValues.price}` })
+  if (variantValues.stock) details.push({ label: 'Stock', value: variantValues.stock })
+  return details
+}
+
+const Variant = forwardRef(function Variant({
   // updateVariantFloater,
   updateVariant,
   category = '',
   subCategory = '',
   type = '',
+  categoryVariantFields = {},
   /** Rows from parent (create + edit load); synced as-is */
   savedVariantsData,
-}) {
-  const sizeConfig = resolveSizeOptions({ category, subCategory, type })
-  const clothingSubType = resolveClothingSubType({ category, subCategory, type })
-  const clothingSubTypeConfig = getClothingSubtypeConfig(clothingSubType)
-  const resolvedSizeOptions =
-    sizeConfig.key === 'clothing' && clothingSubTypeConfig
-      ? clothingSubTypeConfig.options
-      : sizeConfig.options
-  const materialOptions = toSelectOptions(
-    MATERIAL_OPTIONS[sizeConfig.key] ?? MATERIAL_OPTIONS.default
+}, ref) {
+  const fieldEntries = useMemo(
+    () =>
+      Object.entries(categoryVariantFields ?? {}).filter(
+        ([, options]) => Array.isArray(options) && options.length > 0,
+      ),
+    [categoryVariantFields],
   )
-  const variantFields = [
-    {
-      key: 'color',
-      label: 'Color',
-      options: colorOptions,
-      placeholder: 'Select a color',
-      formatOptionLabel,
-    },
-    {
-      key: 'size',
-      label:
-        sizeConfig.key === 'clothing' && clothingSubTypeConfig
-          ? `${clothingSubTypeConfig.label} size`
-          : sizeConfig.label.replace(/s$/i, ''),
-      options: toSelectOptions(resolvedSizeOptions),
-      placeholder:
-        sizeConfig.key === 'clothing' && clothingSubTypeConfig
-          ? `Select a ${clothingSubTypeConfig.label.toLowerCase()} size`
-          : `Select ${sizeConfig.label.toLowerCase()}`,
-    },
-    {
-      key: 'material',
-      label: sizeConfig.key === 'food' ? 'Packaging' : 'Material',
-      options: materialOptions,
-      placeholder:
-        sizeConfig.key === 'food' ? 'Select packaging' : 'Select a material',
-    },
-  ]
+  const fieldKeys = useMemo(() => fieldEntries.map(([key]) => key), [fieldEntries])
+  const variantFields = fieldEntries.map(([fieldKey, fieldOptions]) => {
+    const label = formatMvpCategoryLabel(fieldKey) || fieldKey
+    const isColor = String(fieldKey).trim().toLowerCase() === 'color'
+    return {
+      key: fieldKey,
+      label,
+      options: optionsForCategoryField(fieldKey, fieldOptions),
+      placeholder: `Select a ${label.toLowerCase()}`,
+      formatOptionLabel: isColor ? formatOptionLabel : undefined,
+    }
+  })
 
-  const [selectedVariants, setSelectedVariants] = useState(createEmptyVariantState)
+  const [selectedVariants, setSelectedVariants] = useState(() => createEmptyVariantState(fieldKeys))
   const [savedVariants, setSavedVariants] = useState([]);
   const [variantError, setVariantError] = useState('')
   const lastIncomingVariantsJson = useRef(null)
+  const lastFieldKeysJson = useRef('')
+
+  useEffect(() => {
+    const serialized = JSON.stringify(fieldKeys)
+    if (lastFieldKeysJson.current === serialized) return
+    lastFieldKeysJson.current = serialized
+    setSelectedVariants(createEmptyVariantState(fieldKeys))
+    setVariantError('')
+  }, [fieldKeys])
 
   useEffect(() => {
     if (savedVariantsData === undefined) return
@@ -387,9 +409,18 @@ export default function Variant({
   }
 
   const handleResetVariants = () => {
-    setSelectedVariants(createEmptyVariantState())
+    setSelectedVariants(createEmptyVariantState(fieldKeys))
     setVariantError('')
   }
+
+  const canAddVariant = (() => {
+    const stockStr = String(selectedVariants.stock ?? '').trim()
+    const stockOk = stockStr !== '' && /^\d+$/.test(stockStr) && Number(stockStr) > 0
+    const priceRaw = String(selectedVariants.price ?? '').replace(/,/g, '').replace(/[^\d.]/g, '')
+    const priceNum = Number(priceRaw)
+    const priceOk = priceRaw !== '' && !Number.isNaN(priceNum) && priceNum > 0
+    return stockOk && priceOk
+  })()
 
   const hasVariantDetails = Object.values(selectedVariants).some((value) => {
     if (typeof value === 'string') {
@@ -399,28 +430,48 @@ export default function Variant({
     return value !== null
   })
 
-  const handleSaveVariant = () => {
-    if (!hasVariantDetails) {
-      return
-    }
+  const priceNumber = () =>
+    Number(String(selectedVariants.price ?? '').replace(/,/g, '').replace(/[^\d.]/g, ''))
 
+  const commitPendingVariant = () => {
+    const hasPending = Object.values(selectedVariants).some((value) => {
+      if (typeof value === 'string') return value.trim() !== ''
+      return value !== null
+    })
+    if (!hasPending) {
+      return { ok: true, variants: savedVariants }
+    }
     if (!selectedVariants.stock || Number(selectedVariants.stock) <= 0) {
-      setVariantError('Enter a stock quantity greater than 0.')
-      return
+      const error = 'Enter a stock quantity greater than 0.'
+      setVariantError(error)
+      return { ok: false, error, variants: savedVariants }
     }
-
-    const snapshot = buildVariantSnapshot(selectedVariants)
-
-    setSavedVariants((prev) => [
-      ...prev,
+    if (!selectedVariants.price || !(priceNumber() > 0)) {
+      const error = 'Enter a variant price greater than 0.'
+      setVariantError(error)
+      return { ok: false, error, variants: savedVariants }
+    }
+    const snapshot = buildVariantSnapshot(selectedVariants, fieldEntries)
+    const next = [
+      ...savedVariants,
       {
-        id: `${Date.now()}-${prev.length}`,
+        id: `${Date.now()}-${savedVariants.length}`,
         details: snapshot,
         stock: Number(selectedVariants.stock),
       },
-    ])
-    setSelectedVariants(createEmptyVariantState())
+    ]
+    setSavedVariants(next)
+    setSelectedVariants(createEmptyVariantState(fieldKeys))
     setVariantError('')
+    return { ok: true, variants: next }
+  }
+
+  useImperativeHandle(ref, () => ({
+    commitPendingVariant,
+  }))
+
+  const handleSaveVariant = () => {
+    commitPendingVariant()
   }
 
   const handleDeleteVariant = (variantId) => {
@@ -455,6 +506,9 @@ export default function Variant({
         &nbsp;
         <span>Add options like color or size.</span>
       </button>
+      <p style={{ color: '#727272', fontSize: 'small', margin: '8px 0 0' }}>
+        Quantity and variant price are required. Other options from this category are optional.
+      </p>
 
       <div className="product-variant-cnt">
         {variantFields.map(
@@ -472,7 +526,7 @@ export default function Variant({
           )
         )}
         <div className="input-cnt">
-          <label htmlFor="variant-stock">Stock</label>
+          <label htmlFor="variant-stock">Quantity</label>
           <input
             id="variant-stock"
             type="text"
@@ -484,14 +538,14 @@ export default function Variant({
             }}
             inputMode="numeric"
             autoComplete="off"
-            placeholder="Enter variant stock"
+            placeholder="Enter variant quantity"
             value={selectedVariants.stock}
             onChange={handleStockChange}
           />
         </div>
 
         <div className="input-cnt">
-          <label htmlFor="variant-price">Price</label>
+          <label htmlFor="variant-price">Variant price</label>
           <div
             style={{
               display: 'flex',
@@ -532,7 +586,7 @@ export default function Variant({
           <button
             type="button"
             className="variant-action-btn variant-action-btn-primary"
-            disabled={!hasVariantDetails}
+            disabled={!canAddVariant}
             onClick={handleSaveVariant}
           >
             Add variant
@@ -576,4 +630,6 @@ export default function Variant({
       </div>
     </div>
   )
-}
+})
+
+export default Variant

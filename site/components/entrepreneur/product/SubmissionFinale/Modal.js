@@ -59,6 +59,7 @@ export default function SubmissionFinaleModal({
   editLoading,
   saveError,
   isEdit,
+  hideBrand = false,
 }) {
   useEffect(() => {
     if (!open) return;
@@ -129,9 +130,12 @@ export default function SubmissionFinaleModal({
 
         <div style={scrollStyle}>
           <p style={{ margin: "0 0 14px", fontSize: "0.9rem", color: "#666" }}>
-            Add brand and how you deliver. We&apos;ll validate the full product when you continue.
+            {hideBrand
+              ? "Choose how you deliver. We\u2019ll save the product when you continue."
+              : "Add brand and how you deliver. We\u2019ll validate the full product when you continue."}
           </p>
 
+          {!hideBrand ? (
           <div className="product-org-cnt" style={{ width: "100%", marginBottom: 18 }}>
             <h6 style={{ color: "#727272", margin: "0 0 10px" }}>Product organization</h6>
             <div
@@ -162,6 +166,7 @@ export default function SubmissionFinaleModal({
               </div>
             </div>
           </div>
+          ) : null}
 
           <div className="product-publication" style={{ height: "fit-content" }}>
             <h6 style={{ color: "#727272", margin: "0 0 14px" }}>Delivery methods</h6>

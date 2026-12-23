@@ -76,15 +76,12 @@ function buildDisputeRef(customerId: number) {
 const CUSTOMER_NAME_SQL = `TRIM(CONCAT_WS(' ', uc.fname, uc.lname))`;
 
 /**
- * `disputes.order_id` may store either `orders.id` (legacy BIGINT) or `orders.order_id` (VARCHAR public key).
- * Avoid `o.id = d.order_id` when types differ (PostgreSQL: operator does not exist: integer = character varying).
+ * `disputes.order_id` stores `orders.id`.
  */
 const DISPUTE_ORDER_JOIN_SQL = `
   d.order_id IS NOT NULL
-  AND (
-    (trim(d.order_id::text) ~ '^[0-9]+$' AND o.id = trim(d.order_id::text)::bigint)
-    OR (trim(d.order_id::text) !~ '^[0-9]+$' AND o.order_id = trim(d.order_id::text))
-  )
+  AND trim(d.order_id::text) ~ '^[0-9]+$'
+  AND o.id = trim(d.order_id::text)::bigint
 `;
 
 export class dispute {

@@ -5,6 +5,9 @@
     }
     .orders-page {
         width: 100%;
+        height: calc(100vh - 140px);
+        overflow: auto;
+        -webkit-overflow-scrolling: touch;
     }
 
     .orders-header {
@@ -36,7 +39,7 @@
 
     .orders-table-wrap {
         width: 100%;
-        overflow-x: auto;
+        overflow: auto;
     }
 
     .orders-table {

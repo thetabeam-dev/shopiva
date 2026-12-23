@@ -1,0 +1,119 @@
+.entrepreneur-select {
+  position: relative;
+  display: inline-flex;
+  min-width: 180px;
+  max-width: 280px;
+}
+
+.entrepreneur-select__button {
+  width: 100%;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px 0 14px;
+  border: 1px solid #e4e7e5;
+  border-radius: 10px;
+  background: #fff;
+  color: #1a1d1b;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(16, 24, 20, 0.04);
+}
+
+.entrepreneur-select__button:hover {
+  border-color: #cfd6d2;
+}
+
+.entrepreneur-select__button:focus-visible,
+.entrepreneur-select.is-open .entrepreneur-select__button {
+  outline: none;
+  border-color: #00926e;
+  box-shadow: 0 0 0 3px rgba(0, 146, 110, 0.16);
+}
+
+.entrepreneur-select__button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.entrepreneur-select.is-invalid .entrepreneur-select__button {
+  border-color: #dc2626;
+}
+
+.entrepreneur-select__value.is-placeholder {
+  color: #9ca3af;
+  font-weight: 500;
+}
+
+.entrepreneur-select__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entrepreneur-select__chevron {
+  flex-shrink: 0;
+  color: #6b746f;
+  transition: transform 0.15s ease;
+}
+
+.entrepreneur-select.is-open .entrepreneur-select__chevron {
+  transform: rotate(180deg);
+}
+
+.entrepreneur-select__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  min-width: 100%;
+  max-height: 260px;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid #e4e7e5;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(16, 24, 20, 0.12);
+}
+
+.entrepreneur-select--top .entrepreneur-select__menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.entrepreneur-select__option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #1a1d1b;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.entrepreneur-select__option:hover,
+.entrepreneur-select__option:focus-visible {
+  outline: none;
+  background: #f3f6f4;
+}
+
+.entrepreneur-select__option.is-selected {
+  background: #eef8f4;
+  color: #0b6b52;
+  font-weight: 600;
+}

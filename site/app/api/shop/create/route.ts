@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import { getJwtSecret } from "../../lib/jwt";
+import { readEntrepreneurToken } from "../../lib/entrepreneurToken";
 import {
   readUpstreamJson,
   upstreamData,
@@ -18,7 +19,7 @@ const BACKEND_URL = (process.env.NEXT_PUBLIC_BACKEND_URL || "").replace(
  */
 export async function POST(request: NextRequest) {
   try {
-    const token = request.cookies.get("entrepreneur_secret")?.value;
+    const token = readEntrepreneurToken(request);
     if (!token) {
       return NextResponse.json(
         { error: "You must be signed in to create a shop." },

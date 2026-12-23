@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { getShopsByOwner } from "../../../lib/productApi";
 import { set_entrepreneur_shop_details } from "../../../redux/entrepreneur/entrepreneur_shop";
+import EntrepreneurLoadingBackdrop from "../../../components/entrepreneur/EntrepreneurLoadingBackdrop";
+import EntrepreneurSelect, { shopsToSelectOptions } from "../../../components/entrepreneur/EntrepreneurSelect";
 import "./styles/xxl.css";
 import "./styles/s.css";
 
@@ -46,9 +48,16 @@ export default function TransactionsPage() {
       setLoading(true);
       setError("");
       try {
-        const shopsRes = await getShopsByOwner(entrepreneurId);
+        let shopList = [];
+        try {
+          const shopsRes = await getShopsByOwner(entrepreneurId);
+          shopList = Array.isArray(shopsRes?.shops) ? shopsRes.shops : [];
+        } catch (shopErr) {
+          const fallbackId = shopRowId(shopFromStore);
+          if (fallbackId == null) throw shopErr;
+          shopList = [shopFromStore];
+        }
         if (cancelled) return;
-        const shopList = Array.isArray(shopsRes?.shops) ? shopsRes.shops : [];
         setShops(shopList);
         if (!shopList.length) {
           setRows([]);
@@ -116,16 +125,12 @@ export default function TransactionsPage() {
       </div>
       {shops.length > 0 ? (
         <div className="transactions-shop-select">
-          <select aria-label="Shop" value={selectedShopId} onChange={onShopSelect}>
-            {shops.map((shop, index) => {
-              const id = shopRowId(shop);
-              return (
-                <option value={String(id ?? "")} key={id != null ? String(id) : `shop-opt-${index}`}>
-                  {shop?.name ?? shop?.Name ?? "—"}
-                </option>
-              );
-            })}
-          </select>
+          <EntrepreneurSelect
+            ariaLabel="Shop"
+            value={selectedShopId}
+            onChange={onShopSelect}
+            options={shopsToSelectOptions(shops, shopRowId)}
+          />
         </div>
       ) : null}
 
@@ -147,7 +152,7 @@ export default function TransactionsPage() {
           <h4>{formatCurrency(overview.total_withdrawal)}</h4>
         </article>
       </section>
-      {loading ? <p>Loading transactions...</p> : null}
+      {loading ? <EntrepreneurLoadingBackdrop text="Loading transactions..." /> : null}
       {!loading && error ? <p className="transactions-error">{error}</p> : null}
 
       <section className="transactions-table-wrap">

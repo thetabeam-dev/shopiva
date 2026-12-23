@@ -29,6 +29,7 @@ import {
 import { getCookie } from "../../../../reusables/shopBackendAuth"
 import { set_entrepreneur_shop_details } from "../../../../redux/entrepreneur/entrepreneur_shop"
 import OrderProgress from "../../../../components/activities/OrderProgress"
+import EntrepreneurLoadingBackdrop from "../../../../components/entrepreneur/EntrepreneurLoadingBackdrop"
 import "./styles/s.css"
 import "./styles/xxl.css"
 
@@ -819,7 +820,7 @@ export default function VendorOrderDetailPage() {
       <div
         className={`vendor-order-page${!loading && order && isCancelled ? " vendor-order-page--declined" : ""}`}
       >
-        {loading ? <p className="vendor-order-loading">Loading order…</p> : null}
+        {loading ? <EntrepreneurLoadingBackdrop text="Loading order..." /> : null}
         {!loading && error ? <p className="vendor-order-status-err">{error}</p> : null}
 
         {!loading && order ? (

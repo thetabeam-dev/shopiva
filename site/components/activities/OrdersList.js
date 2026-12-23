@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState } from "react";
 import { API_BACKEND } from "../../reusables/shopBackendAuth";
 import { useBuyerOrders } from "../../lib/buyerActivities";
 import { STATUS_THEME } from "../../lib/orderDetailUi";
+import SiteLoadingBackdrop from "../SiteLoadingBackdrop";
 import { DETAIL_KINDS, useActivityDetail } from "./ActivityDetailContext";
 import ActivityStats from "./ActivityStats";
 import ActivityToolbar from "./ActivityToolbar";
@@ -116,7 +117,7 @@ export default function OrdersList() {
       />
 
       {loading ? (
-        <ActivityEmpty message="Loading…" />
+        <SiteLoadingBackdrop text="Loading orders..." />
       ) : visible.length === 0 ? (
         <ActivityEmpty message={section.empty} />
       ) : (

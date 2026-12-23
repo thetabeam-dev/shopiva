@@ -148,6 +148,7 @@ export default function AuthLoginPage() {
           if (response.bool) {
             await setNewCookie(response.cookie);
             saveCustomerAccountHint({ email, name: "" });
+            entrepreneur_overlay_setup(false, "One Moment Please...");
             await applyPostLoginNavigation();
           } else {
             handleLoginError(response.data);

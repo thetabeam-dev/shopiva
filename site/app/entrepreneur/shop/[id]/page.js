@@ -1,23 +1,52 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   deviceLocationErrorMessage,
   requestDeviceGeolocationCoordinates,
   resolveVendorLocationFromCoords,
 } from "../../../../reusables/vendorDeviceLocation";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import "./styles/global.css";
 import "./styles/s.css";
 import "./styles/xxl.css";
 import axios from "axios";
 import AddBtn from "../../../../reusables/AddBtn"
 import EditBtn from "../../../../reusables/EditBtn"
-import { humanizeCategoryKey } from "../../../../reusables/getCategoryOptions";
 import { useSelector } from "react-redux";
 import { getOrdersByShop, getProducts } from "../../../../lib/productApi";
+import { parseShopCategories } from "../../../../lib/shopCategories";
+import { fetchVendorCategories } from "../../../../lib/vendorCategories";
+import { formatMvpCategoryLabel } from "../../../../lib/mvpCategory";
+import { getCookie } from "../../../../reusables/verifyAuth";
+import EntrepreneurLoadingBackdrop from "../../../../components/entrepreneur/EntrepreneurLoadingBackdrop";
 import Image from "next/image";
+
+async function uploadShopMediaFile(shopId, kind, file, previousUrl) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("kind", kind);
+  if (previousUrl) form.append("previousUrl", previousUrl);
+  const token = getCookie("entrepreneur_secret");
+  const res = await fetch(`/api/backend/shop/${shopId}/media/upload`, {
+    method: "POST",
+    credentials: "include",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: form,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error || "Could not upload shop image.");
+  return data;
+}
+
+function shopAuthConfig() {
+  const token = getCookie("entrepreneur_secret");
+  return {
+    withCredentials: true,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  };
+}
 
 function shopProp(obj, ...keys) {
   if (!obj) return null;
@@ -330,20 +359,34 @@ function locationLines(loc) {
   return lines;
 }
 
-function walletTotals(account) {
-  if (!account) {
-    return { available: 0, pending: 0, currency: "NGN", total: 0 };
-  }
-  const available = Number(
-    account.available_balance ?? account.availablebalance ?? 0
+function shopOrdersRevenue(orders) {
+  if (!Array.isArray(orders)) return 0;
+  return orders.reduce((sum, row) => sum + (Number(row?.amount) || 0), 0);
+}
+
+function shopMediaUrl(dShop, selectedShop, key, altKey) {
+  return shopProp(dShop, key, altKey) ?? shopProp(selectedShop, key, altKey);
+}
+
+function ShopStorefrontIcon() {
+  return (
+    <svg
+      width="36"
+      height="36"
+      viewBox="0 0 512 512"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M448 448V240M64 240v208M256 448V320M80 272h352M48 176l32-80h352l32 80M48 176c0 26.5 21.5 48 48 48s48-21.5 48-48c0 26.5 21.5 48 48 48s48-21.5 48-48c0 26.5 21.5 48 48 48s48-21.5 48-48c0 26.5 21.5 48 48 48s48-21.5 48-48"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="32"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
-  const pending = Number(
-    account.pending_balance ?? account.pendingbalance ?? 0
-  );
-  const currency = String(account.currency ?? "NGN");
-  const a = Number.isFinite(available) ? available : 0;
-  const p = Number.isFinite(pending) ? pending : 0;
-  return { available: a, pending: p, currency, total: a + p };
 }
 
 function policyClausesFromParsed(policyObj) {
@@ -518,6 +561,7 @@ export default function ShopByIdPage() {
     entrepreneur_id
   } = useSelector(s => s.entrepreneur_id)
   const params = useParams();
+  const router = useRouter();
   const shopId = params?.id;
 
   const [screenWidth, setscreenWidth] = useState(0);
@@ -531,13 +575,18 @@ export default function ShopByIdPage() {
   const [shopOrders, setShopOrders] = useState([]);
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState("");
+  const [categoryOptions, setCategoryOptions] = useState([]);
+  const [categoryOptionsError, setCategoryOptionsError] = useState("");
+  const [mediaBusy, setMediaBusy] = useState("");
+  const logoInputRef = useRef(null);
+  const bannerInputRef = useRef(null);
 
   const refreshDashboard = useCallback(async () => {
     if (!selectedShopId) return;
     try {
       const { data } = await axios.get(
         `/api/shop/dashboard/${selectedShopId}`,
-        { withCredentials: true }
+        shopAuthConfig()
       );
       setDashboard(data);
     } catch {
@@ -548,9 +597,7 @@ export default function ShopByIdPage() {
   const persistPatch = useCallback(
     async (patchBody) => {
       if (!selectedShopId) return;
-      await axios.patch(`/api/shop/patch/${selectedShopId}`, patchBody, {
-        withCredentials: true,
-      });
+      await axios.patch(`/api/shop/patch/${selectedShopId}`, patchBody, shopAuthConfig());
       await refreshDashboard();
     },
     [selectedShopId, refreshDashboard]
@@ -561,6 +608,32 @@ export default function ShopByIdPage() {
     read();
     window.addEventListener("resize", read);
     return () => window.removeEventListener("resize", read);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let lastError = "Could not load categories.";
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const data = await fetchVendorCategories();
+          if (cancelled) return;
+          setCategoryOptions(Array.isArray(data.options) ? data.options : []);
+          setCategoryOptionsError("");
+          return;
+        } catch (err) {
+          lastError = err instanceof Error ? err.message : lastError;
+          await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
+        }
+      }
+      if (!cancelled) {
+        setCategoryOptions([]);
+        setCategoryOptionsError(lastError);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -579,7 +652,7 @@ export default function ShopByIdPage() {
     let cancelled = false;
     setLoading(true);
     axios
-      .get("/api/shop/my-shops", { withCredentials: true })
+      .get("/api/shop/my-shops", shopAuthConfig())
       .then(({ data }) => {
         if (!cancelled) {
           setShops(Array.isArray(data?.shops) ? data.shops : []);
@@ -587,6 +660,11 @@ export default function ShopByIdPage() {
       })
       .catch((err) => {
         if (!cancelled) {
+          const status = err.response?.status;
+          if (status === 401) {
+            router.replace(`/auth/login?next=${encodeURIComponent(`/entrepreneur/shop/${shopId}`)}`);
+            return;
+          }
           const msg =
             err.response?.data?.error ||
             err.message ||
@@ -601,13 +679,24 @@ export default function ShopByIdPage() {
     return () => {
       cancelled = true;
     };
-  }, [entrepreneur_id, shopId]);
+  }, [entrepreneur_id, shopId, router]);
 
   useEffect(() => {
-    if (shops.length === 0) return;
+    if (loading) return;
+    if (shops.length === 0) {
+      setSelectedShopId("");
+      if (!error) setError("No shops found for this account.");
+      return;
+    }
     const match = shops.find((s) => String(s.id) === String(shopId));
-    setSelectedShopId(String((match ?? shops[0]).id));
-  }, [shops, shopId]);
+    if (!match) {
+      setSelectedShopId("");
+      setError("This shop is not available on your account.");
+      return;
+    }
+    setError(null);
+    setSelectedShopId(String(match.id));
+  }, [shops, shopId, loading, error]);
 
   useEffect(() => {
     if (!selectedShopId) return;
@@ -615,12 +704,17 @@ export default function ShopByIdPage() {
     setDashboard(null);
     setDetailLoading(true);
     axios
-      .get(`/api/shop/dashboard/${selectedShopId}`, { withCredentials: true })
+      .get(`/api/shop/dashboard/${selectedShopId}`, shopAuthConfig())
       .then(({ data }) => {
         if (!cancelled) setDashboard(data);
       })
-      .catch(() => {
-        if (!cancelled) setDashboard(null);
+      .catch((err) => {
+        if (!cancelled) {
+          setDashboard(null);
+          if (err.response?.status === 401) {
+            router.replace(`/auth/login?next=${encodeURIComponent(`/entrepreneur/shop/${shopId}`)}`);
+          }
+        }
       })
       .finally(() => {
         if (!cancelled) setDetailLoading(false);
@@ -628,7 +722,7 @@ export default function ShopByIdPage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedShopId]);
+  }, [selectedShopId, router, shopId]);
 
   useEffect(() => {
     if (!selectedShopId || entrepreneur_id == null) return;
@@ -672,17 +766,28 @@ export default function ShopByIdPage() {
 
   const dShop = dashboard?.shop ?? null;
   const verDocs = parseVerificationDocs(dShop);
-  const wallet = walletTotals(dashboard?.account);
+  const shopLogo = shopMediaUrl(dShop, selectedShop, "logo", "Logo");
+  const shopBanner = shopMediaUrl(dShop, selectedShop, "banner", "Banner");
+  const shopRevenue = !listLoading
+    ? shopOrdersRevenue(shopOrders)
+    : Number.isFinite(Number(dashboard?.ordersRevenue))
+      ? Number(dashboard.ordersRevenue)
+      : shopOrdersRevenue(shopOrders);
   const productCount = dashboard?.productCount ?? shopProducts.length;
   const ordersCount = dashboard?.ordersCount ?? shopOrders.length;
   const reviewMetrics = dashboard?.reviewMetrics ?? null;
   const policies = dashboard?.policies ?? null;
   const locLines = locationLines(shopProp(dShop, "location", "Location"));
 
-  const categorySlug = shopProp(dShop, "category", "Category");
+  const categorySlug =
+    shopProp(dShop, "category", "Category") ??
+    shopProp(selectedShop, "category", "Category");
+  const categoryList = parseShopCategories(categorySlug);
   const categoryDisplay =
-    categorySlug != null && categorySlug !== ""
-      ? humanizeCategoryKey(String(categorySlug))
+    categoryList.length > 0
+      ? categoryList
+          .map((key) => formatMvpCategoryLabel(String(key).replace(/_/g, " ")) || key)
+          .join(", ")
       : "—";
 
   const locationObj =
@@ -691,14 +796,32 @@ export default function ShopByIdPage() {
   const businessAvail = parseBusinessAvailability(locationObj);
   const hasBusinessAvailability = businessAvail != null;
 
+  const onShopMediaSelected = useCallback(
+    async (kind, file) => {
+      if (!selectedShopId || !file) return;
+      setMediaBusy(kind);
+      try {
+        const previousUrl = kind === "logo" ? shopLogo : shopBanner;
+        const uploaded = await uploadShopMediaFile(
+          selectedShopId,
+          kind,
+          file,
+          previousUrl || "",
+        );
+        const url = uploaded?.url || uploaded?.image?.url;
+        if (!url) throw new Error("Upload did not return an image URL.");
+        await persistPatch({ [kind]: url });
+      } catch (err) {
+        window.alert(err instanceof Error ? err.message : "Could not update this image.");
+      } finally {
+        setMediaBusy("");
+      }
+    },
+    [persistPatch, selectedShopId, shopBanner, shopLogo],
+  );
+
   if (loading) {
-    return (
-      <div className="shop-cnt">
-        <div className="right" style={{ width: "100%" }}>
-          <p>Loading shop…</p>
-        </div>
-      </div>
-    );
+    return <EntrepreneurLoadingBackdrop text="Loading shop..." />;
   }
 
   if (error) {
@@ -716,6 +839,39 @@ export default function ShopByIdPage() {
 
   return (
     <>
+      {mediaBusy || detailLoading || listLoading ? (
+        <EntrepreneurLoadingBackdrop
+          text={
+            mediaBusy === "logo"
+              ? "Uploading logo..."
+              : mediaBusy === "banner"
+                ? "Uploading banner..."
+                : "Loading shop..."
+          }
+        />
+      ) : null}
+      <input
+        ref={bannerInputRef}
+        type="file"
+        accept="image/*"
+        style={{ display: "none" }}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) onShopMediaSelected("banner", file);
+        }}
+      />
+      <input
+        ref={logoInputRef}
+        type="file"
+        accept="image/*"
+        style={{ display: "none" }}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) onShopMediaSelected("logo", file);
+        }}
+      />
       {
         screenWidth > 480 && screenWidth < 1200
         ?
@@ -789,7 +945,7 @@ export default function ShopByIdPage() {
                       value={selectedShopId}
                       onChange={(e) => {
                         const id = e.target.value;
-                        setSelectedShopId(id);
+                        if (id) router.push(`/entrepreneur/shop/${id}`);
                       }}
                     >
                       {
@@ -804,16 +960,11 @@ export default function ShopByIdPage() {
                 <div className="shop-cnt-body-left-shop-summary">
                   <div className="shop-summary">
                     <span>
-                      {detailLoading
+                      {listLoading && dashboard?.ordersRevenue == null
                         ? "…"
-                        : formatMoney(wallet.total, wallet.currency)}
+                        : formatMoney(shopRevenue, "NGN")}
                     </span>
                     <span>Revenue</span>
-                    {!detailLoading && wallet.pending > 0 ? (
-                      <small style={{ display: "block", color: "#666" }}>
-                        Pending {formatMoney(wallet.pending, wallet.currency)}
-                      </small>
-                    ) : null}
                   </div>
 
                   <div className="shop-summary">
@@ -831,11 +982,14 @@ export default function ShopByIdPage() {
                     <span><h5>Category</h5></span>
                     <span>
                       <EditBtn
-                        mode="category"
-                        title="Shop category"
-                        initialValue={categorySlug ?? ""}
+                        mode="categories"
+                        title="Shop categories"
+                        initialValue={categoryList}
+                        options={categoryOptions}
+                        optionsError={categoryOptionsError}
+                        shopProducts={shopProducts}
                         selectPlaceholder="Pick a category"
-                        onSave={(slug) => persistPatch({ category: slug })}
+                        onSave={(next) => persistPatch({ category: next })}
                       />
                     </span>
                   </div>
@@ -998,21 +1152,38 @@ export default function ShopByIdPage() {
                 <div className="shop-cnt-body-right-shop-meta">
                   <div
                     className="banner-cnt"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => bannerInputRef.current?.click()}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") bannerInputRef.current?.click();
+                    }}
                     style={
-                      shopProp(dShop, "banner", "Banner")
+                      shopBanner
                         ? {
-                            backgroundImage: `url(${shopProp(dShop, "banner", "Banner")})`,
+                            backgroundImage: `url(${shopBanner})`,
                             backgroundSize: "cover",
                             backgroundPosition: "center",
-                            minHeight: "120px",
+                            cursor: "pointer",
                           }
-                        : undefined
+                        : { cursor: "pointer" }
                     }
                   />
-                  <div className="logo-cnt">
-                    {shopProp(dShop, "logo", "Logo") ? (
-                      <Image src={shopProp(dShop, "logo", "Logo")} alt="" unoptimized width={400} height={400} />
-                    ) : null}
+                  <div
+                    className="logo-cnt"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => logoInputRef.current?.click()}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") logoInputRef.current?.click();
+                    }}
+                    style={{ cursor: "pointer" }}
+                  >
+                    {shopLogo ? (
+                      <Image src={shopLogo} alt="" unoptimized width={400} height={400} />
+                    ) : (
+                      <ShopStorefrontIcon />
+                    )}
                   </div>
                 </div>
                 <div className="shop-cnt-body-right-shop-title">
@@ -1026,7 +1197,17 @@ export default function ShopByIdPage() {
                     <h3>{selectedShop?.name ?? "—"}</h3>
                     &nbsp;
                     &nbsp;
-                      <EditBtn />
+                      <EditBtn
+                        mode="text"
+                        title="Shop name"
+                        placeholder="Shop name"
+                        initialValue={selectedShop?.name ?? shopProp(dShop, "name", "Name") ?? ""}
+                        onSave={(val) => {
+                          const next = String(val ?? "").trim();
+                          if (!next) throw new Error("Enter a shop name.");
+                          return persistPatch({ name: next });
+                        }}
+                      />
                   </span>
                   <span>
                     <div className="shop-status-cnt">
@@ -1063,6 +1244,7 @@ export default function ShopByIdPage() {
                         initialValue={
                           shopProp(dShop, "description", "Description") ?? ""
                         }
+                        maxLength={300}
                         onSave={(val) => persistPatch({ description: val })}
                       />
                     </div>
@@ -1194,21 +1376,38 @@ export default function ShopByIdPage() {
                 <div className="shop-cnt-body-right-shop-meta">
                   <div
                     className="banner-cnt"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => bannerInputRef.current?.click()}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") bannerInputRef.current?.click();
+                    }}
                     style={
-                      shopProp(dShop, "banner", "Banner")
+                      shopBanner
                         ? {
-                            backgroundImage: `url(${shopProp(dShop, "banner", "Banner")})`,
+                            backgroundImage: `url(${shopBanner})`,
                             backgroundSize: "cover",
                             backgroundPosition: "center",
-                            minHeight: "100px",
+                            cursor: "pointer",
                           }
-                        : undefined
+                        : { cursor: "pointer" }
                     }
                   />
-                  <div className="logo-cnt">
-                    {shopProp(dShop, "logo", "Logo") ? (
-                      <Image src={shopProp(dShop, "logo", "Logo")} alt="" unoptimized width={400} height={400} />
-                    ) : null}
+                  <div
+                    className="logo-cnt"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => logoInputRef.current?.click()}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") logoInputRef.current?.click();
+                    }}
+                    style={{ cursor: "pointer" }}
+                  >
+                    {shopLogo ? (
+                      <Image src={shopLogo} alt="" unoptimized width={400} height={400} />
+                    ) : (
+                      <ShopStorefrontIcon />
+                    )}
                   </div>
 
                   <div className="shop-status-cnt">
@@ -1250,7 +1449,10 @@ export default function ShopByIdPage() {
                         id=""
                         className=""
                         value={selectedShopId}
-                        onChange={(e) => setSelectedShopId(e.target.value)}
+                        onChange={(e) => {
+                          const id = e.target.value;
+                          if (id) router.push(`/entrepreneur/shop/${id}`);
+                        }}
                       >
                         {
                           shops.map((s) => (
@@ -1272,7 +1474,17 @@ export default function ShopByIdPage() {
                       <h3>{selectedShop?.name ?? "—"}</h3>
                     </span>
                     <span>
-                      <EditBtn />
+                      <EditBtn
+                        mode="text"
+                        title="Shop name"
+                        placeholder="Shop name"
+                        initialValue={selectedShop?.name ?? shopProp(dShop, "name", "Name") ?? ""}
+                        onSave={(val) => {
+                          const next = String(val ?? "").trim();
+                          if (!next) throw new Error("Enter a shop name.");
+                          return persistPatch({ name: next });
+                        }}
+                      />
                     </span>
                   
                   </div>
@@ -1280,9 +1492,9 @@ export default function ShopByIdPage() {
                   <div className="shop-cnt-body-left-shop-summary">
                     <div className="shop-summary">
                       <span>
-                        {detailLoading
+                        {listLoading && dashboard?.ordersRevenue == null
                           ? "…"
-                          : formatMoney(wallet.total, wallet.currency)}
+                          : formatMoney(shopRevenue, "NGN")}
                       </span>
                       <span>Revenue</span>
                     </div>
@@ -1300,11 +1512,14 @@ export default function ShopByIdPage() {
                       <span><h5>Category</h5></span>
                       <span>
                         <EditBtn
-                          mode="category"
-                          title="Shop category"
-                          initialValue={categorySlug ?? ""}
+                          mode="categories"
+                          title="Shop categories"
+                          initialValue={categoryList}
+                          options={categoryOptions}
+                          optionsError={categoryOptionsError}
+                          shopProducts={shopProducts}
                           selectPlaceholder="Pick a category"
-                          onSave={(slug) => persistPatch({ category: slug })}
+                          onSave={(next) => persistPatch({ category: next })}
                         />
                       </span>
                     </div>
@@ -1367,6 +1582,7 @@ export default function ShopByIdPage() {
                         initialValue={
                           shopProp(dShop, "description", "Description") ?? ""
                         }
+                        maxLength={300}
                         onSave={(val) => persistPatch({ description: val })}
                       />
                     </div>

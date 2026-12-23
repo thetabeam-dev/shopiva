@@ -8,6 +8,7 @@ import "./styles/xxl.css";
 import "./styles/s.css";
 import "../styles/xxl.css";
 import CustomerHeader from "@/components/customers/Header";
+import SiteLoadingBackdrop from "@/components/SiteLoadingBackdrop";
 import PageH1 from "@/components/PageH1";
 import { API_BACKEND, buyerAuthHeaders } from "@/reusables/shopBackendAuth";
 import { subscribeWalletCredited } from "@/lib/wallet";
@@ -785,23 +786,13 @@ export default function CheckoutPage() {
         </PageH1> */}
 
         {linkChecking ? (
-          <div className="co-status co-status--loader" role="status" aria-label="Loading">
-            <span
-              className="site-process-loader__spinner"
-              style={{ borderColor: "#ededed", borderTopColor: "#00926e" }}
-            />
-          </div>
+          <SiteLoadingBackdrop text="Loading checkout..." />
         ) : linkExpired ? (
           <p className="co-status" role="status">
             This link is expired.
           </p>
         ) : cartLoading || profileLoading ? (
-          <div className="co-status co-status--loader" role="status" aria-label="Loading">
-            <span
-              className="site-process-loader__spinner"
-              style={{ borderColor: "#ededed", borderTopColor: "#00926e" }}
-            />
-          </div>
+          <SiteLoadingBackdrop text="Loading checkout..." />
         ) : authRequired && !guestFromWhatsApp ? (
           <p className="co-status" role="status">
             Sign in to continue checkout.

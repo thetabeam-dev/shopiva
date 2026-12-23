@@ -7,6 +7,7 @@
  */
 
 import { parseShopsList } from "./entrepreneurDefaultShop";
+import { redirectIfUnauthorized } from "../reusables/verifyAuth";
 
 const API_PROXY_BASE = "/api/backend";
 
@@ -53,14 +54,26 @@ async function backendFetch(path, options = {}) {
   const baseHeaders = { "Content-Type": "application/json" };
   const token = readAuthCookie();
   if (token) baseHeaders.Authorization = `Bearer ${token}`;
+  const isFormData = typeof FormData !== "undefined" && rest.body instanceof FormData;
+  const headers =
+    optionHeaders && typeof optionHeaders === "object" && !(optionHeaders instanceof Headers)
+      ? { ...(isFormData ? {} : baseHeaders), ...optionHeaders }
+      : isFormData
+        ? token
+          ? { Authorization: `Bearer ${token}` }
+          : {}
+        : baseHeaders;
+  if (isFormData && token && !headers.Authorization) {
+    headers.Authorization = `Bearer ${token}`;
+  }
   const res = await fetch(url, {
     credentials: "include",
     ...rest,
-    headers:
-      optionHeaders && typeof optionHeaders === "object" && !(optionHeaders instanceof Headers)
-        ? { ...baseHeaders, ...optionHeaders }
-        : baseHeaders,
+    headers,
   });
+  if (res.status === 401) {
+    redirectIfUnauthorized(401);
+  }
   return res;
 }
 
@@ -71,12 +84,25 @@ async function backendFetch(path, options = {}) {
  * @returns {{ shops: Array }}
  */
 export async function getShopsByOwner(id) {
-  const res = await backendFetch(`shop/owner/${id}`);
-  const data = await readJsonSafe(res);
-  if (!res.ok) {
-    throw new Error(data?.error || data?.message || "Failed to fetch shops");
+  let lastError = "Failed to fetch shops";
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const res = await backendFetch(`shop/owner/${id}`);
+      const data = await readJsonSafe(res);
+      if (res.ok) return { shops: parseShopsList(data) };
+      lastError = data?.error || data?.message || lastError;
+      if (redirectIfUnauthorized(res.status, lastError)) {
+        throw new Error(lastError);
+      }
+      if (res.status < 500) break;
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : lastError;
+    }
+    if (attempt < 2) {
+      await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
+    }
   }
-  return { shops: parseShopsList(data) };
+  throw new Error(lastError);
 }
 
 /**
@@ -89,7 +115,11 @@ export async function getShopsByOwner(id) {
 export async function getShop(shopId, id) {
   const res = await backendFetch(`shop/${shopId}/${id}`);
   const data = await res.json();
-  if (!res.ok) throw new Error(data?.error || "Failed to fetch shop");
+  if (!res.ok) {
+    const message = data?.error || data?.message || "Failed to fetch shop";
+    redirectIfUnauthorized(res.status, message);
+    throw new Error(message);
+  }
   return data;
 }
 
@@ -289,5 +319,42 @@ export async function deleteInventory(shopId, productId, inventoryId, id) {
   );
   const data = await res.json();
   if (!res.ok) throw new Error(data?.error || "Failed to delete inventory");
+  return data;
+}
+
+/**
+ * Upload a product image or video.
+ * POST /shop/:shopId/product/upload  multipart file + productId
+ * @param {number|string} shopId
+ * @param {File} file
+ * @param {string} productId - generated folder id used before the product row exists
+ */
+export async function uploadProductImage(shopId, file, productId) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("productId", String(productId ?? "").trim());
+  const res = await backendFetch(`shop/${shopId}/product/upload`, {
+    method: "POST",
+    body: form,
+  });
+  const data = await readJsonSafe(res);
+  if (!res.ok) throw new Error(data?.error || "Failed to upload product media");
+  return data;
+}
+
+/**
+ * Delete a previously uploaded product image or video.
+ * POST /shop/:shopId/product/media/delete
+ * @param {number|string} shopId
+ * @param {string} url
+ * @param {string} [type]
+ */
+export async function deleteProductImage(shopId, url, type) {
+  const res = await backendFetch(`shop/${shopId}/product/media/delete`, {
+    method: "POST",
+    body: JSON.stringify({ url, type }),
+  });
+  const data = await readJsonSafe(res);
+  if (!res.ok) throw new Error(data?.error || "Failed to delete product media");
   return data;
 }

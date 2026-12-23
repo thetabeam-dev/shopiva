@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import { API_BACKEND } from "@/reusables/shopBackendAuth";
+import SiteLoadingBackdrop from "@/components/SiteLoadingBackdrop";
 
 const COOKIE_NAMES = { entrepreneur: "entrepreneur_secret", customer: "customer_secret" };
 const EXPIRED_DATE = "Thu, 01 Jan 1970 00:00:00 GMT";
@@ -117,12 +118,7 @@ export default function AccountDeletePage() {
     };
 
     if (loading) {
-        return (
-            <div style={{ padding: 32 }}>
-                <h2>Delete account</h2>
-                <p>Loading…</p>
-            </div>
-        );
+        return <SiteLoadingBackdrop text="Loading..." />;
     }
 
     return (

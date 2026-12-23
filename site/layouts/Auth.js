@@ -17,6 +17,7 @@ import { usePathname } from "next/navigation";
 import React from "react";
 import { useVerifyAuth } from "../reusables/verifyAuth";
 import SiteFooter from "../components/SiteFooter";
+import SiteLoadingBackdrop from "../components/SiteLoadingBackdrop";
 
 // ============================================================================
 // AUTH LAYOUT COMPONENT
@@ -29,24 +30,7 @@ function EntrepreneurShopVerify({ children }) {
   const { isLoading, isAuthenticated } = useVerifyAuth("entrepreneur");
 
   if (isLoading) {
-    return (
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          minHeight: "100vh",
-          backgroundColor: "#f7f7f7",
-        }}
-      >
-        <div className="site-process-loader" role="status" aria-label="Loading">
-          <span
-            className="site-process-loader__spinner"
-            style={{ borderColor: "#ededed", borderTopColor: "#00926e" }}
-          />
-        </div>
-      </div>
-    );
+    return <SiteLoadingBackdrop text="Loading..." />;
   }
 
   if (!isAuthenticated) return null;

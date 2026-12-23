@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import { getJwtSecret } from "../../../lib/jwt";
+import { readEntrepreneurToken } from "../../../lib/entrepreneurToken";
 import {
   readUpstreamJson,
   upstreamData,
@@ -36,7 +37,7 @@ export async function GET(
   { params }: { params: { shopId: string } }
 ) {
   try {
-    const token = request.cookies.get("entrepreneur_secret")?.value;
+    const token = readEntrepreneurToken(request);
     if (!token) {
       return NextResponse.json(
         { error: "You must be signed in." },

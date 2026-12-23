@@ -1,7 +1,13 @@
 "use client"
 
-import React, { useMemo, useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { useDispatch, useSelector } from "react-redux"
+import { getShopsByOwner } from "../../../lib/productApi"
+import { set_entrepreneur_shop_details } from "../../../redux/entrepreneur/entrepreneur_shop"
+import { useActivityLiveTick } from "../../../lib/useActivityLiveTick"
+import EntrepreneurLoadingBackdrop from "../../../components/entrepreneur/EntrepreneurLoadingBackdrop"
+import EntrepreneurSelect from "../../../components/entrepreneur/EntrepreneurSelect"
 import "./styles/s.css"
 import "./styles/xxl.css"
 
@@ -12,69 +18,9 @@ const TABS = [
   { id: "done", label: "Done" },
 ]
 
-/** Placeholder rows — replace with API data when available */
-const MOCK_ROWS = [
-  {
-    id: "d1",
-    tab: "my-tasks",
-    disputeId: "DSP-1042",
-    customer: "Ada Okafor",
-    order: "#88291",
-    reason: "Office supplies order error",
-    amount: 6200,
-    status: "Open",
-    actionRequired: "Respond within 48h",
-    created: "2024-03-12T14:30:00.000Z",
-  },
-  {
-    id: "d2",
-    tab: "my-tasks",
-    disputeId: "DSP-1043",
-    customer: "Chidi Nwosu",
-    order: "#88102",
-    reason: "Late delivery — customs hold",
-    amount: 12400,
-    status: "Awaiting seller",
-    actionRequired: "Provide tracking proof",
-    created: "2024-03-10T09:15:00.000Z",
-  },
-  {
-    id: "d3",
-    tab: "in-review",
-    disputeId: "DSP-1038",
-    customer: "Fatima Bello",
-    order: "#87944",
-    reason: "Invoice mismatch",
-    amount: 890,
-    status: "In review",
-    actionRequired: "—",
-    created: "2024-03-08T16:00:00.000Z",
-  },
-  {
-    id: "d4",
-    tab: "in-progress",
-    disputeId: "DSP-1031",
-    customer: "Emeka Obi",
-    order: "#87720",
-    reason: "Damaged packaging",
-    amount: 450,
-    status: "Mediation",
-    actionRequired: "Upload photos",
-    created: "2024-03-05T11:45:00.000Z",
-  },
-  {
-    id: "d5",
-    tab: "done",
-    disputeId: "DSP-1015",
-    customer: "Yewande Ade",
-    order: "#87101",
-    reason: "Refund requested",
-    amount: 2100,
-    status: "Resolved",
-    actionRequired: "None",
-    created: "2024-02-28T08:00:00.000Z",
-  },
-]
+function shopRowId(s) {
+  return s?.id ?? s?.shop_id ?? s?.shopId
+}
 
 function formatMoney(n) {
   const num = Number(n)
@@ -99,6 +45,74 @@ function formatCreated(iso) {
   }).format(d)
 }
 
+function statusKey(status) {
+  return String(status ?? "").trim().toLowerCase()
+}
+
+function isClosedStatus(status) {
+  const v = statusKey(status)
+  return (
+    v.includes("resolved") ||
+    v.includes("closed") ||
+    v.includes("won") ||
+    v.includes("lost") ||
+    v.includes("denied") ||
+    v.includes("dismissed") ||
+    v.includes("refunded")
+  )
+}
+
+function disputeTab(status) {
+  const v = statusKey(status)
+  if (isClosedStatus(v)) return "done"
+  if (v.includes("review")) return "in-review"
+  if (v.includes("progress") || v.includes("escalat") || v.includes("mediation")) return "in-progress"
+  return "my-tasks"
+}
+
+function statusLabel(status) {
+  const v = statusKey(status)
+  if (!v) return "Open"
+  if (v === "awaiting_merchant" || v === "awaiting_seller") return "Awaiting seller"
+  if (v === "in_review" || v === "under_review") return "In review"
+  if (v === "in_progress") return "In progress"
+  return v.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+function actionRequired(status) {
+  const v = statusKey(status)
+  if (isClosedStatus(v)) return "None"
+  if (v.includes("review")) return "—"
+  if (v === "awaiting_merchant" || v === "awaiting_seller" || v === "open" || v === "pending") {
+    return "Respond to customer"
+  }
+  return "Review dispute"
+}
+
+function customerName(row) {
+  const customer = row?.customer && typeof row.customer === "object" ? row.customer : {}
+  const name = [customer.fname, customer.lname].filter(Boolean).join(" ").trim()
+  return name || (row?.customer_name ? String(row.customer_name) : "—")
+}
+
+function mapDisputeRow(row) {
+  const id = String(row?.id ?? "").trim()
+  const status = row?.status
+  const amount = Number(row?.order?.total_paid ?? row?.order?.amount_paid ?? row?.amount ?? 0)
+  return {
+    id,
+    tab: disputeTab(status),
+    disputeId: String(row?.dispute_ref ?? (id ? `DSP-${id}` : "—")),
+    customer: customerName(row),
+    order: row?.order_id != null ? `#${row.order_id}` : "—",
+    reason: String(row?.reason ?? "").trim() || "—",
+    amount: Number.isFinite(amount) ? amount : 0,
+    status: statusLabel(status),
+    actionRequired: actionRequired(status),
+    created: row?.created_at ?? null,
+  }
+}
+
 function statusPillClass(status) {
   const v = String(status ?? "").toLowerCase()
   if (v.includes("resolved") || v.includes("closed") || v === "done") {
@@ -114,11 +128,72 @@ function statusPillClass(status) {
 }
 
 export default function DisputesPage() {
+  const dispatch = useDispatch()
+  const entrepreneurId = useSelector((s) => s.entrepreneur_id?.entrepreneur_id)
+  const shopFromStore = useSelector((s) => s.entrepreneur_shop?.shop)
+  const liveTick = useActivityLiveTick("dispute")
+
   const [tab, setTab] = useState("my-tasks")
   const [page, setPage] = useState(1)
   const [perPage, setPerPage] = useState(25)
+  const [rows, setRows] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
 
-  const filtered = useMemo(() => MOCK_ROWS.filter((r) => r.tab === tab), [tab])
+  useEffect(() => {
+    if (entrepreneurId == null) {
+      setLoading(false)
+      setRows([])
+      return
+    }
+    let cancelled = false
+    ;(async () => {
+      if (liveTick === 0) setLoading(true)
+      setError("")
+      try {
+        const shopsRes = await getShopsByOwner(entrepreneurId)
+        if (cancelled) return
+        const shopList = Array.isArray(shopsRes?.shops) ? shopsRes.shops : []
+        if (!shopList.length) {
+          setRows([])
+          setError("No shop found. Create a shop first.")
+          return
+        }
+        const preferredId = shopFromStore?.id ?? shopFromStore?.shop_id
+        const shopId =
+          preferredId != null && shopList.some((s) => String(shopRowId(s)) === String(preferredId))
+            ? preferredId
+            : shopRowId(shopList[0])
+        if (shopId == null) {
+          setRows([])
+          setError("No shop selected.")
+          return
+        }
+        const selectedShop = shopList.find((s) => String(shopRowId(s)) === String(shopId))
+        if (selectedShop) dispatch(set_entrepreneur_shop_details(selectedShop))
+        const res = await fetch(`/api/backend/shop/${shopId}/disputes/${entrepreneurId}`, {
+          credentials: "include",
+        })
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(json?.error || "Could not load disputes.")
+        if (cancelled) return
+        const list = Array.isArray(json?.disputes) ? json.disputes : []
+        setRows(list.map(mapDisputeRow).filter((row) => row.id))
+      } catch (e) {
+        if (!cancelled) {
+          setRows([])
+          setError(e?.message || "Could not load disputes.")
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [entrepreneurId, shopFromStore?.id, shopFromStore?.shop_id, dispatch, liveTick])
+
+  const filtered = useMemo(() => rows.filter((r) => r.tab === tab), [rows, tab])
 
   const total = filtered.length
   const totalPages = Math.max(1, Math.ceil(total / perPage))
@@ -140,11 +215,7 @@ export default function DisputesPage() {
 
   return (
     <>
-      {/* <div className="disputes-narrow" role="status">
-        <p className="disputes-narrow-title">Disputes</p>
-        <p className="disputes-narrow-text">Open this page on a large display (1200px or wider) for the full disputes workspace.</p>
-      </div> */}
-
+      {loading ? <EntrepreneurLoadingBackdrop text="Loading disputes..." /> : null}
       <div className="disputes-page">
         <header className="disputes-header" style={{background: "unset"}}>
           <h1 className="disputes-title">Vendor disputes</h1>
@@ -188,6 +259,8 @@ export default function DisputesPage() {
           ))}
         </nav>
 
+        {error ? <p className="disputes-error">{error}</p> : null}
+
         <div className="disputes-card">
           <div className="disputes-table-wrap">
             <table className="disputes-table">
@@ -204,7 +277,12 @@ export default function DisputesPage() {
                 </tr>
               </thead>
               <tbody>
-                {pageRows.map((row) => (
+                {!loading && pageRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={8}>No disputes in this tab.</td>
+                  </tr>
+                ) : null}
+                {!loading && pageRows.map((row) => (
                   <tr key={row.id}>
                     <td className="disputes-td-id">
                       <Link href={`/entrepreneur/disputes/${encodeURIComponent(row.id)}`}>{row.disputeId}</Link>
@@ -231,11 +309,17 @@ export default function DisputesPage() {
             <div className="disputes-footer-controls">
               <label className="disputes-per-page">
                 <span className="visually-hidden">Rows per page</span>
-                <select value={perPage} onChange={onPerPageChange} aria-label="Rows per page">
-                  <option value={10}>10 per page</option>
-                  <option value={25}>25 per page</option>
-                  <option value={50}>50 per page</option>
-                </select>
+                <EntrepreneurSelect
+                  ariaLabel="Rows per page"
+                  placement="top"
+                  value={String(perPage)}
+                  onChange={onPerPageChange}
+                  options={[
+                    { value: "10", label: "10 per page" },
+                    { value: "25", label: "25 per page" },
+                    { value: "50", label: "50 per page" },
+                  ]}
+                />
               </label>
               <div className="disputes-pager">
                 <button

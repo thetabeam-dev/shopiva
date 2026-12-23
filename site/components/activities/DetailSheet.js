@@ -14,6 +14,7 @@
 
 import { useEffect } from "react";
 import { IoClose } from "react-icons/io5";
+import SiteLoadingBackdrop from "../SiteLoadingBackdrop";
 import "./assets/status-bar.css";
 
 // ============================================================================
@@ -79,7 +80,7 @@ export default function DetailSheet({ title, pill, loading, failed, failedMessag
         </div>
 
         {loading ? (
-          <p className="act-empty">Loading…</p>
+          <SiteLoadingBackdrop text="Loading details..." />
         ) : failed ? (
           <p className="act-empty" role="alert">
             {failedMessage}

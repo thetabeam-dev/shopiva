@@ -5,6 +5,8 @@ import Link from "next/link"
 import { useDispatch, useSelector } from "react-redux"
 import { deleteProduct, getShopsByOwner, getProducts } from "../../../lib/productApi"
 import { set_entrepreneur_shop_details } from "../../../redux/entrepreneur/entrepreneur_shop"
+import EntrepreneurLoadingBackdrop from "../../../components/entrepreneur/EntrepreneurLoadingBackdrop"
+import EntrepreneurSelect, { shopsToSelectOptions } from "../../../components/entrepreneur/EntrepreneurSelect"
 import "./styles/xxl.css"
 import "./styles/s.css"
 import Image from "next/image";
@@ -289,20 +291,12 @@ export default function ProductListPage() {
           {shops.length > 0 ? (
             <small style={{ color: "#666" }}>
               <div className="input-cnt">
-                <select
-                  aria-label="Shop"
+                <EntrepreneurSelect
+                  ariaLabel="Shop"
                   value={selectedShopId}
                   onChange={onShopSelect}
-                >
-                  {shops.map((shop, index) => {
-                    const id = shopRowId(shop)
-                    return (
-                      <option value={String(id ?? "")} key={id != null ? String(id) : `shop-opt-${index}`}>
-                        {shop?.name ?? shop?.Name ?? "—"}
-                      </option>
-                    )
-                  })}
-                </select>
+                  options={shopsToSelectOptions(shops, shopRowId)}
+                />
               </div>
               {/* {shops.map((s) => s?.name ?? s?.Name ?? "—").join(" · ")} */}
             </small>
@@ -317,7 +311,7 @@ export default function ProductListPage() {
       </div>
 
 
-      {loading ? <p>Loading products…</p> : null}
+      {loading ? <EntrepreneurLoadingBackdrop text="Loading products..." /> : null}
       {!loading && listError ? <p style={{ color: "#c00" }}>{listError}</p> : null}
       {!loading && deleteError ? <p style={{ color: "#c00" }}>{deleteError}</p> : null}
 

@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { Suspense } from "react"
 import { useSearchParams } from "next/navigation"
+import EntrepreneurLoadingBackdrop from "../../../components/entrepreneur/EntrepreneurLoadingBackdrop"
 import "./inbox.css"
 
 function InboxInner() {
@@ -45,7 +46,7 @@ function InboxInner() {
 
 export default function EntrepreneurInboxPage() {
   return (
-    <Suspense fallback={<p className="entrepreneur-inbox-loading">Loading…</p>}>
+    <Suspense fallback={<EntrepreneurLoadingBackdrop text="Loading..." />}>
       <InboxInner />
     </Suspense>
   )

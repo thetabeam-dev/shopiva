@@ -24,6 +24,10 @@
     right: 25px;
     z-index: 500;
     background-color: rgb(47, 152, 183);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   .shop-cnt-body-left-shop-list{
     width: 100%;

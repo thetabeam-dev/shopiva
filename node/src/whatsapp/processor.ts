@@ -401,30 +401,30 @@ async function fulfillDelivery(
   const hasSelection = Boolean((variantId && variantId !== "none") || (attr1 && attr1 !== "none"));
   const validated = hasSelection
     ? await validateFlowProductConfiguration({
-        productId,
-        variantId,
-        quantity: flowField(values, "quantity") || "1",
-        attr1,
-        attr2: flowField(values, "attr_2"),
-        attr3: flowField(values, "attr_3"),
-        attr4: flowField(values, "attr_4"),
-        attr5: flowField(values, "attr_5"),
-        attr6: flowField(values, "attr_6"),
-      })
+      productId,
+      variantId,
+      quantity: flowField(values, "quantity") || "1",
+      attr1,
+      attr2: flowField(values, "attr_2"),
+      attr3: flowField(values, "attr_3"),
+      attr4: flowField(values, "attr_4"),
+      attr5: flowField(values, "attr_5"),
+      attr6: flowField(values, "attr_6"),
+    })
     : null;
   if (validated && !validated.ok && !validated.detailMissing) return [{ kind: "text", body: validated.message }];
   const quantity = Number(flowField(values, "quantity") || "1");
   const selection = validated?.ok
     ? validated.selection
     : {
-        quantity: Number.isInteger(quantity) && quantity > 0 ? quantity : 1,
-        variantId,
-        inventoryId: "",
-        variantLabel: "",
-        unitPrice: product.price,
-        stock: product.quantity,
-        totalPrice: product.price != null ? product.price * (Number.isInteger(quantity) && quantity > 0 ? quantity : 1) : null,
-      };
+      quantity: Number.isInteger(quantity) && quantity > 0 ? quantity : 1,
+      variantId,
+      inventoryId: "",
+      variantLabel: "",
+      unitPrice: product.price,
+      stock: product.quantity,
+      totalPrice: product.price != null ? product.price * (Number.isInteger(quantity) && quantity > 0 ? quantity : 1) : null,
+    };
   const pricedProduct = {
     ...product,
     price: selection.unitPrice ?? product.price,

@@ -12,6 +12,7 @@ import {
   readTicketFromLocation,
 } from "../../../lib/integrations/whatsapp";
 import logoImg from "../../../images/Deedyte.png";
+import SiteLoadingBackdrop from "../../../components/SiteLoadingBackdrop";
 
 export default function SuccessClient() {
   const searchParams = useSearchParams();
@@ -79,9 +80,7 @@ export default function SuccessClient() {
       </div>
       <div className="wa-connect-card">
         {loading ? (
-          <p className="wa-connect-status">
-            Confirming your WhatsApp connection with DeeDyte…
-          </p>
+          <SiteLoadingBackdrop text="Confirming WhatsApp connection..." />
         ) : confirmed ? (
           <>
             <h1>WhatsApp Business successfully connected</h1>

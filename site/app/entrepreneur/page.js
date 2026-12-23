@@ -10,6 +10,7 @@ import {
 import SummaryCard from "../../components/entrepreneur/overview/summary_card"
 import OrderSummary from "../../components/entrepreneur/overview/order_summary"
 import ProductSummary from "../../components/entrepreneur/overview/product_summary"
+import EntrepreneurLoadingBackdrop from "../../components/entrepreneur/EntrepreneurLoadingBackdrop"
 import "./styles/xxl.css"
 import "./styles/s.css"
 
@@ -229,6 +230,7 @@ export default function Overview() {
 
   return (
     <>
+      {loading ? <EntrepreneurLoadingBackdrop text="Loading dashboard..." /> : null}
       <div className="overview_cnt">
         <div className='overview_head'>
           <span>
@@ -241,7 +243,6 @@ export default function Overview() {
           </span>
         </div>
         <div className="overview_summary_cnt">
-          {loading ? <small>Loading dashboard...</small> : null}
           {
             summary.map((item, index) => <SummaryCard key={index} summary_icon={item.icon} summary_title={item.title} summary_value={item.value} summary_comment={item.comment} />)
           }

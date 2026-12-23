@@ -14,12 +14,12 @@ import {
 import CustomerHeader from "@/components/customers/Header";
 import CustomerHeaderHead from "@/components/customers/HeaderHead";
 import CustomerHome from "@/components/customers/Home";
-import ProcessLoader from "@/components/ProcessLoader";
+import SiteLoadingBackdrop from "@/components/SiteLoadingBackdrop";
 import "@/app/styles/xxl.css";
 
 const ProductDetail = nextDynamic(() => import("./product"), {
   ssr: false,
-  loading: () => <ProcessLoader minHeight="60vh" />,
+  loading: () => <SiteLoadingBackdrop text="Loading product..." />,
 });
 
 /** JPEG 1200×630 so WhatsApp can preview the link. Facebook accepts WebP; WhatsApp does not. */

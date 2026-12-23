@@ -6,6 +6,8 @@ import { useDispatch, useSelector } from "react-redux";
 import { getShopsByOwner } from "../../../lib/productApi";
 import { getStoredEntrepreneurShopId } from "../../../lib/entrepreneurDefaultShop";
 import { set_entrepreneur_shop_details } from "../../../redux/entrepreneur/entrepreneur_shop";
+import EntrepreneurLoadingBackdrop from "../../../components/entrepreneur/EntrepreneurLoadingBackdrop";
+import EntrepreneurSelect, { shopsToSelectOptions } from "../../../components/entrepreneur/EntrepreneurSelect";
 import bankData from "../../../json/bank.json";
 import "./styles/xxl.css";
 
@@ -263,20 +265,17 @@ export default function PayoutPage() {
       {shops.length > 0 ? (
         <div className="payout-shop-row">
           <label htmlFor="payout-shop">Shop</label>
-          <select id="payout-shop" value={selectedShopId} onChange={onShopChange}>
-            {shops.map((shop, index) => {
-              const id = shopRowId(shop);
-              return (
-                <option key={id != null ? String(id) : `shop-${index}`} value={String(id ?? "")}>
-                  {shop?.name ?? shop?.Name ?? "—"}
-                </option>
-              );
-            })}
-          </select>
+          <EntrepreneurSelect
+            id="payout-shop"
+            ariaLabel="Shop"
+            value={selectedShopId}
+            onChange={onShopChange}
+            options={shopsToSelectOptions(shops, shopRowId)}
+          />
         </div>
       ) : null}
 
-      {loading ? <p>Loading payout details...</p> : null}
+      {loading ? <EntrepreneurLoadingBackdrop text="Loading payout details..." /> : null}
       {!loading && error ? <p className="payout-error">{error}</p> : null}
       {!loading && message ? <p className="payout-success">{message}</p> : null}
 

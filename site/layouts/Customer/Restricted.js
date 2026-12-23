@@ -25,6 +25,7 @@ import CustomerAuthModal from "../../components/customers/CustomerAuthModal";
 import ProfileFloater from "../../components/floaters.js/Profile";
 import NotificationFloater from "../../components/floaters.js/Notification";
 import SearchFloater from "../../components/floaters.js/Search";
+import SiteLoadingBackdrop from "../../components/SiteLoadingBackdrop";
 
 // Utilities
 import { handleFloater, closeSidebar, closeAllFloaters } from "../../reusables/anitmation";
@@ -275,6 +276,7 @@ function CustomerRestrictedLayout({ children }) {
         </div>
       </div>
       {whatsAppCheckout ? null : <SiteFooter />}
+      {isLoading ? <SiteLoadingBackdrop text="Loading..." /> : null}
       {needsAuthModal ? (
         <CustomerAuthModal
           onAuthenticated={() => {

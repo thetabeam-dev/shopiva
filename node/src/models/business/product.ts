@@ -628,7 +628,7 @@ export class order {
         'Anonymous buyer' AS customer,
         '' AS customer_email,
         '' AS customer_phone,
-        (SELECT SUM(units) FROM order_items oi WHERE oi.order_id = o.order_id) AS qty,
+        (SELECT SUM(units) FROM order_items oi WHERE oi.order_id = o.id) AS qty,
         o.amount_paid AS amount,
         o.payment_status AS payment,
         o.fulfillment_status AS status,

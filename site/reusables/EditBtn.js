@@ -29,6 +29,9 @@ export default function EditBtn({
   helpText,
   bvnInitialLast4,
   initialBusinessAvailability,
+  shopProducts,
+  maxLength,
+  optionsError,
 }) {
   const [open, setOpen] = useState(false);
 
@@ -96,6 +99,9 @@ export default function EditBtn({
         options={options}
         placeholder={placeholder}
         selectPlaceholder={selectPlaceholder}
+        shopProducts={shopProducts}
+        maxLength={maxLength}
+        optionsError={optionsError}
       />
     );
   }

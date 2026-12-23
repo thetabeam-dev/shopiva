@@ -14,6 +14,7 @@ import { useState } from "react";
 import { useBuyerPendingReviews } from "../../lib/buyerActivities";
 import { DETAIL_KINDS, useActivityDetail } from "./ActivityDetailContext";
 import ReviewCard from "./ReviewCard";
+import SiteLoadingBackdrop from "../SiteLoadingBackdrop";
 import "./assets/review.css";
 
 /** @returns {JSX.Element} */
@@ -34,7 +35,7 @@ export default function ReviewsList() {
     });
   };
 
-  if (loading) return <p className="act-rv-state">Loading pending reviews…</p>;
+  if (loading) return <SiteLoadingBackdrop text="Loading reviews..." />;
   if (error) {
     return (
       <p className="act-rv-state act-rv-state--error" role="alert">

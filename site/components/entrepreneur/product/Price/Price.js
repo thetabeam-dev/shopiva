@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import './style.css'
 
-export default function Price({ updatePrice, error, defaultPrice }) {
+export default function Price({ updatePrice, error, defaultPrice, readOnly = false, hint = "" }) {
   const [price, setPrice] = useState(defaultPrice != null ? String(defaultPrice) : "");
   const [compareAtPrice, setCompareAtPrice] = useState("");
   useEffect(() => {
@@ -77,8 +77,11 @@ export default function Price({ updatePrice, error, defaultPrice }) {
                         id="" 
                         value={getDisplayValue(price)}
                         onChange={handlePriceChange}
+                        readOnly={readOnly}
+                        disabled={readOnly}
                       />
                     </div>
+                    {hint ? <small style={{color: '#727272'}}>{hint}</small> : null}
                     <div className="err-mssg">{error || ""}</div>
                 </div>
                 {/* <div className="input-cnt">

@@ -1,15 +1,12 @@
 import { Suspense } from "react";
 import SuccessClient from "./SuccessClient";
+import SiteLoadingBackdrop from "../../../components/SiteLoadingBackdrop";
 import "../whatsapp.css";
 
 export default function WhatsAppSuccessPage() {
   return (
     <Suspense
-      fallback={
-        <div className="wa-connect-shell">
-          <p className="wa-connect-status">Loading…</p>
-        </div>
-      }
+      fallback={<SiteLoadingBackdrop text="Loading..." />}
     >
       <SuccessClient />
     </Suspense>

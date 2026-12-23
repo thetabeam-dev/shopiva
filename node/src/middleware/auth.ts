@@ -106,7 +106,7 @@ const authenticateUser = async (id: number): Promise<AuthenticatedUserProfile | 
     };
   } catch (error) {
     console.error("Database error:", error);
-    return null;
+    throw error;
   }
 };
 
@@ -131,7 +131,13 @@ const verifyToken = async (
   }
   try {
     const decoded = jwt.verify(token, secret) as { id: number; email: string };
-    const user = await authenticateUser(Number(decoded.id));
+    let user: AuthenticatedUserProfile | null;
+    try {
+      user = await authenticateUser(Number(decoded.id));
+    } catch {
+      res.status(503).json({ message: "Could not verify session. Try again." });
+      return;
+    }
     if (!user || user.accountstatus.toLowerCase() === "deleted") {
       res.status(401).json({ message: "Invalid or expired token" });
       return;

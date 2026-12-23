@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import SiteLoadingBackdrop from "../SiteLoadingBackdrop";
 import {
   IoAdd,
   IoArrowForward,
@@ -38,7 +39,7 @@ import { KindFilter, PlaceSearch, ShopCard } from "./ExploreParts";
 
 const ExploreMapSurface = dynamic(() => import("./ExploreMapSurface"), {
   ssr: false,
-  loading: () => <div className="ex-map__loading">Loading map…</div>,
+  loading: () => <SiteLoadingBackdrop text="Loading map..." />,
 });
 
 const LAPTOP_MAP_QUERY = "(min-width: 900px)";
@@ -176,11 +177,7 @@ export default function ExploreMap() {
   const me = showMe && selectedPlace ? selectedPlace : null;
 
   if (!laptopScreen) {
-    return (
-      <div className="ex-center" role="status">
-        <div className="ex-spinner" aria-label="Loading" />
-      </div>
-    );
+    return <SiteLoadingBackdrop text="Loading map..." />;
   }
 
   return (
@@ -244,7 +241,7 @@ export default function ExploreMap() {
 
         <div className="ex-mapview__list">
           {loading ? (
-            <div className="ex-center" role="status"><div className="ex-spinner" aria-label="Loading shops" /></div>
+            <SiteLoadingBackdrop text="Loading shops..." />
           ) : error ? (
             <div className="ex-center" role="alert">
               <p className="ex-muted">{error}</p>

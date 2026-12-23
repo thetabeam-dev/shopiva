@@ -33,8 +33,7 @@ export async function GetShopDisputesController(req: Request, res: Response): Pr
       return;
     }
 
-    // const includeClosed = String(req.query.includeClosed ?? "").toLowerCase() === "true";
-    // const disputes = await GetShopDisputesService(shopId, ownerId, { includeClosed });
+    await GetShopDisputesService(shopId, ownerId, { includeClosed: true });
     const disputes = await disputesTransformer(shopId, ownerId);
 
     res.status(200).json({ disputes });
@@ -69,7 +68,19 @@ export async function GetShopDisputeByIdController(req: Request, res: Response):
       return;
     }
 
-    const dispute = await disputeTransformer(disputeId);
+    const shopId = parseInt(req.params.shopId ?? "", 10);
+    if (isNaN(shopId)) {
+      res.status(400).json({ error: "Invalid shop ID" });
+      return;
+    }
+
+    const owned = await GetShopDisputeByIdService(shopId, req.params.id, disputeId);
+    if (!owned) {
+      res.status(404).json({ error: "Dispute not found" });
+      return;
+    }
+
+    const dispute = await disputeTransformer(owned.id);
     if (!dispute) {
       res.status(404).json({ error: "Dispute not found" });
       return;

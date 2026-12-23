@@ -15,7 +15,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { IoHomeOutline, IoReceiptOutline } from "react-icons/io5";
 import logo_img from "../../images/Deedyte.png";
-import { WalletProvider } from "./WalletContext";
+import { WalletProvider, useWallet } from "./WalletContext";
+import EntrepreneurLoadingBackdrop from "../entrepreneur/EntrepreneurLoadingBackdrop";
 import WalletHome from "./WalletHome";
 import WalletTopUp from "./WalletTopUp";
 import WalletSend from "./WalletSend";
@@ -45,6 +46,12 @@ const VIEWS = {
  * @param {"customer"|"entrepreneur"} props.role
  * @param {string} props.base - `/wallet` or `/entrepreneur/wallet`
  */
+function WalletLoadingBackdrop() {
+  const { loading } = useWallet();
+  if (!loading) return null;
+  return <EntrepreneurLoadingBackdrop text="Loading wallet..." />;
+}
+
 export default function WalletShell({ role, base }) {
   const pathname = usePathname() || base;
   const sub = pathname.startsWith(base) ? pathname.slice(base.length).replace(/\/+$/, "") : "";
@@ -52,6 +59,7 @@ export default function WalletShell({ role, base }) {
 
   return (
     <WalletProvider role={role} base={base}>
+      <WalletLoadingBackdrop />
       <div className="wl-page" data-role={role}>
         <div className="wl-root">
           {role === "customer" ? (

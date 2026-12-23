@@ -39,19 +39,31 @@ async function proxy(request: NextRequest, { params }: Ctx) {
 
   const method = request.method.toUpperCase();
   const hasBody = !["GET", "HEAD"].includes(method);
-  const body = hasBody ? await request.text() : undefined;
+  const isMultipart = Boolean(contentType && contentType.toLowerCase().includes("multipart/form-data"));
+  const body = hasBody
+    ? isMultipart
+      ? await request.arrayBuffer()
+      : await request.text()
+    : undefined;
 
-  const upstream = await fetch(url, {
-    method,
-    headers,
-    body,
-  });
+  try {
+    const upstream = await fetch(url, {
+      method,
+      headers,
+      body,
+    });
 
-  const bytes = await upstream.arrayBuffer();
-  const out = new NextResponse(bytes, { status: upstream.status });
-  const upstreamContentType = upstream.headers.get("content-type");
-  if (upstreamContentType) out.headers.set("content-type", upstreamContentType);
-  return out;
+    const bytes = await upstream.arrayBuffer();
+    const out = new NextResponse(bytes, { status: upstream.status });
+    const upstreamContentType = upstream.headers.get("content-type");
+    if (upstreamContentType) out.headers.set("content-type", upstreamContentType);
+    return out;
+  } catch {
+    return NextResponse.json(
+      { error: "Could not reach the shop service. Try again." },
+      { status: 503 }
+    );
+  }
 }
 
 export async function GET(request: NextRequest, ctx: Ctx) {

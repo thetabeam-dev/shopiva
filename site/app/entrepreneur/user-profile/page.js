@@ -5,6 +5,7 @@ import './styles/xxl.css'
 import Link from 'next/link'
 import { useDispatch } from 'react-redux'
 import { set_entrepreneur_data_to } from '../../../redux/entrepreneur/entrepreneur_data'
+import EntrepreneurLoadingBackdrop from '../../../components/entrepreneur/EntrepreneurLoadingBackdrop'
 
 const API_PROXY = "/api/backend"
 
@@ -112,6 +113,7 @@ export default function UserProfile() {
 
   return (
     <div className="up-page">
+      {profileLoading ? <EntrepreneurLoadingBackdrop text="Loading profile..." /> : null}
       <header className="up-header shadow-sm">
         <section>
           <span className="up-header__brand">Deedyte</span>

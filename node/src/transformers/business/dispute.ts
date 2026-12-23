@@ -3,12 +3,15 @@ import { db } from "../../config/database.js";
 export const disputeTransformer = async (
     disputeId: string | number
 ) => {
-
     const pool = await db();
+    const key = String(disputeId ?? "").trim();
+    if (!key) {
+        throw new Error("Dispute not found");
+    }
 
     const { rows: [dispute] } = await pool.query(
-        `SELECT * FROM disputes WHERE id = $1`,
-        [String(disputeId)]
+        `SELECT * FROM disputes WHERE dispute_ref = $1 OR id::text = $1 LIMIT 1`,
+        [key]
     );
 
     if (!dispute) {
@@ -21,7 +24,7 @@ export const disputeTransformer = async (
     );
 
     const { rows: [customer] } = await pool.query(
-        `SELECT * FROM users WHERE id = $1`,
+        `SELECT id, fname, lname, email FROM users WHERE id = $1`,
         [dispute.customer_id]
     );
 
@@ -39,7 +42,7 @@ export const disputeTransformer = async (
 
             return {
                 ...item,
-                name: product?.name
+                name: product?.name ?? null,
             };
         })
     );
@@ -56,6 +59,6 @@ export const disputeTransformer = async (
         order,
         customer,
         order_event,
-        order_items
+        order_items,
     };
 };

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import { getJwtSecret } from "../../lib/jwt";
+import { readEntrepreneurToken } from "../../lib/entrepreneurToken";
 import { uploadToR2 } from "@/lib/r2";
 
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -13,7 +14,7 @@ const ALLOWED = new Set([
 
 export async function POST(request: NextRequest) {
   try {
-    const token = request.cookies.get("entrepreneur_secret")?.value;
+    const token = readEntrepreneurToken(request);
     if (!token) {
       return NextResponse.json({ error: "You must be signed in." }, { status: 401 });
     }

@@ -9,7 +9,7 @@ import "../styles/s.css";
 import "../../styles/xxl.css";
 import CustomerHeader from "@/components/customers/Header";
 import PageH1 from "@/components/PageH1";
-import ProcessLoader from "@/components/ProcessLoader";
+import SiteLoadingBackdrop from "@/components/SiteLoadingBackdrop";
 import { buyerAuthHeaders } from "@/reusables/shopBackendAuth";
 import { notifyCartUpdated } from "@/reusables/cartEvents";
 import Image from "next/image";
@@ -264,7 +264,7 @@ export default function CartPage() {
           Your cart
         </PageH1>
 
-        {loading ? <ProcessLoader className="crt-status crt-status--loader" minHeight="40vh" /> : null}
+        {loading ? <SiteLoadingBackdrop text="Loading cart..." /> : null}
 
         {loadError ? (
           <p className="crt-status" role="alert">

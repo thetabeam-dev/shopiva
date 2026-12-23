@@ -1,5 +1,9 @@
 .transactions-page {
   padding: 16px;
+  height: calc(100vh - 90px);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
 }
 
 .transactions-header h5 {

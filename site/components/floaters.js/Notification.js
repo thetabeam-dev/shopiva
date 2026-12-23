@@ -1,95 +1,104 @@
+"use client";
+
 /**
  * Notification Floater Component
- * 
+ *
  * Displays user notifications and alerts.
  * Appears when clicking on the notification bell in the header.
- * 
+ *
  * @module components/floaters/Notification
  */
 
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import "./style.css";
 import filter_svg from "../../svgs/filter-svgrepo-com (1).svg";
 import markasread_svg from "../../svgs/web-mark-as-favorite-star-svgrepo-com.svg";
 import Image from "next/image";
 
-// ============================================================================
-// MOCK DATA
-// ============================================================================
+function formatNotificationTime(value) {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(d);
+}
 
-/**
- * Sample notification data
- * TODO: Replace with actual API data
- */
-const MOCK_NOTIFICATIONS = [
-  {
-    id: 1,
-    type: "Billing",
-    time: "2:20PM",
-    title: "Your bill payment failed",
-    message:
-      "Your $1.0 payment for your shopify bill couldn't be processed because of a problem with your payment method.",
-  },
-  {
-    id: 2,
-    type: "Billing",
-    time: "2:20PM",
-    title: "Your bill payment failed",
-    message:
-      "Your $1.0 payment for your shopify bill couldn't be processed because of a problem with your payment method.",
-  },
-  {
-    id: 3,
-    type: "Billing",
-    time: "2:20PM",
-    title: "Your bill payment failed",
-    message:
-      "Your $1.0 payment for your shopify bill couldn't be processed because of a problem with your payment method.",
-  },
-  {
-    id: 4,
-    type: "Billing",
-    time: "2:20PM",
-    title: "Your bill payment failed",
-    message:
-      "Your $1.0 payment for your shopify bill couldn't be processed because of a problem with your payment method.",
-  },
-];
+function notificationType(row) {
+  const source = String(row?.source_type ?? row?.type ?? "").trim();
+  if (!source) return "Alert";
+  return source.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
-// ============================================================================
-// NOTIFICATION FLOATER COMPONENT
-// ============================================================================
-
-/**
- * Notification floater dropdown component
- * Shows alerts and notifications with filtering options
- * 
- * @returns {JSX.Element} The notification floater dropdown
- */
 export default function NotificationFloater() {
-  // ============================================================================
-  // RENDER HELPERS
-  // ============================================================================
-  
-  /**
-   * Renders a single notification item
-   * @param {Object} notification - The notification data
-   * @returns {JSX.Element} Notification list item
-   */
+  const pathname = usePathname();
+  const role = String(pathname ?? "").startsWith("/entrepreneur") ? "vendor" : "buyer";
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const res = await fetch(`/api/backend/notifications?role=${encodeURIComponent(role)}`, {
+          credentials: "include",
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json?.error || "Could not load notifications.");
+        if (cancelled) return;
+        setNotifications(Array.isArray(json?.notifications) ? json.notifications : []);
+      } catch (e) {
+        if (!cancelled) {
+          setNotifications([]);
+          setError(e?.message || "Could not load notifications.");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [role]);
+
+  const markRead = async (notificationId) => {
+    if (notificationId == null) return;
+    try {
+      const res = await fetch(`/api/backend/notifications/${encodeURIComponent(String(notificationId))}/read`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) return;
+      setNotifications((prev) =>
+        prev.map((row) => (String(row.id) === String(notificationId) ? { ...row, status: "read" } : row))
+      );
+    } catch {
+      /* keep current list */
+    }
+  };
+
   const renderNotificationItem = (notification) => (
     <li key={notification.id}>
-      {/* Header Row */}
       <div style={{ justifyContent: "flex-start", alignItems: "center" }}>
         <span>
-          <input type="checkbox" name="" id="" />
+          <input
+            type="checkbox"
+            checked={String(notification.status ?? "").toLowerCase() === "read"}
+            onChange={() => markRead(notification.id)}
+            aria-label="Mark notification as read"
+          />
         </span>
         &nbsp;&nbsp;
-        <span>{notification.type}</span>
+        <span>{notificationType(notification)}</span>
         &nbsp;&#8226;&nbsp;
-        <span>{notification.time}</span>
+        <span>{formatNotificationTime(notification.created_at)}</span>
       </div>
 
-      {/* Title Row */}
       <div style={{ justifyContent: "flex-start" }}>
         <span
           style={{
@@ -107,23 +116,17 @@ export default function NotificationFloater() {
           !
         </span>
         &nbsp;&nbsp;
-        <span>{notification.title}</span>
+        <span>{notification.title ?? "Notification"}</span>
       </div>
 
-      {/* Message */}
       <div>
-        <p style={{ color: "#333333" }}>{notification.message}</p>
+        <p style={{ color: "#333333" }}>{notification.message ?? ""}</p>
       </div>
     </li>
   );
 
-  // ============================================================================
-  // RENDER
-  // ============================================================================
-  
   return (
     <div className="notification-floater shadow-sm">
-      {/* Header */}
       <div
         className="shadow-sm"
         style={{
@@ -139,7 +142,6 @@ export default function NotificationFloater() {
         </span>
 
         <span>
-          {/* Filter Button */}
           <span>
             <Image
               src={filter_svg}
@@ -148,7 +150,6 @@ export default function NotificationFloater() {
             />
           </span>
           &nbsp;&nbsp;&nbsp;
-          {/* Mark as Read Button */}
           <span>
             <Image
               src={markasread_svg}
@@ -159,8 +160,14 @@ export default function NotificationFloater() {
         </span>
       </div>
 
-      {/* Notification List */}
-      <ul>{MOCK_NOTIFICATIONS.map(renderNotificationItem)}</ul>
+      {loading ? <p style={{ padding: "12px" }}>Loading notifications...</p> : null}
+      {!loading && error ? <p style={{ padding: "12px", color: "#b00020" }}>{error}</p> : null}
+      {!loading && !error && notifications.length === 0 ? (
+        <p style={{ padding: "12px" }}>No notifications yet.</p>
+      ) : null}
+      {!loading && !error && notifications.length > 0 ? (
+        <ul>{notifications.map(renderNotificationItem)}</ul>
+      ) : null}
     </div>
   );
 }

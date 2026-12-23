@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useState } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import { getInventoryByShop, getShopsByOwner } from "../../../lib/productApi"
 import { set_entrepreneur_shop_details } from "../../../redux/entrepreneur/entrepreneur_shop"
+import EntrepreneurLoadingBackdrop from "../../../components/entrepreneur/EntrepreneurLoadingBackdrop"
+import EntrepreneurSelect, { shopsToSelectOptions } from "../../../components/entrepreneur/EntrepreneurSelect"
 import "./styles/xxl.css"
 import "./styles/s.css"
 
@@ -116,21 +118,17 @@ export default function InventoryPage() {
         <h1 className="page-h1 page-h1--compact">Inventory</h1>
         {shops.length > 0 ? (
           <div className="inventory-shop-select">
-            <select aria-label="Shop" value={selectedShopId} onChange={onShopSelect}>
-              {shops.map((shop, index) => {
-                const id = shopRowId(shop)
-                return (
-                  <option key={id != null ? String(id) : `shop-${index}`} value={String(id ?? "")}>
-                    {shop?.name ?? shop?.Name ?? "—"}
-                  </option>
-                )
-              })}
-            </select>
+            <EntrepreneurSelect
+              ariaLabel="Shop"
+              value={selectedShopId}
+              onChange={onShopSelect}
+              options={shopsToSelectOptions(shops, shopRowId)}
+            />
           </div>
         ) : null}
       </div>
 
-      {loading ? <p>Loading inventory…</p> : null}
+      {loading ? <EntrepreneurLoadingBackdrop text="Loading inventory..." /> : null}
       {!loading && error ? <p style={{ color: "#c00" }}>{error}</p> : null}
 
       <div className="inventory-table-wrap">

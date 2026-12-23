@@ -628,6 +628,88 @@ export class shop{
         return rowCount ?? 0;
     });
 
+    static getShopSalesOverviewByShopId = withErrorHandling(async (shopId: string | number) => {
+        const { rows } = await (await db()).query(
+            `
+            SELECT
+              COALESCE(w.balance_kobo, 0)::numeric / 100 AS available_balance,
+              COALESCE((
+                SELECT SUM(GREATEST(0, e.amount_held_kobo - e.amount_released_kobo - e.amount_refunded_kobo))
+                FROM orders o
+                INNER JOIN escrow_transactions e ON e.order_id = o.id
+                WHERE o.shop_id = s.id::text
+              ), 0)::numeric / 100 AS pending_escrow,
+              COALESCE((
+                SELECT SUM(e.amount_released_kobo)
+                FROM orders o
+                INNER JOIN escrow_transactions e ON e.order_id = o.id
+                WHERE o.shop_id = s.id::text
+              ), 0)::numeric / 100 AS total_earnings,
+              COALESCE((
+                SELECT SUM(t.amount_kobo)
+                FROM wallet_transactions t
+                INNER JOIN wallets ww ON ww.id = t.wallet_id
+                WHERE ww.user_id = s.ownerid
+                  AND t.type = 'withdraw'
+                  AND t.status = 'success'
+              ), 0)::numeric / 100 AS total_withdrawal,
+              'NGN' AS currency
+            FROM shops s
+            LEFT JOIN wallets w ON w.user_id = s.ownerid
+            WHERE s.id = $1::bigint
+            LIMIT 1
+            `,
+            [String(shopId)]
+        );
+        return rows?.[0] ?? null;
+    });
+
+    static getShopSalesTransactionsByShopId = withErrorHandling(async (shopId: string | number, limit = 100) => {
+        const { rows } = await (await db()).query(
+            `
+            SELECT
+              o.created_at,
+              o.id AS order_id,
+              COALESCE(NULLIF(o.total_paid, 0), o.amount_paid, 0) AS amount,
+              o.payment_status,
+              o.escrow_status,
+              e.status AS escrow_row_status,
+              COALESCE(e.amount_held_kobo, 0) AS amount_held_kobo,
+              COALESCE(e.amount_refunded_kobo, 0) AS amount_refunded_kobo,
+              e.refunded_at
+            FROM orders o
+            LEFT JOIN escrow_transactions e ON e.order_id = o.id
+            WHERE o.shop_id = $1
+              AND o.payment_status IN ('success', 'paid')
+            ORDER BY o.created_at DESC
+            LIMIT $2
+            `,
+            [String(shopId), Number(limit)]
+        );
+        return rows;
+    });
+
+    static getShopOwnerWithdrawals = withErrorHandling(async (shopId: string | number, limit = 100) => {
+        const { rows } = await (await db()).query(
+            `
+            SELECT
+              t.created_at,
+              t.amount_kobo,
+              t.reference,
+              t.status
+            FROM shops s
+            INNER JOIN wallets w ON w.user_id = s.ownerid
+            INNER JOIN wallet_transactions t ON t.wallet_id = w.id
+            WHERE s.id = $1::bigint
+              AND t.type = 'withdraw'
+            ORDER BY t.created_at DESC
+            LIMIT $2
+            `,
+            [String(shopId), Number(limit)]
+        );
+        return rows;
+    });
+
     static getTransactionOverviewByShopId = withErrorHandling(async (shopId: string | number) => {
         const { rows } = await (await db()).query(
             `

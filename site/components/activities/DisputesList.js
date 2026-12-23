@@ -13,6 +13,7 @@ import { useMemo, useState } from "react";
 import { useBuyerDisputes } from "../../lib/buyerActivities";
 import { DETAIL_KINDS, useActivityDetail } from "./ActivityDetailContext";
 import ActivityStats from "./ActivityStats";
+import SiteLoadingBackdrop from "../SiteLoadingBackdrop";
 import ActivityToolbar from "./ActivityToolbar";
 import { ActivityEmpty, DisputeCard } from "./ActivityCards";
 
@@ -83,7 +84,7 @@ export default function DisputesList() {
       {error ? (
         <ActivityEmpty message={error} role="alert" />
       ) : loading ? (
-        <ActivityEmpty message="Loading…" />
+        <SiteLoadingBackdrop text="Loading disputes..." />
       ) : visible.length === 0 ? (
         <ActivityEmpty message="No disputes tied to your account." />
       ) : (

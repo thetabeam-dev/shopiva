@@ -305,3 +305,8 @@
     cursor: not-allowed;
   }
 }
+
+.disputes-error {
+  color: #b00020;
+  margin: 0 0 12px;
+}

@@ -21,6 +21,7 @@ import { IoArrowBack, IoLocationOutline, IoStorefrontOutline } from "react-icons
 import { readAreaShopIds, vendorCityRaw, vendorStateName } from "../../lib/explore";
 import { useExplore } from "./ExploreContext";
 import { KindFilter, ShopCard } from "./ExploreParts";
+import SiteLoadingBackdrop from "../SiteLoadingBackdrop";
 
 /** @param {unknown} value */
 const townKey = (value) => String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -138,9 +139,7 @@ export default function ExploreShops() {
       ) : null}
 
       {loading ? (
-        <div className="ex-center" role="status">
-          <div className="ex-spinner" aria-label="Loading shops" />
-        </div>
+        <SiteLoadingBackdrop text="Loading shops..." />
       ) : error ? (
         <div className="ex-center" role="alert">
           <p className="ex-muted">{error}</p>

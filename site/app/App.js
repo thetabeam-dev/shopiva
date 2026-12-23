@@ -16,7 +16,7 @@
 // ============================================================================
 
 import { usePathname } from "next/navigation";
-import React from "react";
+import React, { useEffect } from "react";
 import { Provider } from "react-redux";
 import { SessionProvider } from "next-auth/react";
 import store from "../redux/store";
@@ -32,6 +32,7 @@ import EntrepreneurFreeLayout from "../layouts/Entrepreneur/Free";
 import CustomerFreeLayout from "../layouts/Customer/Free";
 import CustomerRestrictedLayout from "../layouts/Customer/Restricted";
 import { requiresAuth } from "../reusables/verifyAuth";
+import { hideOverlay } from "../reusables/overlay";
 
 // ============================================================================
 // CONSTANTS
@@ -151,6 +152,10 @@ const isFreeLayout = (pathname) => {
 export default function App({ session, children }) {
   const pathname = usePathname();
 
+  useEffect(() => {
+    hideOverlay("all");
+  }, [pathname]);
+
   return (
     <>
       <ActivityLiveListener />
@@ -217,14 +222,6 @@ function AppShell({ session, pathname, children }) {
  */
 function Entrepreneur({ children }) {
   const pathname = usePathname();
-  const segments = pathname.split("/").filter(Boolean);
-  const isShopDetailPage =
-    segments[0] === "entrepreneur" && segments[1] === "shop" && segments.length > 2;
-
-  // Shop detail/editor route renders full-width page without dashboard chrome.
-  if (isShopDetailPage) {
-    return <>{children}</>;
-  }
 
   // Auth pages use AuthLayout
   if (isAuthPage(pathname)) {

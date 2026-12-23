@@ -6,6 +6,7 @@ import {
   disconnectWhatsApp,
   fetchWhatsAppStatus,
 } from "../../../lib/integrations/whatsapp";
+import EntrepreneurLoadingBackdrop from "../EntrepreneurLoadingBackdrop";
 
 const CONNECT_HREF = "/whatsapp/connect";
 
@@ -69,6 +70,7 @@ export default function WhatsAppSettings() {
 
   return (
     <div className="wa-settings-page">
+      {loading ? <EntrepreneurLoadingBackdrop text="Loading WhatsApp settings..." /> : null}
       {/* Use divs — global entrepreneur CSS targets bare `header` as 100vh flex. */}
       <div className="wa-settings-header">
         <h5>WhatsApp Business</h5>
@@ -89,12 +91,9 @@ export default function WhatsAppSettings() {
       {error ? <p className="wa-settings-error">{error}</p> : null}
       {message ? <p className="wa-settings-ok">{message}</p> : null}
 
-      {connected ? (
+      {loading ? null : connected ? (
         <div className="wa-settings-card">
           <h6>Connected</h6>
-          {loading ? (
-            <p className="wa-settings-muted">Refreshing connection status…</p>
-          ) : null}
           <div className="wa-settings-grid">
             <p>
               <span>Status</span>
@@ -137,9 +136,6 @@ export default function WhatsAppSettings() {
             Link your existing WhatsApp Business app number without uninstalling
             the app or giving up that number.
           </p>
-          {loading ? (
-            <p className="wa-settings-muted">Loading connection status…</p>
-          ) : null}
         </div>
       )}
     </div>

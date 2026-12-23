@@ -24,10 +24,11 @@ import Header from "../../components/entrepreneur/header/Header";
 import ProfileFloater from "../../components/floaters.js/Profile";
 import NotificationFloater from "../../components/floaters.js/Notification";
 import SearchFloater from "../../components/floaters.js/Search";
+import EntrepreneurLoadingBackdrop from "../../components/entrepreneur/EntrepreneurLoadingBackdrop";
 
 // Utilities
 import { handleFloater, closeSidebar, closeAllFloaters } from "../../reusables/anitmation";
-import { useVerifyAuth, requiresAuth } from "../../reusables/verifyAuth";
+import { useVerifyAuth, requiresAuth, isInvalidSessionMessage, redirectToLogin } from "../../reusables/verifyAuth";
 import {
   set_entrepreneur_has_shop,
   set_entrepreneur_shop_details,
@@ -63,6 +64,7 @@ const MOBILE_NAV_ENTREPRENEUR_SEGMENTS = new Set([
   "transaction",
   "wallet",
   "disputes",
+  "settings",
 ]);
 
 /**
@@ -167,8 +169,13 @@ export default function EntrepreneurRestrictedLayout({ children }) {
           dispatch(set_entrepreneur_has_shop(false));
           dispatch(set_entrepreneur_shop_details(null));
         }
-      } catch {
+      } catch (err) {
         if (!cancelled) {
+          const message = err instanceof Error ? err.message : "";
+          if (isInvalidSessionMessage(message)) {
+            redirectToLogin();
+            return;
+          }
           dispatch(set_entrepreneur_has_shop(false));
           dispatch(set_entrepreneur_shop_details(null));
         }
@@ -287,30 +294,7 @@ export default function EntrepreneurRestrictedLayout({ children }) {
 
   // Show loading state
   if (isLoading) {
-    return (
-      <div 
-        className="entrepreneur-layout"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          minHeight: "100vh",
-          backgroundColor: "#f7f7f7",
-        }}
-      >
-        <div className="site-process-loader" role="status" aria-label="Loading">
-          <span
-            className="site-process-loader__spinner"
-            style={{ borderColor: "#ededed", borderTopColor: "#00926e" }}
-          />
-        </div>
-        <style jsx>{`
-          @keyframes spin {
-            to { transform: rotate(360deg); }
-          }
-        `}</style>
-      </div>
-    );
+    return <EntrepreneurLoadingBackdrop text="Loading..." />;
   }
 
   // Don't render if not authenticated

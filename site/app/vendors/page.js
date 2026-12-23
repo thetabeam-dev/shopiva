@@ -7,6 +7,7 @@ import { shopMatchesCommerceKind } from "../../lib/commerceKind";
 import CustomerHeader from "@/components/customers/Header";
 import CustomerHeaderHead from "@/components/customers/HeaderHead";
 import PageH1 from "@/components/PageH1";
+import SiteLoadingBackdrop from "@/components/SiteLoadingBackdrop";
 import "../styles/xxl.css";
 import "./styles/s.css";
 import "./styles/xxl.css";
@@ -278,21 +279,7 @@ function VendorsDiscoverContent() {
       <div className="customer-vendors-page">
       <PageH1>Trusted local vendors</PageH1>
       <div className="vendor-card-cnt">
-        {loading ? (
-          <div
-            style={{
-              width: "100%",
-              minHeight: "280px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "#3d3d3d",
-              fontSize: "15px",
-            }}
-          >
-            Loading vendors…
-          </div>
-        ) : null}
+        {loading ? <SiteLoadingBackdrop text="Loading vendors..." /> : null}
 
         {!loading && err ? (
           <div
@@ -400,7 +387,7 @@ export default function CustomerVendorsPage() {
             <CustomerHeader />
           </div>
           <div className="customer-vendors-page">
-            <p className="customer-vendors-page__loading">Loading…</p>
+            <SiteLoadingBackdrop text="Loading vendors..." />
           </div>
         </>
       }

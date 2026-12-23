@@ -1,0 +1,57 @@
+/* Keep the original create-product layout even when header CSS leaks onto section/input/button. */
+.product-cnt input:not([type="checkbox"]) {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.product-cnt button {
+  height: auto;
+}
+
+.product-cnt .product-bulk,
+.product-cnt .product-price,
+.product-cnt .product-inventory,
+.product-cnt .product-shipping,
+.product-cnt .product-attribute,
+.product-cnt .product-variant {
+  width: 100%;
+}
+
+.product-bulk {
+  height: fit-content;
+  width: 100%;
+  background-color: #fff;
+  padding: 15px;
+  border-radius: 10px;
+  margin: 10px 0;
+}
+
+.product-bulk .bulk-tier {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.product-bulk .bulk-tier input {
+  border: 1px solid #727272;
+  border-radius: 5px;
+  padding: 8px;
+  color: #727272;
+}
+
+@media screen and (min-width: 481px) and (max-width: 1199px) {
+  .product-cnt {
+    height: calc(100vh - 80px);
+    width: 100%;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .product-cnt section:nth-child(1) {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+}

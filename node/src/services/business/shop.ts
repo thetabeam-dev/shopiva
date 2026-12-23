@@ -474,9 +474,21 @@ export async function ListBanksService() {
     return paystack.listBanks();
 }
 
+function shopSaleStatus(row: Record<string, unknown>): string {
+    const refundedKobo = Number(row.amount_refunded_kobo ?? 0);
+    const heldKobo = Number(row.amount_held_kobo ?? 0);
+    const escrowStatus = String(row.escrow_row_status ?? row.escrow_status ?? "").toLowerCase();
+    if (refundedKobo > 0 && (heldKobo <= 0 || refundedKobo >= heldKobo || escrowStatus === "refunded")) {
+        return "Refunded";
+    }
+    if (escrowStatus === "released" || escrowStatus === "partially_released") return "Completed";
+    return "Pending";
+}
+
 export async function GetShopTransactionsService(shopId: string | number) {
-    const overviewRow = (await shop.getTransactionOverviewByShopId(shopId)) as Record<string, unknown> | null;
-    const ledgerRows = (await shop.getTransactionsByShopId(shopId, 200)) as Array<Record<string, unknown>>;
+    const overviewRow = (await shop.getShopSalesOverviewByShopId(shopId)) as Record<string, unknown> | null;
+    const orderRows = (await shop.getShopSalesTransactionsByShopId(shopId, 200)) as Array<Record<string, unknown>>;
+    const withdrawalRows = (await shop.getShopOwnerWithdrawals(shopId, 100)) as Array<Record<string, unknown>>;
 
     const overview = {
         available_balance: Number(overviewRow?.available_balance ?? 0),
@@ -486,21 +498,48 @@ export async function GetShopTransactionsService(shopId: string | number) {
         currency: String(overviewRow?.currency ?? "NGN"),
     };
 
-    const transactions = ledgerRows.map((r) => {
-        const sourceType = String(r.source_type ?? "");
-        const sourceId = r.source_id != null ? String(r.source_id) : "";
-        const amount = Number(r.amount ?? 0);
-        const direction = String(r.direction ?? "");
-        const type = sourceType === "payout" ? "Payout" : sourceType === "refund" ? "Refund" : "Sale";
-        const refPrefix = sourceType === "payout" ? "PAYOUT" : sourceType === "refund" ? "REFUND" : "ORD";
-        const status = sourceType === "dispute_hold" ? "Pending" : "Completed";
-        return {
-            date: r.created_at,
-            type,
-            reference: sourceId ? `${refPrefix}-${sourceId}` : refPrefix,
-            amount: direction === "debit" ? -Math.abs(amount) : Math.abs(amount),
+    const sales = orderRows.flatMap((row) => {
+        const orderId = String(row.order_id ?? "");
+        const amount = Number(row.amount ?? 0);
+        const status = shopSaleStatus(row);
+        const sale = {
+            date: row.created_at,
+            type: "Sale",
+            reference: orderId ? `ORD-${orderId}` : "ORD",
+            amount: Math.abs(amount),
             status,
         };
+        const refunded = Number(row.amount_refunded_kobo ?? 0) / 100;
+        if (!(refunded > 0)) return [sale];
+        return [
+            sale,
+            {
+                date: row.refunded_at ?? row.created_at,
+                type: "Refund",
+                reference: orderId ? `REFUND-${orderId}` : "REFUND",
+                amount: -Math.abs(refunded),
+                status: "Completed",
+            },
+        ];
+    });
+
+    const payouts = withdrawalRows.map((row) => {
+        const amount = Number(row.amount_kobo ?? 0) / 100;
+        const reference = String(row.reference ?? "").trim();
+        const statusRaw = String(row.status ?? "").toLowerCase();
+        return {
+            date: row.created_at,
+            type: "Payout",
+            reference: reference ? `PAYOUT-${reference}` : "PAYOUT",
+            amount: -Math.abs(amount),
+            status: statusRaw === "success" ? "Completed" : "Pending",
+        };
+    });
+
+    const transactions = [...sales, ...payouts].sort((a, b) => {
+        const aTime = new Date(String(a.date ?? 0)).getTime();
+        const bTime = new Date(String(b.date ?? 0)).getTime();
+        return bTime - aTime;
     });
 
     return { overview, transactions };

@@ -89,6 +89,31 @@ export function authRoleForPath(pathname) {
   return path.startsWith("/entrepreneur") ? "entrepreneur" : "customer";
 }
 
+export function isInvalidSessionMessage(message) {
+  const text = String(message ?? "").trim().toLowerCase();
+  return (
+    text.includes("invalid or expired token") ||
+    text.includes("invalid or expired session") ||
+    text.includes("no token provided") ||
+    text === "unauthorized"
+  );
+}
+
+export function redirectToLogin(pathname) {
+  if (typeof window === "undefined") return;
+  const nextPath = pathname || `${window.location.pathname}${window.location.search}`;
+  document.cookie = "entrepreneur_secret=; path=/; max-age=0; SameSite=Lax";
+  window.location.replace(loginPathFor("entrepreneur", nextPath));
+}
+
+export function redirectIfUnauthorized(status, message) {
+  if (typeof window === "undefined") return false;
+  if (!window.location.pathname.startsWith("/entrepreneur")) return false;
+  if (Number(status) !== 401 && !isInvalidSessionMessage(message)) return false;
+  redirectToLogin();
+  return true;
+}
+
 function loginPathFor(role, pathname) {
   // Login is general (not role based); `role` only decides which session was checked
   const params = new URLSearchParams();

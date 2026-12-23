@@ -3,88 +3,26 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useParams, usePathname } from "next/navigation"
+import { useSelector } from "react-redux"
+import { getShopsByOwner } from "../../../../lib/productApi"
+import EntrepreneurLoadingBackdrop from "../../../../components/entrepreneur/EntrepreneurLoadingBackdrop"
 import "./styles/s.css"
 import "./styles/xxl.css"
 import Image from "next/image";
 
-/** Placeholder detail — replace with API by dispute id */
-const MOCK_DETAIL = {
-  title: "Data Breach Incident",
-  amountValue: 5500,
-  amountCurrency: "NGN",
-  status: "Open",
-  deadlineText: "10 days to respond",
-  created_at: "2024-03-12T14:30:00.000Z",
-  customer: "Clara Hensley",
-  ordered_at: "2024-03-10T11:20:00.000Z",
-  delivery_at: "2024-03-15T00:00:00.000Z",
-  lineItems: [{ name: "Enterprise Security Suite", quantity: 2, unitPrice: 2750 }],
-  invoiceNo: "INV-HR-9811",
-  order: "12842",
-  customerNote:
-    "Unauthorized access detected. Payment made but we did not initiate the transaction. Requesting urgent resolution.",
-  disputeCategory: "Unauthorized or fraudulent charge",
-  /** When true, category value uses success styling (e.g. clear-cut type) */
-  disputeCategoryAccent: true,
-  /** Amount held in escrow for this order; defaults to amountValue in the UI if omitted */
-  escrowAmount: 5500,
-  refundOption: "Full refund",
-  customerAction: "Escalated with bank; requests reversal and account review",
-  analysis: {
-    account: {
-      riskLevel: "LOW",
-      fraudIndicators: "0 (None Detected)",
-      accountStatus: "NORMAL",
-      systemAnalysis: "Clean",
-    },
-    profile: {
-      previousDisputes: "None",
-      accountAge: "3+ years",
-      purchaseEmail: "support@cybershield.com",
-      customerType: "Trusted Partner",
-    },
-    expectationMismatch: {
-      whatCustomerExpected:
-        "Two Enterprise Security Suite seats as advertised: checkout completed by them only, payment held in escrow until delivery, then license keys and activation email.",
-      whatCustomerGotInstead:
-        "Escrow debited after a checkout session they report they did not complete; no license email, and their account shows a login from an unfamiliar device and region.",
-    },
-    evidence: {
-      emailMatch: "Match",
-      paymentSecurity: "Verified",
-      /** ISO date for the order transaction; falls back to ordered_at in the UI */
-      transactionAt: "2024-03-10T11:20:00.000Z",
-      invoiceStatusLabel: "Invoice status",
-      invoiceStatus: "Available",
-      /** Customer-submitted images / video; `kind` optional if URL extension implies type */
-      customerMedia: [
-        {
-          id: "ev-1",
-          kind: "image",
-          label: "Damaged outer box",
-          url: "https://picsum.photos/seed/deedyte-ev1/1200/800",
-        },
-        {
-          id: "ev-2",
-          kind: "image",
-          label: "Courier handoff at gate",
-          url: "https://picsum.photos/seed/deedyte-ev2/1200/800",
-        },
-        {
-          id: "ev-3",
-          kind: "video",
-          label: "Unboxing — fault visible",
-          url: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
-        },
-        {
-          id: "ev-4",
-          kind: "image",
-          label: "Serial number plate",
-          url: "https://picsum.photos/seed/deedyte-ev4/800/1200",
-        },
-      ],
-    },
-  },
+const CONDITION_LABELS = {
+  not_applicable: "Not applicable",
+  as_described: "Item matches listing",
+  minor_damage: "Minor damage",
+  major_damage: "Major damage",
+  wrong_item: "Wrong item received",
+  incomplete_item: "Incomplete",
+  not_as_described: "Not as described",
+  counterfeit: "Counterfeit or fake",
+}
+
+function shopRowId(s) {
+  return s?.id ?? s?.shop_id ?? s?.shopId
 }
 
 function formatAmount(value, currency) {
@@ -121,9 +59,90 @@ function formatOrderDateOnly(raw) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(d)
 }
 
-function emailMatchIsPositive(raw) {
-  const v = String(raw ?? "").trim().toLowerCase()
-  return v === "match" || v === "full match" || v === "yes"
+function statusLabel(status) {
+  const v = String(status ?? "").trim().toLowerCase()
+  if (!v) return "Open"
+  if (v === "awaiting_merchant" || v === "awaiting_seller") return "Awaiting seller"
+  if (v === "in_review" || v === "under_review") return "In review"
+  return v.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+function isClosedStatus(status) {
+  const v = String(status ?? "").toLowerCase()
+  return (
+    v.includes("resolved") ||
+    v.includes("closed") ||
+    v.includes("won") ||
+    v.includes("lost") ||
+    v.includes("denied") ||
+    v.includes("dismissed") ||
+    v.includes("refunded")
+  )
+}
+
+function mediaUrl(raw) {
+  const value = String(raw ?? "").trim()
+  if (!value) return ""
+  if (/^https?:\/\//i.test(value) || value.startsWith("data:")) return value
+  return `https://cdn.deedyte.com/${value.replace(/^\//, "")}`
+}
+
+function mapDisputeDetail(row) {
+  const meta = row?.metadata && typeof row.metadata === "object" ? row.metadata : {}
+  const customer = row?.customer && typeof row.customer === "object" ? row.customer : {}
+  const customerName = [customer.fname, customer.lname].filter(Boolean).join(" ").trim() || "—"
+  const items = Array.isArray(row?.order_items) ? row.order_items : []
+  const evidenceSource = Array.isArray(meta.evidence_attachments)
+    ? meta.evidence_attachments
+    : Array.isArray(meta.evidence)
+      ? meta.evidence
+      : []
+  const amount = Number(row?.order?.total_paid ?? row?.order?.amount_paid ?? 0)
+  const conditionKey = String(meta.item_condition ?? "").trim()
+  return {
+    title: String(row?.reason ?? "").trim() || "Dispute",
+    amountValue: Number.isFinite(amount) ? amount : 0,
+    amountCurrency: String(row?.order?.currency ?? "NGN"),
+    status: statusLabel(row?.status),
+    deadlineText: isClosedStatus(row?.status) ? "Closed" : "Awaiting your response",
+    created_at: row?.created_at ?? null,
+    customer: customerName,
+    ordered_at: row?.order?.created_at ?? null,
+    delivery_at: row?.order_event?.created_at ?? null,
+    lineItems: items.map((item) => ({
+      name: String(item?.name?.name ?? item?.name ?? "Item"),
+      quantity: Number(item?.units ?? item?.quantity ?? 1),
+      unitPrice: Number(item?.unit_price ?? 0),
+    })),
+    order: row?.order_id != null ? String(row.order_id) : "",
+    customerNote: String(meta.customer_note_on_product ?? row?.description ?? "").trim() || "—",
+    disputeCategory: String(row?.reason ?? "").trim() || "—",
+    disputeCategoryAccent: false,
+    escrowAmount: Number.isFinite(amount) ? amount : 0,
+    refundOption: String(meta.preferred_resolution_label ?? meta.preferred_resolution ?? "—"),
+    itemCondition: CONDITION_LABELS[conditionKey] || conditionKey || "—",
+    analysis: {
+      expectationMismatch: {
+        whatCustomerExpected: String(meta.expected ?? "").trim() || "—",
+        whatCustomerGotInstead: String(meta.received ?? "").trim() || "—",
+      },
+      evidence: {
+        customerMedia: evidenceSource
+          .map((ev, i) => {
+            const url = mediaUrl(ev?.data_url ?? ev?.url ?? ev?.uri)
+            if (!url) return null
+            const mime = String(ev?.mime ?? "")
+            return {
+              id: String(ev?.id ?? i),
+              kind: mime.startsWith("video/") || ev?.kind === "video" ? "video" : "image",
+              label: String(ev?.name ?? ev?.caption ?? ev?.label ?? "Evidence"),
+              url,
+            }
+          })
+          .filter(Boolean),
+      },
+    },
+  }
 }
 
 const EVIDENCE_IMAGE_URL = /\.(jpe?g|png|gif|webp|avif|bmp|svg)(\?|#|$)/i
@@ -134,7 +153,7 @@ function evidenceFileKind(item) {
   if (u.endsWith(".mp4") || u.endsWith(".webm") || u.endsWith(".mov") || u.includes("type=video")) {
     return "video"
   }
-  if (EVIDENCE_IMAGE_URL.test(u)) return "image"
+  if (EVIDENCE_IMAGE_URL.test(u) || u.startsWith("data:image/")) return "image"
   return "image"
 }
 
@@ -182,14 +201,56 @@ export default function DisputeDetailPage() {
   const params = useParams()
   const pathname = usePathname()
   const disputeId = useMemo(() => disputeIdFromRoute(params, pathname), [params, pathname])
+  const entrepreneurId = useSelector((s) => s.entrepreneur_id?.entrepreneur_id)
+  const shopFromStore = useSelector((s) => s.entrepreneur_shop?.shop)
 
-  const [noteDraft, setNoteDraft] = useState("")
+  const [detail, setDetail] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
   const [moreOpen, setMoreOpen] = useState(false)
   const [evidenceViewer, setEvidenceViewer] = useState(null)
   const moreWrapRef = useRef(null)
 
-  const detail = MOCK_DETAIL
-  const canSave = noteDraft.trim().length > 0
+  useEffect(() => {
+    if (!disputeId || entrepreneurId == null) {
+      setLoading(false)
+      return
+    }
+    let cancelled = false
+    ;(async () => {
+      setLoading(true)
+      setError("")
+      try {
+        const shopsRes = await getShopsByOwner(entrepreneurId)
+        if (cancelled) return
+        const shopList = Array.isArray(shopsRes?.shops) ? shopsRes.shops : []
+        const preferredId = shopFromStore?.id ?? shopFromStore?.shop_id
+        const shopId =
+          preferredId != null && shopList.some((s) => String(shopRowId(s)) === String(preferredId))
+            ? preferredId
+            : shopRowId(shopList[0])
+        if (shopId == null) throw new Error("No shop selected.")
+        const res = await fetch(
+          `/api/backend/shop/${shopId}/dispute/${encodeURIComponent(disputeId)}/${entrepreneurId}`,
+          { credentials: "include" }
+        )
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(json?.error || "Could not load dispute.")
+        if (cancelled) return
+        setDetail(mapDisputeDetail(json?.dispute ?? json))
+      } catch (e) {
+        if (!cancelled) {
+          setDetail(null)
+          setError(e?.message || "Could not load dispute.")
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [disputeId, entrepreneurId, shopFromStore?.id, shopFromStore?.shop_id])
 
   useEffect(() => {
     if (!moreOpen) return
@@ -214,6 +275,21 @@ export default function DisputeDetailPage() {
       document.body.style.overflow = prevOverflow
     }
   }, [evidenceViewer])
+
+  if (loading) {
+    return <EntrepreneurLoadingBackdrop text="Loading dispute..." />
+  }
+
+  if (error || !detail) {
+    return (
+      <div className="dispute-detail-page">
+        <Link href="/entrepreneur/disputes" className="dispute-detail-back">
+          <span aria-hidden>←</span> Back
+        </Link>
+        <p>{error || "Dispute not found."}</p>
+      </div>
+    )
+  }
 
   return (
     <>
@@ -240,9 +316,6 @@ export default function DisputeDetailPage() {
         </h1>
 
         <div className="dispute-detail-hero-row">
-          {/* <p className="dispute-detail-amount">
-            {formatAmount(detail.amountValue, detail.amountCurrency)}
-          </p> */}
           <span className={disputeDetailStatusBadgeClass(detail.status)}>{detail.status ?? "—"}</span>
           
           <span className="dispute-detail-opened" title="Dispute opened">
@@ -301,7 +374,6 @@ export default function DisputeDetailPage() {
             </p>
           </div>
           <div className="dispute-detail-meta-span" style={{padding: "unset"}}>
-            {/* <span className="dispute-detail-meta-label">Items ordered</span> */}
             {Array.isArray(detail.lineItems) && detail.lineItems.length > 0 ? (
               <div className="dispute-detail-order-wrap">
                 <table className="dispute-detail-order-table">
@@ -349,13 +421,6 @@ export default function DisputeDetailPage() {
               <p className="dispute-detail-meta-value">—</p>
             )}
           </div>
-          {/* <div>
-            <span className="dispute-detail-meta-label">Order total</span>
-            <p className="dispute-detail-meta-value">
-              {formatAmount(detail.amountValue, detail.amountCurrency)}
-            </p>
-          </div> */}
-          
         </div>
 
         <section className="dispute-detail-note-section" aria-labelledby="customer-note-heading">
@@ -383,31 +448,17 @@ export default function DisputeDetailPage() {
               Dispute Details
             </h3>
 
-            
-            
             <div className="dispute-detail-card-row">
               <span className="dispute-detail-card-label">Dispute reason</span>
-              <span
-                className={
-                  detail.disputeCategoryAccent
-                    ? "dispute-detail-card-value dispute-detail-text-success"
-                    : "dispute-detail-card-value"
-                }
-              >
+              <span className="dispute-detail-card-value">
                 {detail.disputeCategory ?? "—"}
               </span>
             </div>
 
             <div className="dispute-detail-card-row">
               <span className="dispute-detail-card-label">Item condition</span>
-              <span
-                className={
-                  emailMatchIsPositive(detail.analysis?.evidence?.emailMatch)
-                    ? "dispute-detail-card-value dispute-detail-text-success"
-                    : "dispute-detail-card-value"
-                }
-              >
-                Damaged
+              <span className="dispute-detail-card-value">
+                {detail.itemCondition ?? "—"}
               </span>
             </div>
             <div className="dispute-detail-card-row">
@@ -420,10 +471,6 @@ export default function DisputeDetailPage() {
               <span className="dispute-detail-card-label">Customer preferred resolution</span>
               <span className="dispute-detail-card-value">{detail.refundOption ?? "—"}</span>
             </div>
-            {/* <div className="dispute-detail-card-row">
-              <span className="dispute-detail-card-label">Customer action</span>
-              <span className="dispute-detail-card-value">{detail.customerAction ?? "—"}</span>
-            </div> */}
           </article>
 
           <article className="dispute-detail-card">
@@ -502,21 +549,6 @@ export default function DisputeDetailPage() {
                 <p className="dispute-detail-media-empty">No photos or video evidence provided.</p>
               )}
             </div>
-            {/* <div className="dispute-detail-card-row">
-              <span className="dispute-detail-card-label">
-                {detail.analysis?.evidence?.invoiceStatusLabel ?? "Invoice"}
-              </span>
-              <div className="dispute-detail-invoice-actions">
-                <span className="dispute-detail-card-value">{detail.analysis?.evidence?.invoiceStatus ?? "—"}</span>
-                <button type="button" className="dispute-detail-download">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
-                    <path d="M12 4v12m0 0l-4-4m4 4l4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                    <path d="M4 20h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                  </svg>
-                  Download PDF
-                </button>
-              </div>
-            </div> */}
           </article>
 
           <article className="dispute-detail-card">
@@ -539,62 +571,8 @@ export default function DisputeDetailPage() {
                 {detail.analysis?.expectationMismatch?.whatCustomerGotInstead ?? "—"}
               </span>
             </div>
-            {/* <div className="dispute-detail-card-row">
-              <span className="dispute-detail-card-label">Purchase email</span>
-              <span className="dispute-detail-card-value">{detail.analysis?.profile?.purchaseEmail ?? "—"}</span>
-            </div>
-            <div className="dispute-detail-card-row">
-              <span className="dispute-detail-card-label">Customer type</span>
-              <span className="dispute-detail-card-value">{detail.analysis?.profile?.customerType ?? "—"}</span>
-            </div> */}
           </article>
         </div>
-
-        {/* <div className="dispute-detail-notes-grid">
-          <section className="dispute-detail-notes-prev" aria-labelledby="prev-notes-heading">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden style={{ color: "#cbd5e1" }}>
-              <path
-                d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"
-                stroke="currentColor"
-                strokeWidth="1.5"
-              />
-            </svg>
-            <h2 id="prev-notes-heading" className="dispute-detail-notes-prev-title">
-              No notes yet
-            </h2>
-            <p className="dispute-detail-notes-prev-sub">Internal notes will appear here once added.</p>
-          </section>
-
-          <section className="dispute-detail-notes-add" aria-labelledby="add-note-heading">
-            <h2 id="add-note-heading" className="visually-hidden">
-              Add note
-            </h2>
-            <div className="dispute-detail-notes-add-head">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-                <path
-                  d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              Add note
-            </div>
-            <textarea
-              className="dispute-detail-textarea"
-              placeholder="Add a note for context, next steps, or internal escalation.."
-              value={noteDraft}
-              onChange={(e) => setNoteDraft(e.target.value)}
-              aria-label="Internal note"
-            />
-            <div className="dispute-detail-save-row">
-              <button type="button" className="dispute-detail-save" disabled={!canSave}>
-                Save
-              </button>
-            </div>
-          </section>
-        </div> */}
 
         <div className="dispute-detail-fab-wrap" role="toolbar" aria-label="Dispute actions">
           <button type="button" className="dispute-detail-fab dispute-detail-fab--accept">

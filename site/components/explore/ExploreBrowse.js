@@ -12,6 +12,7 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
+import SiteLoadingBackdrop from "../SiteLoadingBackdrop";
 import {
   IoArrowForward,
   IoLocationOutline,
@@ -55,9 +56,7 @@ export default function ExploreBrowse() {
       <KindFilter kind={kind} onChange={setKind} />
 
       {loading ? (
-        <div className="ex-center" role="status">
-          <div className="ex-spinner" aria-label="Loading shops" />
-        </div>
+        <SiteLoadingBackdrop text="Loading shops..." />
       ) : error ? (
         <div className="ex-center" role="alert">
           <p className="ex-muted">{error}</p>

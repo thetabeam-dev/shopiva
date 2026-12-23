@@ -1,7 +1,7 @@
 import React from 'react'
 import './style.css'
 
-export default function Attribute({typeList, sub_categories, category, sub_category, type, updateSubCategory, updateType, errors}) {
+export default function Attribute({typeList, sub_categories, category, sub_category, type, updateSubCategory, updateType, errors, hideSubCategory = false, showType = false}) {
   return (
     <>
         <div className="product-attribute">
@@ -9,21 +9,24 @@ export default function Attribute({typeList, sub_categories, category, sub_categ
 
             <div className='attribute-input-cnt'>
 
-                <div className="input-cnt">
-                    <label htmlFor="">Sub category</label>
-                   <select name="" id="" value={sub_category ?? ""} onChange={e => updateSubCategory(e.target.value)} style={{textTransform: "capitalize"}}>
-                    <option value="">Select product sub category</option>
-                        {
-                            sub_categories.map((category, index) => (
-                               <option  style={{textTransform: "capitalize"}} key={index} value={category}>{category}</option>
-                            ))
-                        }
-                   </select>
-                    <div className="err-mssg">{errors?.subCategory || ""}</div>
-                </div>
+                {
+                    !hideSubCategory &&
+                    <div className="input-cnt">
+                        <label htmlFor="">Sub category</label>
+                       <select name="" id="" value={sub_category ?? ""} onChange={e => updateSubCategory(e.target.value)} style={{textTransform: "capitalize"}}>
+                        <option value="">Select product sub category</option>
+                            {
+                                sub_categories.map((category, index) => (
+                                   <option  style={{textTransform: "capitalize"}} key={index} value={category}>{category}</option>
+                                ))
+                            }
+                       </select>
+                        <div className="err-mssg">{errors?.subCategory || ""}</div>
+                    </div>
+                }
                
                 {
-                    category === "fashion" &&
+                    (showType || category === "fashion") &&
                     <div className="input-cnt">
                         <label htmlFor="">Type</label>
                     <select name="" id="" value={type ?? ""} onChange={e => updateType(e.target.value)}  style={{textTransform: "capitalize"}}>

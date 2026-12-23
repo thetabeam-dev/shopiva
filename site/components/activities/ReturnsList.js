@@ -13,6 +13,7 @@ import { useMemo, useState } from "react";
 import { useBuyerReturns } from "../../lib/buyerActivities";
 import { RETURN_STATUS_THEME } from "../../lib/orderDetailUi";
 import { DETAIL_KINDS, useActivityDetail } from "./ActivityDetailContext";
+import SiteLoadingBackdrop from "../SiteLoadingBackdrop";
 import ActivityStats from "./ActivityStats";
 import ActivityToolbar from "./ActivityToolbar";
 import { ActivityEmpty, ReturnCard } from "./ActivityCards";
@@ -85,7 +86,7 @@ export default function ReturnsList() {
       />
 
       {loading ? (
-        <ActivityEmpty message="Loading…" />
+        <SiteLoadingBackdrop text="Loading returns..." />
       ) : visible.length === 0 ? (
         <ActivityEmpty message="No return requests yet." />
       ) : (
