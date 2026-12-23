@@ -123,6 +123,25 @@ test("vendor magic link keeps the entrepreneur role", async () => {
   assert.equal(exchanged.redirect, "/entrepreneur");
 });
 
+test("phone-only WhatsApp accounts can sign in without an email", async () => {
+  const phoneOnly = {
+    id: 33,
+    email: null,
+    role: "customer",
+    fname: "Kelvin",
+    lname: "Anaedum",
+    waIds: ["2349044741976"],
+  };
+  const store = memoryStore([phoneOnly]);
+  const created = await createMagicLink({ waId: "2349044741976", redirectUrl: "/orders" }, store);
+  assert.equal(created.ok, true);
+  const token = new URL(created.url).searchParams.get("token");
+  const exchanged = await exchangeMagicLink(token, store);
+  assert.equal(exchanged.ok, true);
+  assert.equal(exchanged.user.id, 33);
+  assert.equal(exchanged.user.email, null);
+});
+
 test("unknown WhatsApp IDs do not create accounts", async () => {
   const store = memoryStore([buyer]);
   const created = await createMagicLink({ waId: "2348000000000", redirectUrl: "/wallet" }, store);

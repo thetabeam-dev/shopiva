@@ -5,6 +5,7 @@ import { getWalletByUserId, storePaystackVirtualAccount } from "../models/wallet
 import { sendNotificationEmail } from "./email.js";
 import paystackTools from "../utils/paystack.js";
 import { formatPhoneNumber, requireNigerianMobile } from "../utils/phone.js";
+import { paystackCustomerEmail } from "../utils/userEmail.js";
 
 const SALT_ROUNDS = 10;
 
@@ -16,7 +17,7 @@ export type CheckoutWalletAccount = {
   created: boolean;
 };
 
-type BuyerRow = { id: number; fname: string; lname: string | null; email: string; phone: string | null };
+type BuyerRow = { id: number; fname: string; lname: string | null; email: string | null; phone: string | null };
 
 async function findBuyer(email: string, phone: string): Promise<BuyerRow | null> {
   const pool = await db();
@@ -49,7 +50,7 @@ async function ensureWallet(user: BuyerRow): Promise<Omit<CheckoutWalletAccount,
   const created = await paystackTools.createDVAOnce({
     firstName: user.fname,
     lastName: user.lname?.trim() ? user.lname : user.fname.slice(0, 1),
-    email: user.email,
+    email: paystackCustomerEmail(user.email, user.phone),
     phone: `+234${formatPhoneNumber(user.phone) || user.phone}`,
   });
   await storePaystackVirtualAccount({

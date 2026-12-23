@@ -8,7 +8,7 @@ declare global {
     interface User {
       id: number;
       /** Present after JWT verification or DB load; OAuth session may serialize `{ id }` only. */
-      email?: string;
+      email?: string | null;
       fname?: string;
       lname?: string;
       phone?: string | null;
@@ -32,7 +32,7 @@ interface AuthenticatedUserProfile {
   id: number;
   fname: string;
   lname: string;
-  email: string;
+  email: string | null;
   provider: string;
   accountstatus: string;
   phone: string | null;

@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { db } from "../config/database.js";
 import type { PoolClient } from "pg";
 import { formatPhoneNumber, requireNigerianMobile } from "../utils/phone.js";
+import { paystackCustomerEmail, storedUserEmail } from "../utils/userEmail.js";
 import paystackTools from "../utils/paystack.js";
 import { storePaystackVirtualAccount, updateWalletAddressByUserId } from "../models/wallet.js";
 import { addUserDeviceToken } from "./userDeviceTokens.js";
@@ -193,8 +194,7 @@ export async function SignupService(payload: NewUserDocument & { src: string; de
     }
     const names = registrationToken ? { fname, lname } : requireTwoNameParts(payload);
     const phoneVal = requireNigerianMobile(verifiedWhatsApp?.subscriber ?? payload.phone);
-    const providedEmail = String(payload.email ?? "").trim().toLowerCase();
-    const email = providedEmail || `phone.${phoneVal}@deedyte.com`;
+    const email = storedUserEmail(payload.email);
     const signupPassword = registrationToken && !String(payload.password ?? "").trim()
         ? phoneVal
         : payload.password;
@@ -209,7 +209,7 @@ export async function SignupService(payload: NewUserDocument & { src: string; de
         role: payload.role || "customer",
     };
 
-    const userDoc = await model.findUserByEmail(payload.email);
+    const userDoc = payload.email ? await model.findUserByEmail(payload.email) : [];
 
     // Check if user exists and has deleted account
     if (userDoc.length > 0 && userDoc[0].accountstatus === "deleted") {
@@ -246,9 +246,11 @@ export async function SignupService(payload: NewUserDocument & { src: string; de
         };
     }
     // Check if email already exists
-    const emailExists = await model.countEmail(payload.email);
-    if (emailExists > 0) {
-        throw new Error("Email already registered");
+    if (payload.email) {
+        const emailExists = await model.countEmail(payload.email);
+        if (emailExists > 0) {
+            throw new Error("Email already registered");
+        }
     }
 
     const phoneExists = await model.countPhone(phoneVal);
@@ -269,7 +271,9 @@ export async function SignupService(payload: NewUserDocument & { src: string; de
         throw new Error("Failed to create user");
     }
 
-    const users = await model.findUserByEmail(payload.email);
+    const users = payload.email
+        ? await model.findUserByEmail(payload.email)
+        : await model.findUserByPhoneLogin(phoneVal, `234${phoneVal}`);
     if (users.length === 0) {
         throw new Error("Failed to load created user");
     }
@@ -279,7 +283,7 @@ export async function SignupService(payload: NewUserDocument & { src: string; de
     const paystack_created = await paystackTools.createDVAOnce({
         firstName: created.fname,
         lastName: created.lname?.trim() ? created.lname : created.fname[0],
-        email: created.email,
+        email: paystackCustomerEmail(created.email, created.phone),
         phone: `+234${created.phone}`
     });
     const userId = created.id;

@@ -13,7 +13,7 @@ export type MagicLinkRole = "customer" | "entrepreneur";
 
 export type MagicLinkUser = {
   id: number;
-  email: string;
+  email: string | null;
   role: MagicLinkRole;
   fname: string;
   lname: string;
@@ -138,7 +138,7 @@ function asUser(row: {
   if (!row) return null;
   if (row.accountstatus && row.accountstatus !== "active") return null;
   const role = normalizeRole(row.role);
-  if (!role || !row.email) return null;
+  if (!role) return null;
   return {
     id: Number(row.id),
     email: row.email,
@@ -316,7 +316,7 @@ export async function exchangeMagicLink(
   store: MagicLinkStore = databaseMagicLinkStore,
   now = Date.now(),
 ): Promise<
-  | { ok: true; token: string; role: MagicLinkRole; redirect: string; user: { id: number; email: string; role: MagicLinkRole } }
+  | { ok: true; token: string; role: MagicLinkRole; redirect: string; user: { id: number; email: string | null; role: MagicLinkRole } }
   | { ok: false; status: number; error: string }
 > {
   const token = typeof rawToken === "string" ? rawToken.trim() : "";
@@ -349,7 +349,7 @@ export async function exchangeMagicLink(
 function issueMagicSession(
   user: MagicLinkUser,
   redirect: string,
-): { ok: true; token: string; role: MagicLinkRole; redirect: string; user: { id: number; email: string; role: MagicLinkRole } } | { ok: false; status: number; error: string } {
+): { ok: true; token: string; role: MagicLinkRole; redirect: string; user: { id: number; email: string | null; role: MagicLinkRole } } | { ok: false; status: number; error: string } {
   const secret = getJwtSecret();
   if (!secret) return { ok: false, status: 500, error: "Server configuration error." };
 
@@ -372,7 +372,7 @@ export async function exchangeOrderViewLink(
   rawToken: unknown,
   audience: unknown,
 ): Promise<
-  | { ok: true; token: string; role: MagicLinkRole; redirect: string; user: { id: number; email: string; role: MagicLinkRole } }
+  | { ok: true; token: string; role: MagicLinkRole; redirect: string; user: { id: number; email: string | null; role: MagicLinkRole } }
   | { ok: false; status: number; error: string }
 > {
   const { readOrderLinkToken } = await import("../whatsapp/orderLink.js");

@@ -2,7 +2,7 @@
 export interface NewUserDocument{
     fname: string,
     lname: string,
-    email?: string,
+    email?: string | null,
     provider: "local" | "google" | "facebook" | "apple"
     phone?: number,
     password: string,
@@ -102,7 +102,7 @@ export interface User {
   role: UserRole;
   fname: string;
   lname: string;
-  email: string;
+  email: string | null;
   phone?: string;
   gender?: string;
   photo?: string;

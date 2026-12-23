@@ -14,6 +14,7 @@ import type { Url } from "url";
 import { db } from "../config/database.js";
 import type { AuthData, NewUserDocument, User } from "../types/user.js";
 import { withErrorHandling } from "../utils/errHandler.js";
+import { storedUserEmail } from "../utils/userEmail.js";
 
 export class model{
     static createUserDoc = withErrorHandling(async (
@@ -21,6 +22,7 @@ export class model{
     ) => {
         const { role, fname, lname, email, phone, provider, password, src, deviceId, deviceToken, whatsappMarketingConsent } = payload;
         const pool = await db();
+        const emailVal = storedUserEmail(email);
         const phoneVal =
             phone != null && String(phone).trim() !== "" ? String(phone).trim() : null;
         const notificationPreferences = {
@@ -39,7 +41,7 @@ export class model{
                 `INSERT INTO users (role, fname, lname, email, phone, provider, password, createdAt, notificationPreferences)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
                  RETURNING *`,
-                [role, fname, lname, email, phoneVal, provider, password, new Date(), JSON.stringify(notificationPreferences)]
+                [role, fname, lname, emailVal, phoneVal, provider, password, new Date(), JSON.stringify(notificationPreferences)]
             );
             return rows[0];
         }
@@ -48,7 +50,7 @@ export class model{
                 `INSERT INTO users (role, fname, lname, email, phone, provider, password, createdAt, deviceId, notificationPreferences)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
              RETURNING *`,
-            [role, fname, lname, email, phoneVal, provider, password, new Date(), deviceId, JSON.stringify(notificationPreferences)]
+            [role, fname, lname, emailVal, phoneVal, provider, password, new Date(), deviceId, JSON.stringify(notificationPreferences)]
         );
         return rows[0];
     });

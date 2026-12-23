@@ -30,7 +30,7 @@ export type OtpRecord = {
 
 export type AuthUser = {
   id: number;
-  email: string;
+  email: string | null;
   role: string | null;
   fname: string | null;
   lname: string | null;

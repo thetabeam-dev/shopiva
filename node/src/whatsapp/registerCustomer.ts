@@ -110,7 +110,6 @@ export async function registerWhatsAppCustomerFromIdentity(
     return { ok: false, message: "This WhatsApp identity matches more than one DeeDyte account. Contact support." };
   }
 
-  const email = `phone.${subscriber}@deedyte.com`;
   const pool = await db();
   const client = await pool.connect();
   let userId = 0;
@@ -132,9 +131,9 @@ export async function registerWhatsAppCustomerFromIdentity(
 
     const phoneTaken = await client.query(
       `SELECT id FROM users
-       WHERE phone = $1 OR whatsapp_number = $2 OR lower(email) = $3
+       WHERE phone = $1 OR whatsapp_number = $2
        LIMIT 1`,
-      [subscriber, e164, email],
+      [subscriber, e164],
     );
     if (phoneTaken.rows[0]) {
       await client.query("ROLLBACK");
@@ -147,9 +146,9 @@ export async function registerWhatsAppCustomerFromIdentity(
          role, fname, lname, email, phone, provider, password,
          isemailverified, isphoneverified, whatsapp_number, whatsapp_verified, whatsapp_verified_at, createdat
        )
-       VALUES ('customer', $1, $2, $3, $4, 'whatsapp', $5, false, true, $6, true, NOW(), NOW())
+       VALUES ('customer', $1, $2, NULL, $3, 'whatsapp', $4, false, true, $5, true, NOW(), NOW())
        RETURNING id`,
-      [firstName, lastName, email, subscriber, password, e164],
+      [firstName, lastName, subscriber, password, e164],
     );
     userId = Number(inserted.rows[0]?.id);
     if (!userId) throw new Error("Could not create the customer.");
